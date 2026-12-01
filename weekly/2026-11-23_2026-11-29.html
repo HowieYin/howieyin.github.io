@@ -1,0 +1,546 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0c1016">
+<meta name="color-scheme" content="dark">
+<meta name="description" content="2026-11-23至2026-11-29 AI技术情报：GLM-5.4、Kolibri、ERNIE 5.5、Ling、Raon、GigaChat、vLLM-GR、KV量化与Agent Serving。">
+<title>AI 情报｜2026-11-23 ～ 2026-11-29 — Howie Yin</title>
+<link rel="canonical" href="https://howieyin.github.io/weekly/2026-11-23_2026-11-29.html">
+<link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../styles.css?v=3">
+<link rel="stylesheet" href="../assets/article-navigation.css">
+<script src="../assets/article-navigation.js" defer></script>
+<style>
+.report { padding: 48px 0; font-size: 16px; line-height: 1.9; overflow-wrap: anywhere; }
+.report h1 { font-size: clamp(28px, 4vw, 42px); letter-spacing: -.6px; line-height: 1.4; margin-bottom: 28px; }
+.report h2 { margin: 52px 0 20px; padding-top: 24px; border-top: 1px solid var(--line); font-size: 25px; }
+.report h3 { font-size: 20px; margin: 28px 0 14px; }
+.report p, .report li { color: var(--secondary); }
+.report strong { color: var(--text); }
+.report a { color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
+.report li { margin: 9px 0; }
+.report code { font-family: var(--mono); font-size: .85em; }
+.report pre { overflow-x: auto; padding: 20px; background: #111720; border: 1px solid var(--line); border-radius: 8px; }
+.report img { display: block; max-width: 100%; height: auto; background: white; padding: 16px; border-radius: 6px; margin: 24px auto; width: 680px; }
+.report .table-scroll { overflow-x: auto; margin: 24px 0; border: 1px solid var(--line); border-radius: 6px; }
+.report table { border-collapse: collapse; width: 100%; min-width: 580px; font-size: 14px; }
+.report th, .report td { border-bottom: 1px solid var(--line); padding: 12px; text-align: left; vertical-align: top; }
+.report th { color: var(--text); background: #111720; }
+.report td { color: var(--secondary); }
+.report .toc { padding: 24px; border: 1px solid var(--line); border-radius: 8px; margin: 32px 0; }
+.report .toc ul { padding-left: 22px; }
+@media(max-width:640px) { .report { font-size: 15px; padding: 32px 0; } .report h2 { font-size: 22px; } .report img { padding: 8px; } }
+</style>
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to content</a>
+<div class="page">
+<header class="site-header">
+<a class="wordmark" href="../" aria-label="Howie Yin, home"><span class="brand-mark" aria-hidden="true"></span>howieyin</a>
+<nav aria-label="Main navigation"><a href="./" aria-current="page">Weekly</a><a href="../foundations/">Foundations</a><a href="../lab/">Lab</a><a href="../#about">About</a></nav>
+</header>
+<main id="main" class="report">
+<p class="eyebrow">AI INTELLIGENCE / 2026-11-23 — 2026-11-29</p>
+<details class="toc"><summary>Contents</summary><ul><li><a href="#_1">本期摘要</a></li><li><a href="#01-kvglm-54-kolibri-11">01｜循环深度与稀疏 KV：GLM-5.4 和 Kolibri 1.1</a></li><li><a href="#02ernie-55-flash-preview-kernel">02｜ERNIE 5.5 Flash Preview：模型与 Kernel 一起为推理设计</a></li><li><a href="#03ling-32-air">03｜Ling-3.2-air：多模态工作流模型与非标准部署路径</a></li><li><a href="#04raon-1-mini-vram">04｜Raon-1 mini：小模型的激活参数、状态和 VRAM 不能混算</a></li><li><a href="#05gigachat-4-37b-agent">05｜GigaChat 4 37B：本地 Agent 的非商业开放权重</a></li><li><a href="#06vllm-gr-paged-kv-beam-search">06｜vLLM-GR：把 Paged KV 和 Beam Search 交给推荐系统</a></li><li><a href="#07hopper-4-bit-kv-kernel">07｜Hopper 4-bit KV：格式节省的字节必须由 Kernel 承担</a></li><li><a href="#08agent-serving">08｜Agent Serving 验证：从“跑通模型”到“复现真实会话”</a></li><li><a href="#09presage-agent">09｜Presage：把服务器状态放进 Agent 选择与调度</a></li><li><a href="#10safe-to-omit-agent">10｜Safe-to-Omit：用统计证书跳过冗余 Agent 消息</a></li><li><a href="#11marlowe">11｜Marlowe：多芯片推理工厂的融资信号</a></li><li><a href="#12integral-vlm">12｜Integral：让 VLM 表征成为生成图像的中间语言</a></li><li><a href="#13github">13｜GitHub / 开源社区：当前热度与可比增量分开</a></li><li><a href="#_2">本期总结与技术趋势判断</a></li><li><a href="#howie">对 Howie 的建议</a></li><li><a href="#_3">覆盖边界与核验说明</a></li><li><a href="#_4">来源</a></li></ul></details>
+<article><h1 id="ai-2026-11-23-2026-11-29">AI 情报｜2026-11-23 ～ 2026-11-29</h1>
+<p><strong>本期判断：推理系统的竞争从“压低每个 Token 的算力”进一步转向“让一次真实任务少走弯路”。循环 Transformer、稀疏 / 共享 KV、受硬件约束的 4-bit Kernel、Agent trace replay 和预测调度都在解决同一个问题：计算、缓存、模型选择与工具调用必须在同一条链路上被验证。</strong></p>
+<p>覆盖时间：<strong>2026-11-23 至 2026-11-29，含首尾</strong>。采集与核验时间：<strong>2026-12-01，Asia/Shanghai</strong>。按事件发生或首次公开时间收录；GitHub、Hugging Face 与 arXiv 使用页面 / 提交的实际日期，并在跨时区处标明。已对照本站前五期报告去重；GLM / Qwen 等已有路线只有在本期出现新模型、新权重或新工程进展时收录。</p>
+<p>证据说明：性能、质量与成本数据来自官方、模型卡、论文作者或项目作者实验，未作本地复测。模型厂商内部 Benchmark、外部公开 Benchmark、理论内存计算、Kernel 时间、端到端延迟和任务成本不混用。除非特别说明，价格与容量不是本期主要数据；未找到一手证据的候选发布不纳入正文。</p>
+<h2 id="_1">本期摘要</h2>
+<ol>
+<li><strong>GLM-5.4 把循环深度做到了 750B 级模型。</strong> 28 层共享权重循环两次，额外循环只增加滑窗 KV；代价是更深的前向计算和可能出现的“马拉松式思考”。</li>
+<li><strong>Kolibri 1.1 用稀疏 Attention 和共享 KV 换取长上下文服务效率。</strong> 在 4×B300、vLLM 0.33 的特定高并发条件下，1M 上下文 Decode 吞吐相对 Kolibri 1.0 达到 14 倍，但短上下文反而可能更慢。</li>
+<li><strong>ERNIE 5.5 Flash Preview 将模型、量化、索引器和 Draft 一起设计。</strong> 280B / 14B 激活、1M context、MXFP4 W4A8、FP8 KV 与 DSpark 形成完整部署路径；但 Preview 仍是未完成的后训练中间版本。</li>
+<li><strong>Ling-3.2-air、Raon-1 mini、GigaChat 4 37B 展示了另一条路线。</strong> 总参数较大、激活参数较小、线性 / 混合 Attention 和本地 Agent 让模型更适合成本敏感或数据不出端的场景；激活参数不等于权重驻留，更不等于完整 RAM。</li>
+<li><strong>vLLM-GR 把 vLLM 的 Paged KV、调度和 Beam Search 扩展到生成式推荐。</strong> H20 的一个条件下，vLLM-GR P99 为 369.4ms，低于对照的 SGLang 1280.1ms，但这不是通用 LLM Serving 排名。</li>
+<li><strong>Hopper 上 4-bit KV 的收益取决于 Decode Kernel。</strong> 论文作者的 Hopper-native Kernel 在特定 H200 配置下比 FP8 快 1.12～1.64 倍并容纳 1.63 倍 KV Token；通用 vLLM 4-bit 路径却可能比 FP8 慢 1.4～2.3 倍。</li>
+<li><strong>Agent Serving 需要真实工作流的五阶段验证。</strong> IBM / Red Hat 的 trace replay 让 P95 输入 Token 负载保持在记录值的 1.18 倍以内；Presage 把模型驻留、KV 命中和阶段依赖放进调度；Safe-to-Omit 则用统计证书跳过可证明冗余的 Agent 消息。</li>
+<li><strong>产业资本开始押注“多芯片推理工厂”。</strong> Marlowe 获得 2.77 亿美元种子轮，主张把替代芯片、软件、数据中心和融资一起做成推理系统；公告没有给出已部署性能，不能当成 NVIDIA 替代方案已经验证。</li>
+</ol>
+<h2 id="01-kvglm-54-kolibri-11">01｜循环深度与稀疏 KV：GLM-5.4 和 Kolibri 1.1</h2>
+<p><strong>事件</strong></p>
+<p>11 月 23 日，Z.ai 发布 GLM-5.4，称其为首个基于 Loop Transformer 的旗舰模型；同日 Aleph Alpha 发布 Kolibri 1.1，并开放 Apache 2.0 权重。<a href="https://z.ai/blog/glm-5.4?ref=implicator.ai">S1</a>、<a href="https://aleph-alpha.com/en/news/kolibri-1-1-release/">S2</a>、<a href="https://aleph-alpha.com/en/blog/kolibri-1-1/">S3</a></p>
+<p><strong>技术解读</strong></p>
+<p>GLM-5.4 在 750B 基础模型上让 28 个共享权重层执行两轮。它不是简单重复完整 Transformer：Gated Progressive Updates 控制每轮 residual 写回，第一轮偏向建立全局上下文，第二轮偏向细化；Sparse Attention 的索引由第一轮复用。Hybrid KV 让第二轮复用第一轮的稀疏 KV，同时只保留自己的新滑窗 KV，额外循环的缓存成本不再是完整上下文的线性倍增。</p>
+<p>Kolibri 1.1 是 75B / 3.44B active 的英德 MoE，使用 2,048 个相关 Token 加 128 个最近 Token 的稀疏 Attention，并共享部分层的 KV。两者都说明“计算深度”和“参数容量”可以拆开，但它们的缓存复用语义不同，不能混成同一种循环模型。</p>
+<p><strong>性能 / 数据</strong></p>
+<p>GLM 官方在 30B 等参数对照中称，循环版只增加约 10% 总训练计算，并在长推理任务上获得收益；GPQA-Diamond、MMLU-Pro 等任务平均输出长度减少 10%～14%。在线服务报告非高峰最高约 200 Token/s，高峰维持 70～80 Token/s，但没有公开可复现的硬件、并发和请求长度条件。</p>
+<p>Kolibri 1.1 的官方服务实验使用 4×B300、vLLM 0.33、FP8 权重与模型特定 4-bit NVFP4 KV / indexer cache，prefix cache 开启：</p>
+<div class="table-scroll"><table>
+<thead>
+<tr>
+<th>上下文</th>
+<th style="text-align: right;">Decode 吞吐相对 Kolibri 1.0</th>
+<th>TTFT / 其他条件</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>8K</td>
+<td style="text-align: right;">1.1×</td>
+<td>—</td>
+</tr>
+<tr>
+<td>16K</td>
+<td style="text-align: right;">1.6×</td>
+<td>—</td>
+</tr>
+<tr>
+<td>32K</td>
+<td style="text-align: right;">2.4×</td>
+<td>—</td>
+</tr>
+<tr>
+<td>64K</td>
+<td style="text-align: right;">4.0×</td>
+<td>—</td>
+</tr>
+<tr>
+<td>128K</td>
+<td style="text-align: right;">6.4×</td>
+<td>—</td>
+</tr>
+<tr>
+<td>256K</td>
+<td style="text-align: right;">10.1×</td>
+<td>—</td>
+</tr>
+<tr>
+<td>1M</td>
+<td style="text-align: right;">14.0×</td>
+<td>TTFT 75.997s → 17.348s；并发 20 → 64</td>
+</tr>
+</tbody>
+</table></div>
+<p>这里的 Decode 指满足每个用户至少 20 Token/s 的最大并发批次；1M 的 Prefill 只约 3.9×，8K～32K 的 Decode 可能更慢。Kolibri 1.1 原生上下文 262K，1M 是扩展能力，复杂任务官方仍建议不超过 262K。<a href="https://aleph-alpha.com/en/news/kolibri-1-1-release/">S2</a>、<a href="https://aleph-alpha.com/en/blog/kolibri-1-1/">S3</a></p>
+<p><strong>为什么值得关注</strong></p>
+<p>对于长文档和 Agent，真正的成本不只是每步 GEMM，还包括 KV 容量、索引、批次承载和生成 Token 数。稀疏 Attention 的收益随上下文增长，但其索引和 Kernel 也会形成新瓶颈。</p>
+<p><strong>判断</strong></p>
+<p>GLM-5.4 的方向是“用共享权重换深度”，Kolibri 1.1 的方向是“用稀疏访问换长上下文并发”。前者需要观察循环次数、思考长度和训练稳定性；后者需要按上下文、并发、KV 精度分别复测，不能把 14× 写成单用户 Decode 加速。GLM API 当时仍标为即将开放，权重也尚未公开。</p>
+<p><strong>来源</strong></p>
+<p>Z.ai GLM-5.4 官方技术说明、Aleph Alpha 发布说明与 Kolibri 1.1 模型卡。<a href="https://z.ai/blog/glm-5.4?ref=implicator.ai">S1</a>、<a href="https://aleph-alpha.com/en/news/kolibri-1-1-release/">S2</a>、<a href="https://aleph-alpha.com/en/blog/kolibri-1-1/">S3</a></p>
+<h2 id="02ernie-55-flash-preview-kernel">02｜ERNIE 5.5 Flash Preview：模型与 Kernel 一起为推理设计</h2>
+<p><strong>事件</strong></p>
+<p>11 月 24 日，百度发布 ERNIE 5.5 Flash Preview 的后训练版本并公布权重；vLLM 同日发布 Day-0 支持文章和独立 vLLM-ERNIE 插件。<a href="https://ernie.baidu.com/release/ernie-5-5-flash-preview/">S4</a>、<a href="https://huggingface.co/baidu/ERNIE-5.5-Flash-Preview">S5</a>、<a href="https://vllm.ai/blog/2026-11-24-ernie-5-5-flash-preview">S6</a>、<a href="https://github.com/baidu/vLLM-ERNIE">S7</a></p>
+<p><strong>技术解读</strong></p>
+<p>模型为 280B 总参数、14B 每 Token 激活，43 层中 1 层 Dense、42 层 MoE。37 层使用 HCA：每 128 个历史 Token 保留一个压缩条目并保留 128 Token 滑窗；另外 6 层使用 MLA-DSA，只对 Top-2048 位置做稀疏 Attention。路由专家采用 MXFP4 W4A8 QAT，其他权重为 blockwise FP8，KV 为 FP8，DSA indexer 可用 FP4。</p>
+<p>FlashIndexer 在 indexer 前增加轻量 head routing 和 threshold pre-filter，DSpark 是随权重提供的 3 层 Draft，最多提出 7 个 Token。vLLM 插件通过 <code>vllm.general_plugins</code> 注册架构，运行在官方 <code>vllm==0.32.0</code> wheel 上，不需要维护 fork；插件还连接 PD Mooncake、CPU KV offload、TP、MoE / Draft 与 parser。</p>
+<p><strong>性能 / 数据</strong></p>
+<p>模型支持 1,048,576 Token 上下文；vLLM 文章报告：</p>
+<ul>
+<li>FlashIndexer 在 1M 上下文的 indexer 加速约 1.4×，文章另一处将该模块概括为 40% speedup；</li>
+<li>DSpark 在真实编码 / Agent workload 的平均接受长度超过 4.0；模型卡在 7-step 多轮对话条件下报告超过 5.5；</li>
+<li>定制融合 Kernel 相对逐算子实现为 1.55×～6.53×，这是单 Kernel 对比，不是完整请求加速；</li>
+<li>默认 FP4 权重约 155GB，FP8 约 280GB，BF16 约 560GB；80GB GPU 不适合 1M，1M FP4 indexer 路径需要 Blackwell 条件。</li>
+</ul>
+<p>Preview 是后训练中的中间 checkpoint。官方 Benchmark 表混合了自测、官方报告、Artificial Analysis 和不同 Harness 的结果，不能直接当统一排行榜。<a href="https://ernie.baidu.com/release/ernie-5-5-flash-preview/">S4</a>、<a href="https://huggingface.co/baidu/ERNIE-5.5-Flash-Preview">S5</a>、<a href="https://vllm.ai/blog/2026-11-24-ernie-5-5-flash-preview">S6</a></p>
+<p><strong>为什么值得关注</strong></p>
+<p>ERNIE 5.5 的重点不是单独某个量化格式，而是从架构、KV、稀疏索引、QAT、Draft 到 Serving Plugin 同时设计。它更接近“可交付推理产品”，也更容易暴露硬件条件、插件版本和数值路径之间的耦合。</p>
+<p><strong>判断</strong></p>
+<p>值得在 Blackwell / Hopper 上分别验证 FP4、FP8、BF16；尤其要核对 QAT 量化粒度、KV layer dtype、FlashIndexer 的选择一致性和 DSpark 接受率。不要把 Preview 的中间状态当正式模型，也不要把端到端性能外推到 QNN / HTP。</p>
+<p><strong>来源</strong></p>
+<p>百度 ERNIE 发布、ERNIE 模型卡、vLLM Day-0 支持、vLLM-ERNIE 插件。<a href="https://ernie.baidu.com/release/ernie-5-5-flash-preview/">S4</a>、<a href="https://huggingface.co/baidu/ERNIE-5.5-Flash-Preview">S5</a>、<a href="https://vllm.ai/blog/2026-11-24-ernie-5-5-flash-preview">S6</a>、<a href="https://github.com/baidu/vLLM-ERNIE">S7</a></p>
+<h2 id="03ling-32-air">03｜Ling-3.2-air：多模态工作流模型与非标准部署路径</h2>
+<p><strong>事件</strong></p>
+<p>11 月 23 日，Ant Group inclusionAI 在 Hugging Face 发布 Ling-3.2-air 开放权重。<a href="https://huggingface.co/inclusionAI/Ling-3.2-air">S8</a></p>
+<p><strong>技术解读</strong></p>
+<p>Ling-3.2-air 是原生多模态 Hybrid-linear MoE，124B 总参数、5.5B 激活，35 层 KDA + 7 层 Gated MLA，512 个路由专家、每 Token 激活 8 个，包含 2 个 Dense 层。官方部署上下文示例为 256K。</p>
+<p>模型卡将工作流自动化、专业文档推理、视频 / 图像输入和工具调用放在同一条路径上。推荐的 day-0 SGLang 镜像包括 NEXTN MTP；vLLM 使用 inclusionAI 的 <code>vllm-ling-v3</code> 分支，并显式开启 <code>mamba-cache-mode align</code>、prefix cache 和 MTP。</p>
+<p><strong>性能 / 数据</strong></p>
+<p>模型卡报告相对 Ling-3.0-flash-VL 的变化：</p>
+<div class="table-scroll"><table>
+<thead>
+<tr>
+<th>评测</th>
+<th style="text-align: right;">Ling-3.0-flash-VL</th>
+<th style="text-align: right;">Ling-3.2-air</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>AutomationBench-AA</td>
+<td style="text-align: right;">15.7%</td>
+<td style="text-align: right;">61%</td>
+</tr>
+<tr>
+<td>GDP.pdf all-pass</td>
+<td style="text-align: right;">8.4%</td>
+<td style="text-align: right;">16%</td>
+</tr>
+<tr>
+<td>AA-Briefcase Elo</td>
+<td style="text-align: right;">987</td>
+<td style="text-align: right;">1340</td>
+</tr>
+<tr>
+<td>Terminal-Bench 4.0</td>
+<td style="text-align: right;">0%</td>
+<td style="text-align: right;">27%</td>
+</tr>
+<tr>
+<td>Harvey LAB-AA criterion pass</td>
+<td style="text-align: right;">—</td>
+<td style="text-align: right;">87.7%</td>
+</tr>
+<tr>
+<td>Harvey all-pass after material-hallucination check</td>
+<td style="text-align: right;">—</td>
+<td style="text-align: right;">0.8%</td>
+</tr>
+</tbody>
+</table></div>
+<p>推荐硬件是 4×H20-3e / H200 或 4-GPU Blackwell；80GB 卡建议 TP8。以上为模型卡评测和部署建议，没有 QNN / HTP、功耗或真机 Token/s 数据。</p>
+<p><strong>为什么值得关注</strong></p>
+<p>这类模型把文档、图像、视频和 Agent 工具统一到一个模型服务里，减少外部 OCR / 摘要中间层，但也让视频采样、Mamba 状态、工具 parser 和缓存一致性成为新的链路风险。</p>
+<p><strong>判断</strong></p>
+<p>优先复测 GDP.pdf、表格 / OCR、图像时间定位和工具调用的功能闭环。5.5B 激活只描述计算子集，不能推导 124B 权重驻留或端侧内存；模型卡的独立验证仍然不足。</p>
+<p><strong>来源</strong></p>
+<p>inclusionAI Ling-3.2-air Hugging Face 模型卡。<a href="https://huggingface.co/inclusionAI/Ling-3.2-air">S8</a></p>
+<h2 id="04raon-1-mini-vram">04｜Raon-1 mini：小模型的激活参数、状态和 VRAM 不能混算</h2>
+<p><strong>事件</strong></p>
+<p>11 月 25 日，KRAFTON 正式发布 Raon-1 mini，Apache 2.0 权重同时放出模型卡和 Playground / API。<a href="https://www.krafton.com/news/press/%ED%81%AC%EB%9E%98%ED%94%84%ED%86%A4-%EB%8F%85%EC%9E%90-%EA%B0%9C%EB%B0%9C-%EA%B3%A0%ED%9A%A8%EC%9C%A8-llm-%EB%9D%BC%EC%98%A8-1-%EB%AF%B8%EB%8B%88-%EC%A0%95%EC%8B%9D-%EC%B6%9C/">S9</a>、<a href="https://huggingface.co/KRAFTON/Raon-1-mini">S10</a></p>
+<p><strong>技术解读</strong></p>
+<p>Raon-1 mini 从头训练，28.8B 总参数、4.3B 激活，25 层混合架构：18 层 Raon Delta Attention 固定状态、7 层 Gated MLA 保留 Token KV。128 个路由专家中每 Token 激活 6 个加 1 个共享专家，原生上下文 262,144。模型同时提供 MXFP8 / NVFP4 与 DFlash2 speculative decoding，并允许 <code>none</code>、<code>low</code>、<code>medium</code>、<code>high</code>、<code>xhigh</code>、<code>max</code> 六档 reasoning effort。</p>
+<p><strong>性能 / 数据</strong></p>
+<p>模型卡 / 官方发布给出 MultiChallenge 64.9、BrowseComp Plus 55.9、GDPVal 72.3、SWE-Verified 71.0；2027 韩国 CSAT 逐题得分 401.3 / 450。24GB 单卡内存表中，NVFP4 权重 16.3GiB，完整 256K BF16 KV 仍可留 4.1GiB；这项表格是在固定请求和运行时预留 1.5GiB 的条件下计算，不是质量或热稳定性实测。</p>
+<p><strong>为什么值得关注</strong></p>
+<p>Raon 将固定状态的线性 Attention 与少量 Full Attention 结合，减少长上下文的 Token KV；它是很适合端侧验证的结构，但其 4.3B 激活、16.3GiB 权重、KV 状态和运行时 scratch 是四种不同资源。</p>
+<p><strong>判断</strong></p>
+<p>对端侧部署，先测真实 256K prompt 的峰值 RAM / VRAM、TTFT、TPOT、功耗和多轮状态回收，再判断是否比同规模模型更适合 HTP / NPU。韩国与内部对话 Benchmark 的泛化能力不能仅凭模型卡分数确认。</p>
+<p><strong>来源</strong></p>
+<p>KRAFTON 官方发布与 Raon-1 mini Hugging Face 模型卡。<a href="https://www.krafton.com/news/press/%ED%81%AC%EB%9E%98%ED%94%84%ED%86%A4-%EB%8F%85%EC%9E%90-%EA%B0%9C%EB%B0%9C-%EA%B3%A0%ED%9A%A8%EC%9C%A8-llm-%EB%9D%BC%EC%98%A8-1-%EB%AF%B8%EB%8B%88-%EC%A0%95%EC%8B%9D-%EC%B6%9C/">S9</a>、<a href="https://huggingface.co/KRAFTON/Raon-1-mini">S10</a></p>
+<h2 id="05gigachat-4-37b-agent">05｜GigaChat 4 37B：本地 Agent 的非商业开放权重</h2>
+<p><strong>事件</strong></p>
+<p>11 月 26 日，Sber 在 AI Journey 发布 GigaChat 4 37B。<a href="https://www.sberbank.ru/en/press_center/all/article?blockID=1539&amp;lang=en&amp;newsID=55735feb-0b75-43a0-8cd1-4f5480dc0db5&amp;regionID=77&amp;type=NEWS">S11</a></p>
+<p><strong>技术解读</strong></p>
+<p>37B 模型从头训练，使用 MoE 和线性 Attention，支持最高 1M 上下文。官方定位是将 Instant 与 Reasoning 放在一个 checkpoint 中，并嵌入 Harness 后调用文件、代码、搜索与外部服务。企业通过 API / Evolution Foundation Models 获取，开发者与研究者可下载权重。</p>
+<p><strong>性能 / 数据</strong></p>
+<p>官方报告 GigaChat 4 37B 在 14 个 reasoning Benchmark 平均 81.1，高于 11 倍更大的 GigaChat 3.5 的 77.2；与 Qwen 3.6 35B 的对比是 31 个 Benchmark 平均 62.8 对 59.1。部署描述为一至两块专业 GPU，简单实验可在笔记本上运行，但没有公开统一 GPU、量化、上下文和 Token/s 条件。</p>
+<p><strong>为什么值得关注</strong></p>
+<p>对于政府、企业和个人本地助手，数据不出设备与路由 / 工具调用比单纯聊天能力更重要。一个 checkpoint 内的快答 / 推理切换也有利于按任务控制成本。</p>
+<p><strong>判断</strong></p>
+<p>官方英文明确是<strong>非商业许可</strong>，不能写成 MIT / Apache。值得观察其模型卡、权重格式、工具协议与实际本地部署；在许可证和真实内存条件明确前，不适合直接作为商业端侧基线。</p>
+<p><strong>来源</strong></p>
+<p>Sber 官方英文发布。<a href="https://www.sberbank.ru/en/press_center/all/article?blockID=1539&amp;lang=en&amp;newsID=55735feb-0b75-43a0-8cd1-4f5480dc0db5&amp;regionID=77&amp;type=NEWS">S11</a></p>
+<h2 id="06vllm-gr-paged-kv-beam-search">06｜vLLM-GR：把 Paged KV 和 Beam Search 交给推荐系统</h2>
+<p><strong>事件</strong></p>
+<p>11 月 23 日，vLLM 社区发布 vLLM-GR，一个面向生成式推荐的独立开源 Serving 扩展，当前支持 OneRec-1.7B。<a href="https://vllm-project.github.io/2026/11/23/vllm-gr-announcement.html">S12</a>、<a href="https://github.com/vllm-project/vllm-gr">S13</a></p>
+<p><strong>技术解读</strong></p>
+<p>生成式推荐需要从长用户历史生成多个 Semantic ID，而不是只生成一个自然语言答案。vLLM-GR 在一次请求内驱动完整 Beam Search：所有 Beam 共享用户历史的 prompt KV，下一步使用被选 parent 的 suffix KV；设备端执行 catalog constraint 与 Beam selection，主机准备下一步，避免每一步都把候选结果往返主机。</p>
+<p>当前实现复用 vLLM 的 scheduler、model execution 和 Paged KV，并支持 CUDA 与 Ascend NPU。它不是给普通 LLM 增加一个通用 Beam API，而是将推荐候选的目录约束、Beam 状态和候选更新放进 EngineCore。</p>
+<p><strong>性能 / 数据</strong></p>
+<p>官方基准是 1,024 input、生成 3 Token、P99 whole-batch latency：</p>
+<div class="table-scroll"><table>
+<thead>
+<tr>
+<th>条件</th>
+<th style="text-align: right;">vLLM-GR</th>
+<th style="text-align: right;">对照</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>H20，beam 256，batch 8</td>
+<td style="text-align: right;">369.4ms</td>
+<td style="text-align: right;">SGLang 1280.1ms；NVIDIA SID-GR 428.1ms</td>
+</tr>
+<tr>
+<td>RTX PRO 6000，beam 256，batch 1</td>
+<td style="text-align: right;">29.21ms</td>
+<td style="text-align: right;">NVIDIA SID-GR 28.25ms</td>
+</tr>
+<tr>
+<td>A2，beam 256，batch 8</td>
+<td style="text-align: right;">312.69ms</td>
+<td style="text-align: right;">xLLM 324.60ms</td>
+</tr>
+<tr>
+<td>A5，beam 256，batch 8</td>
+<td style="text-align: right;">151.7ms</td>
+<td style="text-align: right;">该条件下为所列实现最低</td>
+</tr>
+</tbody>
+</table></div>
+<p>不同设备的 catalog constraint、样本量、Backend revision 和 warmup 条件并不完全一致；部分曲线因显存不足提前结束。结果不能外推成通用 LLM Serving 的性能排名。</p>
+<p><strong>为什么值得关注</strong></p>
+<p>这是一个具体的“非文本生成”推理问题：候选 Beam 数、目录合法性、Prefix KV、主机 / 设备协同和尾延迟必须一起设计。它也证明 Paged KV 的价值不只在聊天服务。</p>
+<p><strong>判断</strong></p>
+<p>推荐关注其未来的 Ranking、长用户历史、跨设备 KV、在线 batching 与推荐模型支持。对模型部署团队，vLLM-GR 更适合当作 EngineCore / Beam state 设计样例，而不是直接替代现有 LLM Serving。</p>
+<p><strong>来源</strong></p>
+<p>vLLM-GR 官方发布与 GitHub 仓库。<a href="https://vllm-project.github.io/2026/11/23/vllm-gr-announcement.html">S12</a>、<a href="https://github.com/vllm-project/vllm-gr">S13</a></p>
+<h2 id="07hopper-4-bit-kv-kernel">07｜Hopper 4-bit KV：格式节省的字节必须由 Kernel 承担</h2>
+<p><strong>事件</strong></p>
+<p>11 月 23 日提交论文 <em>Fast 4-bit KV-Cache Decoding on Hopper GPUs Without FP4 Hardware</em>；论文作者同时公开 Hopper-native Kernel 与 vLLM 0.33 插件。<a href="https://arxiv.org/abs/2611.30027">S14</a>、<a href="https://github.com/thomaszhang2661/kv4-hopper">S15</a></p>
+<p><strong>技术解读</strong></p>
+<p>Hopper 没有 FP4 硬件，4-bit KV 需要软件解码。作者指出，通用 vLLM / FlashInfer 4-bit 路径会让加载、解码和矩阵乘串行，且每读一个字节需要的指令数超过 Hopper 的 issue budget。其 Kernel 在写入时改变 cache layout，用 TMA producer warp 向两个 compute warpgroup 供数，让解码后的值尽量从寄存器直接送入 Tensor Core；同时交换矩阵操作数，避免小 Query group padding。</p>
+<p><strong>性能 / 数据</strong></p>
+<p>在 H200、vLLM 0.33、Llama-3.1-8B 条件下：</p>
+<ul>
+<li>通用 vLLM NVFP4 KV 路径只达到约 10%～20% memory bandwidth，Decode 可能比 FP8 慢 1.4～2.3×；</li>
+<li>Hopper-native Kernel 达到峰值带宽 67%～75%，在 11 个形状上比较快的 XQA / FlashAttention-4 FP8 快 1.10～1.48×；</li>
+<li>插件在 batch 8 及以上每步比 vLLM FP8 快 1.12～1.64×，KV 可容纳 1.63× Token；batch 1 基本持平；</li>
+<li>Prefill 约慢 7%，TTFT 约增加 1.5%～6%；Qwen3-32B / Qwen2.5-72B Decode 为 1.04～1.18×；</li>
+<li>五个模型重复实验没有显著精度损失，但 120K Llama-3.1-8B 在 vLLM 内比 BF16 KV 低 15 个百分点；K mean removal、Hadamard rotation、4 个 BF16 sink 和 layer 0 BF16 是其精度 recipe 的组成部分。</li>
+</ul>
+<p><strong>为什么值得关注</strong></p>
+<p>“4-bit KV 少一半字节”只说明存储格式，不说明 GPU 能更快读它。真实收益取决于写入布局、解码指令、Query head 形状、模型的 Key 分布和上下文长度。</p>
+<p><strong>判断</strong></p>
+<p>这是一个值得直接复测的候选，尤其适合 H200 长 Decode / 高并发场景，但不能拿论文插件的结果替代 QNN / HTP 的量化结论。Qwen2 系列的 layer-0 key bias 导致 FP8 / 4-bit 崩溃的现象，也提醒量化问题必须追溯到转换、scale 和数据分布，不能归咎于模型大小。</p>
+<p><strong>来源</strong></p>
+<p>arXiv:2611.30027 与 kv4-hopper 开源实现。<a href="https://arxiv.org/abs/2611.30027">S14</a>、<a href="https://github.com/thomaszhang2661/kv4-hopper">S15</a></p>
+<h2 id="08agent-serving">08｜Agent Serving 验证：从“跑通模型”到“复现真实会话”</h2>
+<p><strong>事件</strong></p>
+<p>IBM / Red Hat 团队公开 <em>Validation-Driven Deployment of LLM Inference Platforms for Agentic Workloads</em>，arXiv v1 为 11 月 19 日，属于本期论文。<a href="https://arxiv.org/abs/2611.25905">S16</a></p>
+<p><strong>技术解读</strong></p>
+<p>论文将部署拆成五阶段：小规模功能测试、真实 Agent workload capture、trace replay sizing、端到端 pre-production、生产监控与回归。Trace 保存多轮消息、工具定义 / 调用、采样参数、时间戳、Token 数和 session ID，而不是只保留脱敏长度。这样可以把质量评测产生的真实会话直接用于 Serving sizing。</p>
+<p><strong>性能 / 数据</strong></p>
+<p>在论文实验中：</p>
+<ul>
+<li>Replay 的 P95 输入 Token 负载保持在记录值的 1.18× 以内；</li>
+<li>真实 Agent rerun 可达到记录值的 4.98×，说明不带回放的重复运行负载不稳定；</li>
+<li>发布 10,056 个完整 Agent session 数据；</li>
+<li>四个大 MoE 模型在 H100 / H200 的 rollout 中，使用捕获 trace 的最优并发约为公开 trace 估计的一半，吞吐约为 60%；</li>
+<li>真实 trace 还暴露了路由不均衡，说明只测平均 Token 数不足以 sizing。</li>
+</ul>
+<p><strong>为什么值得关注</strong></p>
+<p>Agent 请求是多轮、会增长、可能并行调用子 Agent，并夹有工具等待时间。单请求 TTFT / TPOT 或合成 prompt 循环无法代表 session 级 JCT、队列和 KV 命中。</p>
+<p><strong>判断</strong></p>
+<p>这套流程与端上故障验证原则一致：先做 API / shape / parser 功能门，再做真实任务和性能。生产采集完整内容需要用户同意；论文也明确安全评测不在其范围内。建议把异常恢复、超时、回调生命周期和最终任务质量纳入同一 trace。</p>
+<p><strong>来源</strong></p>
+<p>IBM / Red Hat，Validation-Driven Deployment，arXiv:2611.25905。<a href="https://arxiv.org/abs/2611.25905">S16</a></p>
+<h2 id="09presage-agent">09｜Presage：把服务器状态放进 Agent 选择与调度</h2>
+<p><strong>事件</strong></p>
+<p>11 月 27 日公开 Presage，论文题为 <em>Server-Aware Configuration and Predictive Scheduling for LLM Agent Serving</em>。<a href="https://arxiv.org/abs/2611.36851">S17</a></p>
+<p><strong>技术解读</strong></p>
+<p>Presage 分成两层。Adapter 用图神经网络预测 query-specific quality，用 latency estimator 建模 KV reuse、模型驻留和 workload intensity，再用 Pareto sampling 选择 Agent / model 配置。Scheduler 预测 Agent 剩余执行时间，减少长任务造成的 Head-of-Line blocking；Topology-aware model scheduler 预测依赖阶段何时释放下一次模型需求，避免只按当前队列频繁换模。</p>
+<p><strong>性能 / 数据</strong></p>
+<p>作者在 H800-96GB 上用 MIG 切成四个 48GB slice，同时服务 4 个模型；工作负载来自 Azure inference trace、数学 / 代码 / 阅读任务，使用 6 个模型和 9 个 Agent。论文报告相对既有方法平均端到端延迟降低 10.4%～97.1%，答案质量提高 3.1%～80.3%；动机实验中同等质量的 ReAct / Self-Consistency 在轻载和重载下的平均 JCT 方向相反，重载时 Self-Consistency 82.5s、ReAct 29.5s。</p>
+<p><strong>为什么值得关注</strong></p>
+<p>Agent 的“最佳结构”不是静态属性：模型是否驻留、KV 是否复用、GPU 当前负载和上游阶段是否释放，都会改变答案质量与尾延迟的关系。</p>
+<p><strong>判断</strong></p>
+<p>论文结果幅度很大，需优先看基线、 workload 合成方式和 5K 行原型的可复现性。对实际部署，最值得移植的是把模型驻留、KV 命中、阶段依赖和剩余时间加入调度状态，而不是直接照搬其质量预测器。</p>
+<p><strong>来源</strong></p>
+<p>Presage，arXiv:2611.36851。<a href="https://arxiv.org/abs/2611.36851">S17</a></p>
+<h2 id="10safe-to-omit-agent">10｜Safe-to-Omit：用统计证书跳过冗余 Agent 消息</h2>
+<p><strong>事件</strong></p>
+<p>论文 <em>Safe to Omit, Worth Omitting?</em> 在 11 月 24 日提交 v2，公开代码、数据和实验配置。<a href="https://arxiv.org/abs/2611.23570">S18</a>、<a href="https://github.com/Piedpiperrr/safe-to-omit">S19</a></p>
+<p><strong>技术解读</strong></p>
+<p>系统让 receiver 先用一次 confidence probe 判断是否需要 helper 的 Text 或 projected KV cache 消息。阈值在无标签 calibration split 上用 finite-sample test 认证：被跳过的问题中，答案改变率以 95% 上界控制在 5% 内；没有通过阈值时就保留通信。安全目标与收益目标分开：减少答案变化不代表一定节省时间，因为 probe 本身也要算。</p>
+<p><strong>性能 / 数据</strong></p>
+<ul>
+<li>四个有帮助的 Text 通信场景中，未见问题可跳过 59%～80%，并保留 helper 带来收益的 76%～95%；</li>
+<li>大模型 ARC Text 条件跳过 95%，平均节省 717.6ms；</li>
+<li>C2C 路径只节省 8～111ms；</li>
+<li>QASC 三 Agent 前瞻测试跳过 39.9%，保留 12.55 / 12.80 个百分点收益；</li>
+<li>32B helper / receiver 的 OBQA 测试跳过 68.4%，保留完整 2.55 个百分点收益；</li>
+<li>11 个未见测试中，作者报告每个已认证策略的答案变化率 95% 上界低于 5%。</li>
+</ul>
+<p><strong>为什么值得关注</strong></p>
+<p>多 Agent 系统经常把所有消息都当作必需通信。按“消息是否改变 receiver 的答案”做可证明的路由，比用整体 accuracy 或 oracle headroom 推断通信价值更稳健。</p>
+<p><strong>判断</strong></p>
+<p>方法强依赖固定 parser、任务类型、模型对和校准分布；论文还指出所有已认证 C2C 路径本身比 receiver-only 更不准确。适合在业务 trace 上验证，不能把 5% 证书外推到 OCR、代码修改或开放式生成。</p>
+<p><strong>来源</strong></p>
+<p>Safe-to-Omit arXiv v2 与代码 / 数据仓库。<a href="https://arxiv.org/abs/2611.23570">S18</a>、<a href="https://github.com/Piedpiperrr/safe-to-omit">S19</a></p>
+<h2 id="11marlowe">11｜Marlowe：多芯片推理工厂的融资信号</h2>
+<p><strong>事件</strong></p>
+<p>11 月 23 日，Accel 宣布领投 Marlowe <strong>2.77 亿美元种子轮</strong>。Marlowe 的目标是构建面向关键推理工作负载的 Multi-Silicon AI Factory。<a href="https://www.accel.com/news/our-investment-in-marlowe-the-multi-silicon-ai-factory">S20</a></p>
+<p><strong>技术解读</strong></p>
+<p>Marlowe 不是单独做一块替代 GPU，而是把替代 Silicon、硬件、软件、数据中心和融资一起做成系统，按工作负载匹配芯片。其逻辑是单个层面的改进会在推理成本、供电和可用性上叠加。</p>
+<p><strong>性能 / 数据</strong></p>
+<p>一手公告只披露融资金额、团队背景和系统战略，没有公开部署客户、芯片型号、TTFT / TPOT、能效或每 Token 成本。不能用 2.77 亿美元估值 / 融资推导其已经具备 NVIDIA 级性能。</p>
+<p><strong>为什么值得关注</strong></p>
+<p>推理需求增长后，替代芯片的难点从“芯片能否跑模型”变成“能否把编译器、互连、调度、机房和运维做成可用服务”。这与本期 Hopper KV、Agent trace 和模型插件的主题一致。</p>
+<p><strong>判断</strong></p>
+<p>值得持续追踪实际工作负载、客户交付和多芯片调度数据。当前它是产业路线信号，不是已验证的硬件替代结论。</p>
+<p><strong>来源</strong></p>
+<p>Accel 投资公告。<a href="https://www.accel.com/news/our-investment-in-marlowe-the-multi-silicon-ai-factory">S20</a></p>
+<h2 id="12integral-vlm">12｜Integral：让 VLM 表征成为生成图像的中间语言</h2>
+<p><strong>事件</strong></p>
+<p>11 月 23 日，论文 <em>Let Vision-Language Models Generate Images through Their Representations</em> 提交 arXiv v1。<a href="https://arxiv.org/abs/2611.31237">S21</a></p>
+<p><strong>技术解读</strong></p>
+<p>Integral 试图把预训练 VLM 的视觉理解表征与图像生成统一起来。Abstraction Fusion 构建共享视觉表示空间，后续生成器使用这一表示完成文本到图像和图像编辑，从而避免理解模型与生成模型完全割裂。</p>
+<p><strong>性能 / 数据</strong></p>
+<p>论文摘要强调只使用约 0.89B generation module，并报告在多模态理解、文本生图和编辑任务上的结果；本期核验到的公开摘要不足以完整对齐所有 Benchmark、图像分辨率和采样条件，因此不抄录一个“统一 SOTA”数字。</p>
+<p><strong>为什么值得关注</strong></p>
+<p>对 VLM 部署而言，共享表征可能减少重复视觉编码与跨模型桥接；但生成器、视觉 Token 数、训练目标和解码成本仍需单独计算。</p>
+<p><strong>判断</strong></p>
+<p>这是值得跟踪的研究路线，不是当前端侧可直接替换的模型。后续应重点看视觉表征是否真的减少总显存、图像编辑质量是否稳定，以及理解与生成是否互相牺牲。</p>
+<p><strong>来源</strong></p>
+<p>Integral，arXiv:2611.31237。<a href="https://arxiv.org/abs/2611.31237">S21</a></p>
+<h2 id="13github">13｜GitHub / 开源社区：当前热度与可比增量分开</h2>
+<p><strong>事件</strong></p>
+<p>本期代码侧最有实际部署价值的项目是 vLLM-GR、vLLM-ERNIE、kv4-hopper 和 Safe-to-Omit；它们分别对应推荐 Beam / KV、复杂 MoE 模型插件、Hopper 4-bit Kernel 和 Agent 消息路由。Stars 只作为社区可见度参考。<a href="https://github.com/vllm-project/vllm-gr">S13</a>、<a href="https://github.com/baidu/vLLM-ERNIE">S7</a>、<a href="https://github.com/thomaszhang2661/kv4-hopper">S15</a>、<a href="https://github.com/Piedpiperrr/safe-to-omit">S19</a></p>
+<p><strong>技术解读</strong></p>
+<p>“最受关注”不能简单等于“最值得部署”：ECC / Agent 应用仓库、数据入口、模型框架和底层 Kernel 的用户群不同。对 Howie，更有意义的是是否有可复现实验、明确硬件条件和功能回归测试。</p>
+<p><strong>性能 / 数据</strong></p>
+<p>查询口径：<code>topic:llm stars:&gt;1000 archived:false</code>，GitHub API 快照时间为 <strong>2026-12-01</strong>，共 1,408 个仓库。当前总 Stars 前十为：</p>
+<div class="table-scroll"><table>
+<thead>
+<tr>
+<th style="text-align: right;">排名</th>
+<th>仓库</th>
+<th style="text-align: right;">当前 Stars</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: right;">1</td>
+<td>affaan-m/ECC</td>
+<td style="text-align: right;">314040</td>
+</tr>
+<tr>
+<td style="text-align: right;">2</td>
+<td>NousResearch/hermes-agent</td>
+<td style="text-align: right;">267415</td>
+</tr>
+<tr>
+<td style="text-align: right;">3</td>
+<td>firecrawl/firecrawl</td>
+<td style="text-align: right;">214109</td>
+</tr>
+<tr>
+<td style="text-align: right;">4</td>
+<td>DietrichGebert/ponytail</td>
+<td style="text-align: right;">202586</td>
+</tr>
+<tr>
+<td style="text-align: right;">5</td>
+<td>ollama/ollama</td>
+<td style="text-align: right;">188713</td>
+</tr>
+<tr>
+<td style="text-align: right;">6</td>
+<td>Significant-Gravitas/AutoGPT</td>
+<td style="text-align: right;">188240</td>
+</tr>
+<tr>
+<td style="text-align: right;">7</td>
+<td>f/prompts.chat</td>
+<td style="text-align: right;">179008</td>
+</tr>
+<tr>
+<td style="text-align: right;">8</td>
+<td>huggingface/transformers</td>
+<td style="text-align: right;">169468</td>
+</tr>
+<tr>
+<td style="text-align: right;">9</td>
+<td>langgenius/dify</td>
+<td style="text-align: right;">162216</td>
+</tr>
+<tr>
+<td style="text-align: right;">10</td>
+<td>open-webui/open-webui</td>
+<td style="text-align: right;">159949</td>
+</tr>
+</tbody>
+</table></div>
+<p>和 11 月 23 日上期已记录的五项基线相比，约 8 天观测增量为：ECC +4,870、Hermes Agent +1,906、Firecrawl +6,825、Ponytail +5,516、AutoGPT +93。这个增量只覆盖五项已跟踪仓库，不是完整历史 Trending；当前 Ollama 已进入前五也不能说明它在本期突然增长。</p>
+<p><strong>为什么值得关注</strong></p>
+<p>把当前总量与同一查询的前后快照分开，才能避免用今天的 Stars 冒充 11 月 23～29 日增长。真正值得复测的是 vLLM-GR、ERNIE 插件、kv4-hopper 和 Safe-to-Omit 的代码、测试与限制。</p>
+<p><strong>判断</strong></p>
+<p>本期没有可靠的完整 24 小时 / 7 天 / 30 天 GitHub 历史序列，因此不制作“全站飙升榜”。社区热度只作为发现入口，部署决策以功能正确性、硬件覆盖、许可证和可复现实验为准。</p>
+<p><strong>来源</strong></p>
+<p>GitHub Repository Search / API 快照及本站上期报告基线。<a href="https://github.com/search?q=topic%3Allm%20stars%3A%3E1000%20archived%3Afalse&amp;type=repositories&amp;s=stars&amp;o=desc">S22</a>、<a href="https://howieyin.github.io/weekly/2026-11-16_2026-11-22.html">S23</a></p>
+<h2 id="_2">本期总结与技术趋势判断</h2>
+<p>以下为综合分析，不是任何单一厂商的结论。</p>
+<ol>
+<li><strong>模型深度、参数量和激活量继续拆分。</strong> GLM-5.4 用共享层增加隐式深度，Kolibri / Raon / ERNIE 用稀疏访问与低激活计算压低每步成本；但权重驻留和状态内存仍由总模型结构决定。</li>
+<li><strong>KV Cache 正从一个 Tensor 变成一套内存系统。</strong> 本期出现 loop 共享、滑窗、HCA 压缩、DSA indexer、FP8 / FP4、KV offload 和 Hopper 专用 layout。任何单独的“压缩倍数”都不足以预测 TTFT / TPOT。</li>
+<li><strong>Agent 性能评价开始从请求级转向会话级。</strong> Trace replay、阶段依赖、模型驻留、工具等待、消息跳过和真实 JCT，比只看一次 API 的平均 Token/s 更接近生产。</li>
+<li><strong>插件化交付加速了模型发布，但也增加了版本矩阵。</strong> ERNIE 使用 vLLM 0.32 插件，Ling 使用专用 vLLM 分支，Kolibri 使用官方插件。模型、Serving、Kernel 和 CUDA / NPU 版本必须作为一组验收。</li>
+<li><strong>硬件差异决定量化收益是否成立。</strong> Hopper 没有 FP4 硬件，4-bit KV 需要专门 Kernel；Blackwell 可使用更完整的 FP4 路径；同一模型格式不能直接迁移为 Qualcomm QNN / HTP 性能结论。</li>
+<li><strong>产业竞争从芯片单点转向“推理工厂”。</strong> Marlowe 的融资、vLLM-GR 的专用 Serving、NVIDIA 的 DSX 方向共同说明，真正的竞争单位正在变成芯片 + 内存 + 网络 + Runtime + 运营。</li>
+</ol>
+<h2 id="howie">对 Howie 的建议</h2>
+<div class="table-scroll"><table>
+<thead>
+<tr>
+<th>优先级</th>
+<th>建议</th>
+<th>最小有效验收</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>P0</td>
+<td>复测 ERNIE / Ling / Raon 的状态与量化链路</td>
+<td>固定模型、上下文、精度和 batch；记录 TTFT、TPOT、峰值 RAM / VRAM、logits 与任务质量</td>
+</tr>
+<tr>
+<td>P0</td>
+<td>对 Hopper 4-bit KV 做 Kernel 与端到端拆分</td>
+<td>分开 Decode step、Prefill、TTFT、steady-state、accuracy；确认 layer-0、sink、rotation 和 cache write</td>
+</tr>
+<tr>
+<td>P0</td>
+<td>建立 Agent session trace replay</td>
+<td>保留多轮消息、工具定义、时间间隔、Token、回调和异常；比较 OCR / Security 等真实功能与基线</td>
+</tr>
+<tr>
+<td>P1</td>
+<td>复测循环 / 混合 Attention 模型</td>
+<td>分离 active params、权重驻留、固定状态、Token KV、scratch；不要把 4B / 5B active 当作总内存</td>
+</tr>
+<tr>
+<td>P1</td>
+<td>评估 vLLM-GR / Beam state 的工程模式</td>
+<td>对比 host round-trip、Beam KV 复制、目录约束和 P99，记录设备与 backend 版本</td>
+</tr>
+<tr>
+<td>P2</td>
+<td>追踪 Presage / Safe-to-Omit 的工作流路由</td>
+<td>先在固定任务集上校准变化率、probe 成本和收益，再扩到开放式 Agent；没有证书时保留完整通信</td>
+</tr>
+<tr>
+<td>P2</td>
+<td>观察 Marlowe 和多芯片推理</td>
+<td>等待公开芯片、编译器、网络和实际客户指标，不用融资金额替代性能证据</td>
+</tr>
+</tbody>
+</table></div>
+<p>在 Qualcomm QNN / HTP 工作中，继续把量化 / 转换 / 导出、布局（NCHW / NHWC）、量化粒度（per-channel / per-tensor）和后端 fallback 分开记录。内存使用 <code>dmabuf_dump</code> 与 CPU <code>VmHWM</code>，模型质量按 TP、FP、TN、FN、Accuracy、Precision、Recall、F1 统计；OCR 还要逐项对比文字和坐标。</p>
+<h2 id="_3">覆盖边界与核验说明</h2>
+<ul>
+<li><strong>时间边界。</strong> NVIDIA 以色列 200,000 GPU AI factory 公告发布日期为 11 月 30 日，明确排除；NVIDIA RTX Spark、ROCm 10.2 等上期已报道内容不重复。</li>
+<li><strong>模型状态。</strong> GLM-5.4 API 当时仍标为 Coming Soon，权重尚未公开；ERNIE 5.5 Flash Preview 是未完成后训练中间版本；Ling / Raon / Kolibri / GigaChat 的模型卡和许可证分别核对。</li>
+<li><strong>参数口径。</strong> 激活参数不等于总权重内存；固定递归状态、Token KV、视觉编码器、Draft head、运行时 scratch 另计。</li>
+<li><strong>性能口径。</strong> Kolibri 14× 是 4×B300、高并发、20 Token/s floor 的 Decode 吞吐；vLLM-GR 只针对生成式推荐；Hopper 4-bit KV 是特定 H200 / vLLM 0.33 插件；论文与厂商内部结果不能混成统一榜单。</li>
+<li><strong>Agent 论文。</strong> trace replay、Presage、Safe-to-Omit 均有明确 workload、模型、parser 或硬件范围；结果需要在目标业务复现，不外推为通用 Agent 加速。</li>
+<li><strong>排除项。</strong> Mistral Small 4 的检索结果与已知 2026 年 3 月页面冲突；Liquid d1.3 未找到本期足够可靠的一手发布页；二者未作为本期正文事件。</li>
+<li><strong>GitHub。</strong> Stars 快照采集于 12 月 1 日，仅与上期五项基线做约 8 天观测比较，不冒充 11 月 23～29 日完整历史 Trending。</li>
+<li><strong>发布安全。</strong> 本次创建独立页面，历史报告和共享样式只读；索引仅加入新页面，排版沿用既有侧边目录模板。</li>
+</ul>
+<h2 id="_4">来源</h2>
+<ul>
+<li><strong>S1</strong> Z.ai，GLM-5.4: Toward Generalized Coding with Our First Loop Transformer，2026-11-23：<a href="https://z.ai/blog/glm-5.4?ref=implicator.ai">https://z.ai/blog/glm-5.4?ref=implicator.ai</a></li>
+<li><strong>S2</strong> Aleph Alpha，Kolibri 1.1 release，2026-11-23：<a href="https://aleph-alpha.com/en/news/kolibri-1-1-release/">https://aleph-alpha.com/en/news/kolibri-1-1-release/</a></li>
+<li><strong>S3</strong> Aleph Alpha，Kolibri 1.1 technical blog / model card，2026-11-23：<a href="https://aleph-alpha.com/en/blog/kolibri-1-1/">https://aleph-alpha.com/en/blog/kolibri-1-1/</a>；<a href="https://huggingface.co/Aleph-Alpha/Kolibri-1.1">https://huggingface.co/Aleph-Alpha/Kolibri-1.1</a></li>
+<li><strong>S4</strong> 百度，ERNIE 5.5 Flash Preview，2026-11-24：<a href="https://ernie.baidu.com/release/ernie-5-5-flash-preview/">https://ernie.baidu.com/release/ernie-5-5-flash-preview/</a></li>
+<li><strong>S5</strong> Baidu，ERNIE-5.5-Flash-Preview Model Card，2026-11-24：<a href="https://huggingface.co/baidu/ERNIE-5.5-Flash-Preview">https://huggingface.co/baidu/ERNIE-5.5-Flash-Preview</a></li>
+<li><strong>S6</strong> vLLM，Day-0 Support for ERNIE 5.5 Flash Preview，2026-11-24：<a href="https://vllm.ai/blog/2026-11-24-ernie-5-5-flash-preview">https://vllm.ai/blog/2026-11-24-ernie-5-5-flash-preview</a></li>
+<li><strong>S7</strong> Baidu / vLLM-ERNIE plugin，2026-11：<a href="https://github.com/baidu/vLLM-ERNIE">https://github.com/baidu/vLLM-ERNIE</a></li>
+<li><strong>S8</strong> inclusionAI，Ling-3.2-air Model Card，2026-11-23：<a href="https://huggingface.co/inclusionAI/Ling-3.2-air">https://huggingface.co/inclusionAI/Ling-3.2-air</a></li>
+<li><strong>S9</strong> KRAFTON，Raon-1 mini 正式发布，2026-11-25：<a href="https://www.krafton.com/news/press/%ED%81%AC%EB%9E%98%ED%94%84%ED%86%A4-%EB%8F%85%EC%9E%90-%EA%B0%9C%EB%B0%9C-%EA%B3%A0%ED%9A%A8%EC%9C%A8-llm-%EB%9D%BC%EC%98%A8-1-%EB%AF%B8%EB%8B%88-%EC%A0%95%EC%8B%9D-%EC%B6%9C/">https://www.krafton.com/news/press/%ED%81%AC%EB%9E%98%ED%94%84%ED%86%A4-%EB%8F%85%EC%9E%90-%EA%B0%9C%EB%B0%9C-%EA%B3%A0%ED%9A%A8%EC%9C%A8-llm-%EB%9D%BC%EC%98%A8-1-%EB%AF%B8%EB%8B%88-%EC%A0%95%EC%8B%9D-%EC%B6%9C/</a></li>
+<li><strong>S10</strong> KRAFTON，Raon-1 mini Model Card，2026-11-25：<a href="https://huggingface.co/KRAFTON/Raon-1-mini">https://huggingface.co/KRAFTON/Raon-1-mini</a></li>
+<li><strong>S11</strong> Sber，GigaChat 4 37B，2026-11-26：<a href="https://www.sberbank.ru/en/press_center/all/article?blockID=1539&amp;lang=en&amp;newsID=55735feb-0b75-43a0-8cd1-4f5480dc0db5&amp;regionID=77&amp;type=NEWS">https://www.sberbank.ru/en/press_center/all/article?blockID=1539&amp;lang=en&amp;newsID=55735feb-0b75-43a0-8cd1-4f5480dc0db5&amp;regionID=77&amp;type=NEWS</a></li>
+<li><strong>S12</strong> vLLM，Announcing vLLM-GR，2026-11-23：<a href="https://vllm-project.github.io/2026/11/23/vllm-gr-announcement.html">https://vllm-project.github.io/2026/11/23/vllm-gr-announcement.html</a></li>
+<li><strong>S13</strong> vLLM-GR GitHub repository，2026-11：<a href="https://github.com/vllm-project/vllm-gr">https://github.com/vllm-project/vllm-gr</a></li>
+<li><strong>S14</strong> Fast 4-bit KV-Cache Decoding on Hopper GPUs，arXiv:2611.30027，v1 2026-11-23 / v2 repo：<a href="https://arxiv.org/abs/2611.30027">https://arxiv.org/abs/2611.30027</a></li>
+<li><strong>S15</strong> kv4-hopper implementation and benchmarks，2026-11：<a href="https://github.com/thomaszhang2661/kv4-hopper">https://github.com/thomaszhang2661/kv4-hopper</a></li>
+<li><strong>S16</strong> Validation-Driven Deployment of LLM Inference Platforms for Agentic Workloads，arXiv:2611.25905，v1 2026-11-19：<a href="https://arxiv.org/abs/2611.25905">https://arxiv.org/abs/2611.25905</a></li>
+<li><strong>S17</strong> Presage: Server-Aware Configuration and Predictive Scheduling，arXiv:2611.36851，v1 2026-11-27：<a href="https://arxiv.org/abs/2611.36851">https://arxiv.org/abs/2611.36851</a></li>
+<li><strong>S18</strong> Safe to Omit, Worth Omitting?，arXiv:2611.23570，v2 2026-11-24：<a href="https://arxiv.org/abs/2611.23570">https://arxiv.org/abs/2611.23570</a></li>
+<li><strong>S19</strong> Safe-to-Omit code and dataset，2026-11：<a href="https://github.com/Piedpiperrr/safe-to-omit">https://github.com/Piedpiperrr/safe-to-omit</a></li>
+<li><strong>S20</strong> Accel，Our Investment in Marlowe，2026-11-23：<a href="https://www.accel.com/news/our-investment-in-marlowe-the-multi-silicon-ai-factory">https://www.accel.com/news/our-investment-in-marlowe-the-multi-silicon-ai-factory</a></li>
+<li><strong>S21</strong> Integral，arXiv:2611.31237，v1 2026-11-23：<a href="https://arxiv.org/abs/2611.31237">https://arxiv.org/abs/2611.31237</a></li>
+<li><strong>S22</strong> GitHub Repository Search / API query snapshot，2026-12-01：<a href="https://github.com/search?q=topic%3Allm%20stars%3A%3E1000%20archived%3Afalse&amp;type=repositories&amp;s=stars&amp;o=desc">https://github.com/search?q=topic%3Allm%20stars%3A%3E1000%20archived%3Afalse&amp;type=repositories&amp;s=stars&amp;o=desc</a></li>
+<li><strong>S23</strong> 本站上期 AI 情报基线，2026-11-16～2026-11-22：<a href="https://howieyin.github.io/weekly/2026-11-16_2026-11-22.html">https://howieyin.github.io/weekly/2026-11-16_2026-11-22.html</a></li>
+</ul></article>
+</main>
+<footer class="site-footer"><span>© 2026 Howie Yin</span><div class="footer-links"><a href="./">Back to archive ←</a><a href="../">Home ←</a></div></footer>
+</div>
+</body>
+</html>
