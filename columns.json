@@ -65,6 +65,13 @@
       "readLabel": "Read the article",
       "articles": [
         {
+          "title": "知识蒸馏：教师模型的“错误概率”为什么也能教会小模型？",
+          "path": "foundations/knowledge-distillation.html",
+          "date": "2026-12-01",
+          "description": "Soft targets, temperature, T²-scaled KL loss and deployment trade-offs, with a real digits teacher/student comparison and temperature sweep.",
+          "topic": "Training & model compression"
+        },
+        {
           "title": "BatchNorm：训练时看一批图，部署时为什么能折叠进卷积？",
           "path": "foundations/batchnorm-folding.html",
           "date": "2026-11-23",
@@ -112,6 +119,13 @@
       "emptyText": "No experiments yet.",
       "readLabel": "Explore the experiment",
       "articles": [
+        {
+          "title": "测试时保留 Dropout：同一张图为什么会得到一组答案？",
+          "path": "lab/mc-dropout-uncertainty.html",
+          "date": "2026-12-01",
+          "description": "MC Dropout, predictive entropy and mutual information on real handwritten digits, including a controlled shift diagnostic.",
+          "topic": "Uncertainty & model behavior"
+        },
         {
           "title": "改动像素的方向，为什么比改动幅度更容易骗过分类器？",
           "path": "lab/fgsm-digits.html",

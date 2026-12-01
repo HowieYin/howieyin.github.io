@@ -1,0 +1,743 @@
+<!doctype html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark"><meta name="theme-color" content="#0c1016">
+<meta name="description" content="知识蒸馏：教师模型的“错误概率”为什么也能教会小模型？">
+<title>知识蒸馏：教师模型的“错误概率”为什么也能教会小模型？ — Howie Yin</title>
+<link rel="canonical" href="https://howieyin.github.io/foundations/knowledge-distillation.html">
+<link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../assets/article-navigation.css">
+<script src="../assets/article-navigation.js" defer></script>
+<link rel="stylesheet" href="../styles.css?v=3"><style>
+.report { padding: 48px 0; font-size: 16px; line-height: 1.9; overflow-wrap: anywhere; }
+.report h1 { font-size: clamp(28px, 4vw, 42px); letter-spacing: -.6px; line-height: 1.4; margin-bottom: 28px; }
+.report h2 { margin: 52px 0 20px; padding-top: 24px; border-top: 1px solid var(--line); font-size: 25px; }
+.report h3 { font-size: 20px; margin: 28px 0 14px; }
+.report p, .report li { color: var(--secondary); }
+.report strong { color: var(--text); }
+.report a { color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
+.report li { margin: 9px 0; }
+.report code { font-family: var(--mono); font-size: .85em; }
+.report pre { overflow-x: auto; padding: 20px; background: #111720; border: 1px solid var(--line); border-radius: 8px; }
+.report img { display: block; max-width: 100%; height: auto; background: white; padding: 16px; border-radius: 6px; margin: 24px auto; width: 680px; }
+.report .table-scroll { overflow-x: auto; margin: 24px 0; border: 1px solid var(--line); border-radius: 6px; }
+.report table { border-collapse: collapse; width: 100%; min-width: 580px; font-size: 14px; }
+.report th, .report td { border-bottom: 1px solid var(--line); padding: 12px; text-align: left; vertical-align: top; }
+.report th { color: var(--text); background: #111720; }
+.report td { color: var(--secondary); }
+.report .toc { padding: 24px; border: 1px solid var(--line); border-radius: 8px; margin: 32px 0; }
+.report .toc ul { padding-left: 22px; }
+@media(max-width:640px) { .report { font-size: 15px; padding: 32px 0; } .report h2 { font-size: 22px; } .report img { padding: 8px; } }
+
+.formula { padding: 20px; margin: 24px 0; background: #111720; border-left: 3px solid var(--accent); font-family: var(--mono); font-size: 14px; overflow-x: auto; }
+.diagram { display:flex; flex-wrap:wrap; gap:12px; align-items:center; margin:24px 0; padding:20px; border:1px solid var(--line); border-radius:8px; }
+.diagram div { flex:1 1 160px; padding:14px; background:#111720; border:1px solid var(--line); border-radius:6px; }
+.diagram span:not(.diagram-arrow) { display:block; color:var(--secondary); font-size:13px; margin-top:8px; }
+</style></head>
+<body><a class="skip-link" href="#main">Skip to content</a><div class="page">
+<header class="site-header"><a class="wordmark" href="../" aria-label="Howie Yin, home"><span class="brand-mark" aria-hidden="true"></span>howieyin</a>
+<nav aria-label="Main navigation"><a href="../weekly/">Weekly</a><a href="../foundations/" aria-current="page">Foundations</a><a href="../lab/" >Lab</a><a href="../#about">About</a></nav></header>
+<main id="main" class="report"><p class="eyebrow">FOUNDATIONS / KNOWLEDGE DISTILLATION</p><details class="toc" hidden><summary>Contents</summary><ul><li><a href="#section-01">1｜直觉：硬标签只说“答案是谁”，软标签还说“谁最像谁”</a></li><li><a href="#section-02">2｜温度 T：不是给模型“加热”，而是改变监督分辨率</a></li><li><a href="#section-03">3｜KL 项到底在匹配什么？</a></li><li><a href="#section-04">4｜为什么学生可能用更少参数，却学到更多结构？</a></li><li><a href="#section-05">5｜真实实验：小 teacher、大概率关系，并没有保证 student 变强</a></li><li><a href="#section-06">6｜温度扫描：T=1 也可能最好，不能背诵“最佳温度”</a></li><li><a href="#section-07">7｜训练成本与部署边界</a></li><li><a href="#section-08">8｜总结：蒸馏传递的是函数形状，不是准确率承诺</a></li><li><a href="#section-09">来源</a></li></ul></details><article>
+<h1 id="knowledge-distillation">知识蒸馏：教师模型的“错误概率”为什么也能教会小模型？</h1>
+<p><strong>结论：知识蒸馏不是把教师的最终类别抄给学生，而是让学生匹配教师在所有类别上的软概率分布。温度 T 把细小的相对概率放大，KL 项传递“哪些错误更像”；但蒸馏是否提升最终准确率，仍取决于教师质量、学生容量、T、损失权重和训练协议。</strong></p>
+<p>类型：深度学习训练 / 模型压缩 / Paper 解读。发布与实验：2026-12-01。本文用真实 8×8 手写数字训练一个较大的 teacher 和一个小 student；实验只测 CPU 浮点分类，不声称端侧延迟、量化收益或生产模型效果。论文结果、数学推导、本地实测分别标记。</p>
+<h2 id="section-01">1｜直觉：硬标签只说“答案是谁”，软标签还说“谁最像谁”</h2>
+<p>硬标签把一张数字 8 写成 one-hot：8 的目标概率是 1，其余 9 个类别都是 0。这个监督信号适合告诉模型“正确答案”，却隐藏了样本的相似结构。一个教师看到模糊的 8，可能给出 8:0.97、9:0.02、3:0.01；另一个清晰的 8 可能给出 8:0.999、9:0.0005、3:0.0005。两个样本硬标签一样，教师的相对错误概率却携带不同信息。</p>
+<p>Hinton、Vinyals 与 Dean 把这个过程称为 distillation：训练阶段允许使用昂贵的 ensemble 或大模型，部署阶段把知识压缩到一个较小模型。教师的参数并不会被直接复制，学生只在输入—输出行为上逼近教师。<span class="citation"></span></p>
+<div class="diagram" aria-label="Distillation pipeline"><div>Teacher<span>更大、更慢；输出 logits 与软分布</span></div><span class="diagram-arrow">→</span><div>Temperature<span>把分布拉平，暴露小概率关系</span></div><span class="diagram-arrow">→</span><div>Student<span>更小、更适合部署；学习 hard + soft loss</span></div></div>
+<h2 id="section-02">2｜温度 T：不是给模型“加热”，而是改变监督分辨率</h2>
+<p>设教师 logits 为 v<sub>i</sub>，学生 logits 为 z<sub>i</sub>。温度 softmax 为：</p>
+<div class="formula" role="math" aria-label="piT = exp(vi/T) / Σj exp(vj/T)qiT = exp(zi/T) / Σj exp(zj/T)">p<sub>i</sub><sup>T</sup> = exp(v<sub>i</sub>/T) / Σ<sub>j</sub> exp(v<sub>j</sub>/T)<br>q<sub>i</sub><sup>T</sup> = exp(z<sub>i</sub>/T) / Σ<sub>j</sub> exp(z<sub>j</sub>/T)</div><details><summary>LaTeX</summary><pre><code>p_i^T=\\frac{{\\exp(v_i/T)}}{{\\sum_j\\exp(v_j/T)}},\\quad q_i^T=\\frac{{\\exp(z_i/T)}}{{\\sum_j\\exp(z_j/T)}}</code></pre></details>
+<p>T=1 是普通 softmax。T 增大后，最大类别的概率下降，尾部类别不再全部贴近 0；学生能看到教师对“第二像谁、第三像谁”的排序。T 太大则把差异洗平，T 太小则退化为接近硬 argmax。</p>
+<p>Hinton 原文指出，soft target 的梯度量级大致随 1/T² 缩小，所以 hard + soft 联合训练时要把 soft loss 乘 T²，让改变 T 主要改变分布形状，而不是无意中改变两项损失的相对权重。本文的实现正是 <code>alpha * T**2 * KL + (1-alpha) * CE</code>。<a href="#source-1">[1]</a></p>
+<h2 id="section-03">3｜KL 项到底在匹配什么？</h2>
+<p>将教师分布视为 target、学生 log-softmax 视为 input，PyTorch 的 <code>KLDivLoss(reduction="batchmean")</code> 计算的是每个样本的 KL 平均；input 必须是 log-space，target 是普通概率。<a href="#source-2">[2]</a></p>
+<div class="formula" role="math" aria-label="Lsoft = T² · KL(pTteacher ∥ qTstudent)L = α Lsoft + (1 − α) CE(y, z)">L<sub>soft</sub> = T² · KL(p<sup>T</sup><sub>teacher</sub> ∥ q<sup>T</sup><sub>student</sub>)<br>L = α L<sub>soft</sub> + (1 − α) CE(y, z)</div><details><summary>LaTeX</summary><pre><code>\\mathcal L_{{soft}}=T^2\\operatorname{{KL}}(p_{{teacher}}^T\\|q_{{student}}^T),\\quad\\mathcal L=\\alpha\\mathcal L_{{soft}}+(1-\\alpha)\\operatorname{{CE}}(y,z)</code></pre></details>
+<p>若只用 soft loss，学生可能很像教师却继承教师错误；若只用 hard loss，学生只接收数据标签。联合损失保留任务目标，同时把教师的类间关系作为额外约束。α 不是越大越好：学生容量不够时，过强的教师约束可能挤压标签学习。</p>
+<p>在高温近似下，若每个样本的 logits 分别去均值，KL 梯度近似于 logits 差平方损失的梯度。因此 distillation 与 logit matching 有联系，但有限 T 下它们不完全相同；很负的类别 logits 在 softmax 中受到的影响也不同。<a href="#source-1">[1]</a></p>
+<h2 id="section-04">4｜为什么学生可能用更少参数，却学到更多结构？</h2>
+<p>教师的能力来自参数、训练正则和数据共同形成的函数。蒸馏并不让学生复制教师所有细节，而是让有限容量优先拟合教师在输入分布附近更平滑、更有结构的输出。对部署而言，收益通常来自学生的参数量、激活大小和每次前向计算更小；训练成本反而增加，因为要先训练教师并在 transfer set 上产生软目标。</p>
+<div class="table-scroll" role="region" aria-label="Scrollable data table" tabindex="0"><table><thead><tr><th>模型</th><th>结构</th><th>参数量</th><th>角色</th></tr></thead><tbody><tr><td>Teacher</td><td>64 → 128 → 128 → 10</td><td>26,122</td><td>生成软目标 / 对照</td></tr><tr><td>Student</td><td>64 → 32 → 10</td><td>2,410</td><td>部署候选</td></tr></tbody></div>
+<p>参数量只近似反映存储和矩阵乘规模；真实延迟还受 kernel、batch、内存布局、编译器和硬件影响。本文没有把参数量换算成 TTFT、TPOT 或 NPU 耗时。</p>
+<h2 id="section-05">5｜真实实验：小 teacher、大概率关系，并没有保证 student 变强</h2>
+<p>数据是 scikit-learn 的真实 digits：1797 张 8×8 图像，像素 0–16 除以 16。固定 stratified split seed=42，训练 1347、测试 450。Teacher 为 64→128→128→10，student 为 64→32→10；Adam lr=0.003，batch=64，固定 60 epochs。Teacher seed=17；student 用 7、19、31 三个 seed。蒸馏采用 T=4、α=0.8，同一训练集的 teacher logits，不按测试集挑 checkpoint。<a href="#source-3">[3]</a></p>
+<div role="region" aria-label="Scrollable figure" tabindex="0" style="overflow-x:auto;margin:24px 0"><svg role="img" aria-label="图1：硬标签 student 与蒸馏 student" style="display:block;width:680px;min-width:620px;max-width:100%;height:auto;box-sizing:border-box;padding:24px;background:white;border-radius:6px;margin:0 auto" xmlns:xlink="http://www.w3.org/1999/xlink" width="509.91625pt" height="302.470797pt" viewBox="0 0 509.91625 302.470797" xmlns="http://www.w3.org/2000/svg" version="1.1">
+ <metadata>
+  <rdf:RDF xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:cc="http://creativecommons.org/ns#" xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
+   <cc:Work>
+    <dc:type rdf:resource="http://purl.org/dc/dcmitype/StillImage"/>
+    <dc:date>2026-12-01</dc:date>
+    <dc:description>Actual CPU measurements; experiment.py and results.json are downloadable.</dc:description>
+    <dc:format>image/svg+xml</dc:format>
+    <dc:creator>
+     <cc:Agent>
+      <dc:title>Matplotlib v3.11.1, https://matplotlib.org/</dc:title>
+     </cc:Agent>
+    </dc:creator>
+   </cc:Work>
+  </rdf:RDF>
+ </metadata>
+ <defs>
+  <style type="text/css">*{stroke-linejoin: round; stroke-linecap: butt}</style>
+ </defs>
+ <g id="student_accuracy_figure_1">
+  <g id="student_accuracy_patch_1">
+   <path d="M 0 302.470797
+L 509.91625 302.470797
+L 509.91625 0
+L 0 0
+z
+" style="fill: #ffffff"/>
+  </g>
+  <g id="student_accuracy_axes_1">
+   <g id="student_accuracy_patch_2">
+    <path d="M 58.83625 253.629938
+L 494.07625 253.629938
+L 494.07625 31.869937
+L 58.83625 31.869937
+z
+" style="fill: #ffffff"/>
+   </g>
+   <g id="student_accuracy_patch_3">
+    <path d="M 78.619886 2249.469938
+L 128.817173 2249.469938
+L 128.817173 95.93392
+L 78.619886 95.93392
+z
+" clip-path="url(#student_accuracy_pf0f1067f93)" style="fill: #286aab"/>
+   </g>
+   <g id="student_accuracy_patch_4">
+    <path d="M 226.258964 2249.469938
+L 276.45625 2249.469938
+L 276.45625 91.005881
+L 226.258964 91.005881
+z
+" clip-path="url(#student_accuracy_pf0f1067f93)" style="fill: #286aab"/>
+   </g>
+   <g id="student_accuracy_patch_5">
+    <path d="M 373.898041 2249.469938
+L 424.095327 2249.469938
+L 424.095327 86.077974
+L 373.898041 86.077974
+z
+" clip-path="url(#student_accuracy_pf0f1067f93)" style="fill: #286aab"/>
+   </g>
+   <g id="student_accuracy_patch_6">
+    <path d="M 128.817173 2249.469938
+L 179.014459 2249.469938
+L 179.014459 105.789999
+L 128.817173 105.789999
+z
+" clip-path="url(#student_accuracy_pf0f1067f93)" style="fill: #d17b28"/>
+   </g>
+   <g id="student_accuracy_patch_7">
+    <path d="M 276.45625 2249.469938
+L 326.653536 2249.469938
+L 326.653536 110.717906
+L 276.45625 110.717906
+z
+" clip-path="url(#student_accuracy_pf0f1067f93)" style="fill: #d17b28"/>
+   </g>
+   <g id="student_accuracy_patch_8">
+    <path d="M 424.095327 2249.469938
+L 474.292614 2249.469938
+L 474.292614 100.86196
+L 424.095327 100.86196
+z
+" clip-path="url(#student_accuracy_pf0f1067f93)" style="fill: #d17b28"/>
+   </g>
+   <g id="student_accuracy_matplotlib.axis_1">
+    <g id="student_accuracy_xtick_1">
+     <g id="student_accuracy_line2d_1">
+      <defs>
+       <path id="student_accuracy_m9f391ff472" d="M 0 0
+L 0 3.5
+" style="stroke: #000000; stroke-width: 0.8"/>
+      </defs>
+      <g>
+       <use xlink:href="#student_accuracy_m9f391ff472" x="128.817173" y="253.629938" style="stroke: #000000; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="student_accuracy_text_1">
+      <text style="font-size: 11px; font-family: 'DejaVu Sans'; text-anchor: middle" x="128.817173" y="268.987359" transform="rotate(-0 128.817173 268.987359)">7</text>
+     </g>
+    </g>
+    <g id="student_accuracy_xtick_2">
+     <g id="student_accuracy_line2d_2">
+      <g>
+       <use xlink:href="#student_accuracy_m9f391ff472" x="276.45625" y="253.629938" style="stroke: #000000; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="student_accuracy_text_2">
+      <text style="font-size: 11px; font-family: 'DejaVu Sans'; text-anchor: middle" x="276.45625" y="268.987359" transform="rotate(-0 276.45625 268.987359)">19</text>
+     </g>
+    </g>
+    <g id="student_accuracy_xtick_3">
+     <g id="student_accuracy_line2d_3">
+      <g>
+       <use xlink:href="#student_accuracy_m9f391ff472" x="424.095327" y="253.629938" style="stroke: #000000; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="student_accuracy_text_3">
+      <text style="font-size: 11px; font-family: 'DejaVu Sans'; text-anchor: middle" x="424.095327" y="268.987359" transform="rotate(-0 424.095327 268.987359)">31</text>
+     </g>
+    </g>
+    <g id="student_accuracy_text_4">
+     <text style="font-size: 11px; font-family: 'DejaVu Sans'; text-anchor: middle" x="276.45625" y="283.988219" transform="rotate(-0 276.45625 283.988219)">Student training seed</text>
+    </g>
+   </g>
+   <g id="student_accuracy_matplotlib.axis_2">
+    <g id="student_accuracy_ytick_1">
+     <g id="student_accuracy_line2d_4">
+      <defs>
+       <path id="student_accuracy_mc14cb1e56f" d="M 0 0
+L -3.5 0
+" style="stroke: #000000; stroke-width: 0.8"/>
+      </defs>
+      <g>
+       <use xlink:href="#student_accuracy_mc14cb1e56f" x="58.83625" y="253.629937" style="stroke: #000000; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="student_accuracy_text_5">
+      <text style="font-size: 11px; font-family: 'DejaVu Sans'; text-anchor: end" x="51.83625" y="257.808648" transform="rotate(-0 51.83625 257.808648)">90</text>
+     </g>
+    </g>
+    <g id="student_accuracy_ytick_2">
+     <g id="student_accuracy_line2d_5">
+      <g>
+       <use xlink:href="#student_accuracy_mc14cb1e56f" x="58.83625" y="209.277937" style="stroke: #000000; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="student_accuracy_text_6">
+      <text style="font-size: 11px; font-family: 'DejaVu Sans'; text-anchor: end" x="51.83625" y="213.456648" transform="rotate(-0 51.83625 213.456648)">92</text>
+     </g>
+    </g>
+    <g id="student_accuracy_ytick_3">
+     <g id="student_accuracy_line2d_6">
+      <g>
+       <use xlink:href="#student_accuracy_mc14cb1e56f" x="58.83625" y="164.925937" style="stroke: #000000; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="student_accuracy_text_7">
+      <text style="font-size: 11px; font-family: 'DejaVu Sans'; text-anchor: end" x="51.83625" y="169.104648" transform="rotate(-0 51.83625 169.104648)">94</text>
+     </g>
+    </g>
+    <g id="student_accuracy_ytick_4">
+     <g id="student_accuracy_line2d_7">
+      <g>
+       <use xlink:href="#student_accuracy_mc14cb1e56f" x="58.83625" y="120.573937" style="stroke: #000000; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="student_accuracy_text_8">
+      <text style="font-size: 11px; font-family: 'DejaVu Sans'; text-anchor: end" x="51.83625" y="124.752648" transform="rotate(-0 51.83625 124.752648)">96</text>
+     </g>
+    </g>
+    <g id="student_accuracy_ytick_5">
+     <g id="student_accuracy_line2d_8">
+      <g>
+       <use xlink:href="#student_accuracy_mc14cb1e56f" x="58.83625" y="76.221937" style="stroke: #000000; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="student_accuracy_text_9">
+      <text style="font-size: 11px; font-family: 'DejaVu Sans'; text-anchor: end" x="51.83625" y="80.400648" transform="rotate(-0 51.83625 80.400648)">98</text>
+     </g>
+    </g>
+    <g id="student_accuracy_ytick_6">
+     <g id="student_accuracy_line2d_9">
+      <g>
+       <use xlink:href="#student_accuracy_mc14cb1e56f" x="58.83625" y="31.869937" style="stroke: #000000; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="student_accuracy_text_10">
+      <text style="font-size: 11px; font-family: 'DejaVu Sans'; text-anchor: end" x="51.83625" y="36.048648" transform="rotate(-0 51.83625 36.048648)">100</text>
+     </g>
+    </g>
+    <g id="student_accuracy_text_11">
+     <text style="font-size: 11px; font-family: 'DejaVu Sans'; text-anchor: middle" x="24.197422" y="142.749938" transform="rotate(-90 24.197422 142.749938)">Test accuracy (%)</text>
+    </g>
+   </g>
+   <g id="student_accuracy_line2d_10">
+    <path d="M 58.83625 81.149935
+L 494.07625 81.149935
+" clip-path="url(#student_accuracy_pf0f1067f93)" style="fill: none; stroke-dasharray: 5.55,2.4; stroke-dashoffset: 0; stroke: #b34242; stroke-width: 1.5"/>
+   </g>
+   <g id="student_accuracy_patch_9">
+    <path d="M 58.83625 253.629937
+L 58.83625 31.869937
+" style="fill: none; stroke: #000000; stroke-width: 0.8; stroke-linejoin: miter; stroke-linecap: square"/>
+   </g>
+   <g id="student_accuracy_patch_10">
+    <path d="M 58.83625 253.629938
+L 494.07625 253.629938
+" style="fill: none; stroke: #000000; stroke-width: 0.8; stroke-linejoin: miter; stroke-linecap: square"/>
+   </g>
+   <g id="student_accuracy_text_12">
+    <text style="font-size: 13.2px; font-family: 'DejaVu Sans'; text-anchor: middle" x="276.45625" y="25.869937" transform="rotate(-0 276.45625 25.869937)">Distillation is not an automatic accuracy upgrade</text>
+   </g>
+   <g id="student_accuracy_legend_1">
+    <g id="student_accuracy_line2d_11">
+     <path d="M 68.73625 237.237359
+L 79.73625 237.237359
+L 90.73625 237.237359
+" style="fill: none; stroke-dasharray: 5.55,2.4; stroke-dashoffset: 0; stroke: #b34242; stroke-width: 1.5"/>
+    </g>
+    <g id="student_accuracy_text_13">
+     <text style="font-size: 11px; font-family: 'DejaVu Sans'; text-anchor: start" x="99.53625" y="241.087359" transform="rotate(-0 99.53625 241.087359)">Teacher</text>
+    </g>
+    <g id="student_accuracy_patch_11">
+     <path d="M 164.205938 241.087359
+L 186.205938 241.087359
+L 186.205938 233.387359
+L 164.205938 233.387359
+z
+" style="fill: #286aab"/>
+    </g>
+    <g id="student_accuracy_text_14">
+     <text style="font-size: 11px; font-family: 'DejaVu Sans'; text-anchor: start" x="195.005938" y="241.087359" transform="rotate(-0 195.005938 241.087359)">Hard labels</text>
+    </g>
+    <g id="student_accuracy_patch_12">
+     <path d="M 279.162812 241.087359
+L 301.162812 241.087359
+L 301.162812 233.387359
+L 279.162812 233.387359
+z
+" style="fill: #d17b28"/>
+    </g>
+    <g id="student_accuracy_text_15">
+     <text style="font-size: 11px; font-family: 'DejaVu Sans'; text-anchor: start" x="309.962812" y="241.087359" transform="rotate(-0 309.962812 241.087359)">Distilled</text>
+    </g>
+   </g>
+  </g>
+ </g>
+ <defs>
+  <clipPath id="student_accuracy_pf0f1067f93">
+   <rect x="58.83625" y="31.869937" width="435.24" height="221.76"/>
+  </clipPath>
+ </defs>
+</svg></div><p><strong>图1：硬标签 student 与蒸馏 student。</strong>三个 seed 的实际测试准确率；红色虚线是 teacher。这里蒸馏 student 没有在固定配置下平均超过 hard-label student，不能把方法写成必然增益。 小屏可横向滚动查看。<a href="assets/knowledge-distillation/student-accuracy.svg" target="_blank" rel="noopener">Open full-size figure ↗</a></p>
+<div class="table-scroll" role="region" aria-label="Scrollable data table" tabindex="0"><table><thead><tr><th>Seed</th><th>Hard student</th><th>Distilled student</th><th>差值</th></tr></thead><tbody><tr><td>7</td><td>97.11%</td><td>96.67%</td><td>-0.44 pp</td></tr><tr><td>19</td><td>97.33%</td><td>96.44%</td><td>-0.89 pp</td></tr><tr><td>31</td><td>97.56%</td><td>96.89%</td><td>-0.67 pp</td></tr></tbody></div>
+<p>Teacher 测试正确 440/450（97.78%）；hard student 为 437–439，蒸馏 student 为 434–436。这个结果并不否定 soft target：它说明在一个已接近饱和、类别简单、学生仍足够强的小任务上，额外约束的收益可能小于训练随机性和超参影响。真正的压缩项目需要在目标数据规模、teacher ensemble、学生容量、α/T 和部署约束下重新调参。</p>
+<p>Teacher 训练集准确率为 100.00%；T=4 的训练 teacher soft target 平均熵 0.512 nats，top-2 概率比均值 0.084。top-2 比例是全训练集均值，不是每类或每个样本的保证。</p>
+<h2 id="section-06">6｜温度扫描：T=1 也可能最好，不能背诵“最佳温度”</h2>
+<div role="region" aria-label="Scrollable figure" tabindex="0" style="overflow-x:auto;margin:24px 0"><svg role="img" aria-label="图2：固定 seed=7 的温度扫描" style="display:block;width:680px;min-width:620px;max-width:100%;height:auto;box-sizing:border-box;padding:24px;background:white;border-radius:6px;margin:0 auto" xmlns:xlink="http://www.w3.org/1999/xlink" width="509.91625pt" height="280.294797pt" viewBox="0 0 509.91625 280.294797" xmlns="http://www.w3.org/2000/svg" version="1.1">
+ <metadata>
+  <rdf:RDF xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:cc="http://creativecommons.org/ns#" xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
+   <cc:Work>
+    <dc:type rdf:resource="http://purl.org/dc/dcmitype/StillImage"/>
+    <dc:date>2026-12-01</dc:date>
+    <dc:description>Actual CPU measurements; experiment.py and results.json are downloadable.</dc:description>
+    <dc:format>image/svg+xml</dc:format>
+    <dc:creator>
+     <cc:Agent>
+      <dc:title>Matplotlib v3.11.1, https://matplotlib.org/</dc:title>
+     </cc:Agent>
+    </dc:creator>
+   </cc:Work>
+  </rdf:RDF>
+ </metadata>
+ <defs>
+  <style type="text/css">*{stroke-linejoin: round; stroke-linecap: butt}</style>
+ </defs>
+ <g id="temperature_sweep_figure_1">
+  <g id="temperature_sweep_patch_1">
+   <path d="M 0 280.294797
+L 509.91625 280.294797
+L 509.91625 0
+L 0 0
+z
+" style="fill: #ffffff"/>
+  </g>
+  <g id="temperature_sweep_axes_1">
+   <g id="temperature_sweep_patch_2">
+    <path d="M 58.83625 231.453937
+L 494.07625 231.453937
+L 494.07625 31.869937
+L 58.83625 31.869937
+z
+" style="fill: #ffffff"/>
+   </g>
+   <g id="temperature_sweep_matplotlib.axis_1">
+    <g id="temperature_sweep_xtick_1">
+     <g id="temperature_sweep_line2d_1">
+      <defs>
+       <path id="temperature_sweep_m9f391ff472" d="M 0 0
+L 0 3.5
+" style="stroke: #000000; stroke-width: 0.8"/>
+      </defs>
+      <g>
+       <use xlink:href="#temperature_sweep_m9f391ff472" x="78.619886" y="231.453937" style="stroke: #000000; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="temperature_sweep_text_1">
+      <text style="font-size: 11px; font-family: 'DejaVu Sans'; text-anchor: middle" x="78.619886" y="246.811359" transform="rotate(-0 78.619886 246.811359)">1</text>
+     </g>
+    </g>
+    <g id="temperature_sweep_xtick_2">
+     <g id="temperature_sweep_line2d_2">
+      <g>
+       <use xlink:href="#temperature_sweep_m9f391ff472" x="135.144562" y="231.453937" style="stroke: #000000; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="temperature_sweep_text_2">
+      <text style="font-size: 11px; font-family: 'DejaVu Sans'; text-anchor: middle" x="135.144562" y="246.811359" transform="rotate(-0 135.144562 246.811359)">2</text>
+     </g>
+    </g>
+    <g id="temperature_sweep_xtick_3">
+     <g id="temperature_sweep_line2d_3">
+      <g>
+       <use xlink:href="#temperature_sweep_m9f391ff472" x="248.193912" y="231.453937" style="stroke: #000000; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="temperature_sweep_text_3">
+      <text style="font-size: 11px; font-family: 'DejaVu Sans'; text-anchor: middle" x="248.193912" y="246.811359" transform="rotate(-0 248.193912 246.811359)">4</text>
+     </g>
+    </g>
+    <g id="temperature_sweep_xtick_4">
+     <g id="temperature_sweep_line2d_4">
+      <g>
+       <use xlink:href="#temperature_sweep_m9f391ff472" x="474.292614" y="231.453937" style="stroke: #000000; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="temperature_sweep_text_4">
+      <text style="font-size: 11px; font-family: 'DejaVu Sans'; text-anchor: middle" x="474.292614" y="246.811359" transform="rotate(-0 474.292614 246.811359)">8</text>
+     </g>
+    </g>
+    <g id="temperature_sweep_text_5">
+     <text style="font-size: 11px; font-family: 'DejaVu Sans'; text-anchor: middle" x="276.45625" y="261.812219" transform="rotate(-0 276.45625 261.812219)">Distillation temperature T</text>
+    </g>
+   </g>
+   <g id="temperature_sweep_matplotlib.axis_2">
+    <g id="temperature_sweep_ytick_1">
+     <g id="temperature_sweep_line2d_5">
+      <defs>
+       <path id="temperature_sweep_mc14cb1e56f" d="M 0 0
+L -3.5 0
+" style="stroke: #000000; stroke-width: 0.8"/>
+      </defs>
+      <g>
+       <use xlink:href="#temperature_sweep_mc14cb1e56f" x="58.83625" y="231.453937" style="stroke: #000000; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="temperature_sweep_text_6">
+      <text style="font-size: 11px; font-family: 'DejaVu Sans'; text-anchor: end" x="51.83625" y="235.632648" transform="rotate(-0 51.83625 235.632648)">90</text>
+     </g>
+    </g>
+    <g id="temperature_sweep_ytick_2">
+     <g id="temperature_sweep_line2d_6">
+      <g>
+       <use xlink:href="#temperature_sweep_mc14cb1e56f" x="58.83625" y="191.537137" style="stroke: #000000; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="temperature_sweep_text_7">
+      <text style="font-size: 11px; font-family: 'DejaVu Sans'; text-anchor: end" x="51.83625" y="195.715848" transform="rotate(-0 51.83625 195.715848)">92</text>
+     </g>
+    </g>
+    <g id="temperature_sweep_ytick_3">
+     <g id="temperature_sweep_line2d_7">
+      <g>
+       <use xlink:href="#temperature_sweep_mc14cb1e56f" x="58.83625" y="151.620338" style="stroke: #000000; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="temperature_sweep_text_8">
+      <text style="font-size: 11px; font-family: 'DejaVu Sans'; text-anchor: end" x="51.83625" y="155.799048" transform="rotate(-0 51.83625 155.799048)">94</text>
+     </g>
+    </g>
+    <g id="temperature_sweep_ytick_4">
+     <g id="temperature_sweep_line2d_8">
+      <g>
+       <use xlink:href="#temperature_sweep_mc14cb1e56f" x="58.83625" y="111.703537" style="stroke: #000000; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="temperature_sweep_text_9">
+      <text style="font-size: 11px; font-family: 'DejaVu Sans'; text-anchor: end" x="51.83625" y="115.882248" transform="rotate(-0 51.83625 115.882248)">96</text>
+     </g>
+    </g>
+    <g id="temperature_sweep_ytick_5">
+     <g id="temperature_sweep_line2d_9">
+      <g>
+       <use xlink:href="#temperature_sweep_mc14cb1e56f" x="58.83625" y="71.786737" style="stroke: #000000; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="temperature_sweep_text_10">
+      <text style="font-size: 11px; font-family: 'DejaVu Sans'; text-anchor: end" x="51.83625" y="75.965448" transform="rotate(-0 51.83625 75.965448)">98</text>
+     </g>
+    </g>
+    <g id="temperature_sweep_ytick_6">
+     <g id="temperature_sweep_line2d_10">
+      <g>
+       <use xlink:href="#temperature_sweep_mc14cb1e56f" x="58.83625" y="31.869937" style="stroke: #000000; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="temperature_sweep_text_11">
+      <text style="font-size: 11px; font-family: 'DejaVu Sans'; text-anchor: end" x="51.83625" y="36.048648" transform="rotate(-0 51.83625 36.048648)">100</text>
+     </g>
+    </g>
+    <g id="temperature_sweep_text_12">
+     <text style="font-size: 11px; font-family: 'DejaVu Sans'; text-anchor: middle" x="24.197422" y="131.661937" transform="rotate(-90 24.197422 131.661937)">Test accuracy (%)</text>
+    </g>
+   </g>
+   <g id="temperature_sweep_line2d_11">
+    <path d="M 78.619886 85.092287
+L 135.144562 98.397993
+L 248.193912 98.397993
+L 474.292614 93.962758
+" clip-path="url(#temperature_sweep_p8433d82cd7)" style="fill: none; stroke: #286aab; stroke-width: 2; stroke-linecap: square"/>
+    <defs>
+     <path id="temperature_sweep_m35ce75f832" d="M 0 3
+C 0.795609 3 1.55874 2.683901 2.12132 2.12132
+C 2.683901 1.55874 3 0.795609 3 0
+C 3 -0.795609 2.683901 -1.55874 2.12132 -2.12132
+C 1.55874 -2.683901 0.795609 -3 0 -3
+C -0.795609 -3 -1.55874 -2.683901 -2.12132 -2.12132
+C -2.683901 -1.55874 -3 -0.795609 -3 0
+C -3 0.795609 -2.683901 1.55874 -2.12132 2.12132
+C -1.55874 2.683901 -0.795609 3 0 3
+z
+" style="stroke: #286aab"/>
+    </defs>
+    <g clip-path="url(#temperature_sweep_p8433d82cd7)">
+     <use xlink:href="#temperature_sweep_m35ce75f832" x="78.619886" y="85.092287" style="fill: #286aab; stroke: #286aab"/>
+     <use xlink:href="#temperature_sweep_m35ce75f832" x="135.144562" y="98.397993" style="fill: #286aab; stroke: #286aab"/>
+     <use xlink:href="#temperature_sweep_m35ce75f832" x="248.193912" y="98.397993" style="fill: #286aab; stroke: #286aab"/>
+     <use xlink:href="#temperature_sweep_m35ce75f832" x="474.292614" y="93.962758" style="fill: #286aab; stroke: #286aab"/>
+    </g>
+   </g>
+   <g id="temperature_sweep_patch_3">
+    <path d="M 58.83625 231.453937
+L 58.83625 31.869937
+" style="fill: none; stroke: #000000; stroke-width: 0.8; stroke-linejoin: miter; stroke-linecap: square"/>
+   </g>
+   <g id="temperature_sweep_patch_4">
+    <path d="M 58.83625 231.453937
+L 494.07625 231.453937
+" style="fill: none; stroke: #000000; stroke-width: 0.8; stroke-linejoin: miter; stroke-linecap: square"/>
+   </g>
+   <g id="temperature_sweep_text_13">
+    <text style="font-size: 11px; font-family: 'DejaVu Sans'; text-anchor: middle" x="78.619886" y="81.499775" transform="rotate(-0 78.619886 81.499775)">97.3</text>
+   </g>
+   <g id="temperature_sweep_text_14">
+    <text style="font-size: 11px; font-family: 'DejaVu Sans'; text-anchor: middle" x="135.144562" y="94.805481" transform="rotate(-0 135.144562 94.805481)">96.7</text>
+   </g>
+   <g id="temperature_sweep_text_15">
+    <text style="font-size: 11px; font-family: 'DejaVu Sans'; text-anchor: middle" x="248.193912" y="94.805481" transform="rotate(-0 248.193912 94.805481)">96.7</text>
+   </g>
+   <g id="temperature_sweep_text_16">
+    <text style="font-size: 11px; font-family: 'DejaVu Sans'; text-anchor: middle" x="474.292614" y="90.370246" transform="rotate(-0 474.292614 90.370246)">96.9</text>
+   </g>
+   <g id="temperature_sweep_text_17">
+    <text style="font-size: 13.2px; font-family: 'DejaVu Sans'; text-anchor: middle" x="276.45625" y="25.869937" transform="rotate(-0 276.45625 25.869937)">One fixed seed: temperature changes the transfer signal</text>
+   </g>
+  </g>
+ </g>
+ <defs>
+  <clipPath id="temperature_sweep_p8433d82cd7">
+   <rect x="58.83625" y="31.869937" width="435.24" height="199.584"/>
+  </clipPath>
+ </defs>
+</svg></div><p><strong>图2：固定 seed=7 的温度扫描。</strong>同一 teacher、数据、学生结构和 60 epochs，只改变 T；α 保持 0.8。T=1–8 的表现是该小实验的测量，不是通用温度结论。 小屏可横向滚动查看。<a href="assets/knowledge-distillation/temperature-sweep.svg" target="_blank" rel="noopener">Open full-size figure ↗</a></p>
+<p>本次 T=1/2/4/8 的测试正确数为 T=1: 438, T=2: 435, T=4: 435, T=8: 436。温度改变的是 soft target 的分辨率和梯度形状；它同时改变优化轨迹。若论文或工程报告只说“用了蒸馏”，却不写 T、α、是否乘 T²、teacher 是否冻结、transfer set 和 checkpoint 规则，结果很难复现。</p>
+<h2 id="section-07">7｜训练成本与部署边界</h2>
+<div role="region" aria-label="Scrollable figure" tabindex="0" style="overflow-x:auto;margin:24px 0"><svg role="img" aria-label="图3：学生的参数规模更小" style="display:block;width:680px;min-width:620px;max-width:100%;height:auto;box-sizing:border-box;padding:24px;background:white;border-radius:6px;margin:0 auto" xmlns:xlink="http://www.w3.org/1999/xlink" width="456.954609pt" height="276.382797pt" viewBox="0 0 456.954609 276.382797" xmlns="http://www.w3.org/2000/svg" version="1.1">
+ <metadata>
+  <rdf:RDF xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:cc="http://creativecommons.org/ns#" xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
+   <cc:Work>
+    <dc:type rdf:resource="http://purl.org/dc/dcmitype/StillImage"/>
+    <dc:date>2026-12-01</dc:date>
+    <dc:description>Actual CPU measurements; experiment.py and results.json are downloadable.</dc:description>
+    <dc:format>image/svg+xml</dc:format>
+    <dc:creator>
+     <cc:Agent>
+      <dc:title>Matplotlib v3.11.1, https://matplotlib.org/</dc:title>
+     </cc:Agent>
+    </dc:creator>
+   </cc:Work>
+  </rdf:RDF>
+ </metadata>
+ <defs>
+  <style type="text/css">*{stroke-linejoin: round; stroke-linecap: butt}</style>
+ </defs>
+ <g id="parameter_count_figure_1">
+  <g id="parameter_count_patch_1">
+   <path d="M 0 276.382797
+L 456.954609 276.382797
+L 456.954609 0
+L 0 0
+z
+" style="fill: #ffffff"/>
+  </g>
+  <g id="parameter_count_axes_1">
+   <g id="parameter_count_patch_2">
+    <path d="M 72.834609 242.541937
+L 441.114609 242.541937
+L 441.114609 31.869938
+L 72.834609 31.869938
+z
+" style="fill: #ffffff"/>
+   </g>
+   <g id="parameter_count_patch_3">
+    <path d="M 89.574609 242.541937
+L 238.374609 242.541937
+L 238.374609 64.006344
+L 89.574609 64.006344
+z
+" clip-path="url(#parameter_count_pe01e9e5264)" style="fill: #b34242"/>
+   </g>
+   <g id="parameter_count_patch_4">
+    <path d="M 275.574609 242.541937
+L 424.374609 242.541937
+L 424.374609 226.070351
+L 275.574609 226.070351
+z
+" clip-path="url(#parameter_count_pe01e9e5264)" style="fill: #286aab"/>
+   </g>
+   <g id="parameter_count_matplotlib.axis_1">
+    <g id="parameter_count_xtick_1">
+     <g id="parameter_count_line2d_1">
+      <defs>
+       <path id="parameter_count_m9f391ff472" d="M 0 0
+L 0 3.5
+" style="stroke: #000000; stroke-width: 0.8"/>
+      </defs>
+      <g>
+       <use xlink:href="#parameter_count_m9f391ff472" x="163.974609" y="242.541937" style="stroke: #000000; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="parameter_count_text_1">
+      <text style="font-size: 11px; font-family: 'DejaVu Sans'; text-anchor: middle" x="163.974609" y="257.900219" transform="rotate(-0 163.974609 257.900219)">Teacher</text>
+     </g>
+    </g>
+    <g id="parameter_count_xtick_2">
+     <g id="parameter_count_line2d_2">
+      <g>
+       <use xlink:href="#parameter_count_m9f391ff472" x="349.974609" y="242.541937" style="stroke: #000000; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="parameter_count_text_2">
+      <text style="font-size: 11px; font-family: 'DejaVu Sans'; text-anchor: middle" x="349.974609" y="257.900219" transform="rotate(-0 349.974609 257.900219)">Student</text>
+     </g>
+    </g>
+   </g>
+   <g id="parameter_count_matplotlib.axis_2">
+    <g id="parameter_count_ytick_1">
+     <g id="parameter_count_line2d_3">
+      <defs>
+       <path id="parameter_count_mc14cb1e56f" d="M 0 0
+L -3.5 0
+" style="stroke: #000000; stroke-width: 0.8"/>
+      </defs>
+      <g>
+       <use xlink:href="#parameter_count_mc14cb1e56f" x="72.834609" y="242.541937" style="stroke: #000000; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="parameter_count_text_3">
+      <text style="font-size: 11px; font-family: 'DejaVu Sans'; text-anchor: end" x="65.834609" y="246.720648" transform="rotate(-0 65.834609 246.720648)">0</text>
+     </g>
+    </g>
+    <g id="parameter_count_ytick_2">
+     <g id="parameter_count_line2d_4">
+      <g>
+       <use xlink:href="#parameter_count_mc14cb1e56f" x="72.834609" y="208.368522" style="stroke: #000000; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="parameter_count_text_4">
+      <text style="font-size: 11px; font-family: 'DejaVu Sans'; text-anchor: end" x="65.834609" y="212.547233" transform="rotate(-0 65.834609 212.547233)">5000</text>
+     </g>
+    </g>
+    <g id="parameter_count_ytick_3">
+     <g id="parameter_count_line2d_5">
+      <g>
+       <use xlink:href="#parameter_count_mc14cb1e56f" x="72.834609" y="174.195106" style="stroke: #000000; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="parameter_count_text_5">
+      <text style="font-size: 11px; font-family: 'DejaVu Sans'; text-anchor: end" x="65.834609" y="178.373817" transform="rotate(-0 65.834609 178.373817)">10000</text>
+     </g>
+    </g>
+    <g id="parameter_count_ytick_4">
+     <g id="parameter_count_line2d_6">
+      <g>
+       <use xlink:href="#parameter_count_mc14cb1e56f" x="72.834609" y="140.02169" style="stroke: #000000; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="parameter_count_text_6">
+      <text style="font-size: 11px; font-family: 'DejaVu Sans'; text-anchor: end" x="65.834609" y="144.200401" transform="rotate(-0 65.834609 144.200401)">15000</text>
+     </g>
+    </g>
+    <g id="parameter_count_ytick_5">
+     <g id="parameter_count_line2d_7">
+      <g>
+       <use xlink:href="#parameter_count_mc14cb1e56f" x="72.834609" y="105.848275" style="stroke: #000000; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="parameter_count_text_7">
+      <text style="font-size: 11px; font-family: 'DejaVu Sans'; text-anchor: end" x="65.834609" y="110.026985" transform="rotate(-0 65.834609 110.026985)">20000</text>
+     </g>
+    </g>
+    <g id="parameter_count_ytick_6">
+     <g id="parameter_count_line2d_8">
+      <g>
+       <use xlink:href="#parameter_count_mc14cb1e56f" x="72.834609" y="71.674859" style="stroke: #000000; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="parameter_count_text_8">
+      <text style="font-size: 11px; font-family: 'DejaVu Sans'; text-anchor: end" x="65.834609" y="75.85357" transform="rotate(-0 65.834609 75.85357)">25000</text>
+     </g>
+    </g>
+    <g id="parameter_count_ytick_7">
+     <g id="parameter_count_line2d_9">
+      <g>
+       <use xlink:href="#parameter_count_mc14cb1e56f" x="72.834609" y="37.501443" style="stroke: #000000; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="parameter_count_text_9">
+      <text style="font-size: 11px; font-family: 'DejaVu Sans'; text-anchor: end" x="65.834609" y="41.680154" transform="rotate(-0 65.834609 41.680154)">30000</text>
+     </g>
+    </g>
+    <g id="parameter_count_text_10">
+     <text style="font-size: 11px; font-family: 'DejaVu Sans'; text-anchor: middle" x="24.198281" y="137.205938" transform="rotate(-90 24.198281 137.205938)">Trainable parameters</text>
+    </g>
+   </g>
+   <g id="parameter_count_patch_5">
+    <path d="M 72.834609 242.541937
+L 72.834609 31.869938
+" style="fill: none; stroke: #000000; stroke-width: 0.8; stroke-linejoin: miter; stroke-linecap: square"/>
+   </g>
+   <g id="parameter_count_patch_6">
+    <path d="M 72.834609 242.541937
+L 441.114609 242.541937
+" style="fill: none; stroke: #000000; stroke-width: 0.8; stroke-linejoin: miter; stroke-linecap: square"/>
+   </g>
+   <g id="parameter_count_text_11">
+    <text style="font-size: 11px; font-family: 'DejaVu Sans'; text-anchor: middle" x="163.974609" y="60.435632" transform="rotate(-0 163.974609 60.435632)">26,122</text>
+   </g>
+   <g id="parameter_count_text_12">
+    <text style="font-size: 11px; font-family: 'DejaVu Sans'; text-anchor: middle" x="349.974609" y="222.499639" transform="rotate(-0 349.974609 222.499639)">2,410</text>
+   </g>
+   <g id="parameter_count_text_13">
+    <text style="font-size: 13.2px; font-family: 'DejaVu Sans'; text-anchor: middle" x="256.974609" y="25.869938" transform="rotate(-0 256.974609 25.869938)">Deployment model is smaller</text>
+   </g>
+  </g>
+ </g>
+ <defs>
+  <clipPath id="parameter_count_pe01e9e5264">
+   <rect x="72.834609" y="31.869938" width="368.28" height="210.672"/>
+  </clipPath>
+ </defs>
+</svg></div><p><strong>图3：学生的参数规模更小。</strong>只比较本实验两个网络的 trainable parameter count；没有把参数数目直接等同于设备延迟或内存峰值。 小屏可横向滚动查看。<a href="assets/knowledge-distillation/parameter-count.svg" target="_blank" rel="noopener">Open full-size figure ↗</a></p>
+<p>一条实际部署链路通常是：离线训练 teacher → 生成或在线提供 teacher logits → 训练 student → 单独验证 student 的准确率、校准、量化和后端输出。上线时只保留 student，teacher 和软目标生成链路不应进入请求关键路径。</p>
+<p>如果 transfer set 无标签，soft target 仍可提供监督，但输入分布和 teacher 错误会决定上限；如果 teacher 在某个域偏移上自信地错，student 可能把这个错误蒸馏得更牢。蒸馏也不是剪枝、量化或低秩适配的同义词，可以组合，但每个操作都要重新验证数值和任务输出。</p>
+<h2 id="section-08">8｜总结：蒸馏传递的是函数形状，不是准确率承诺</h2>
+<p>真正值得记住的是三点：温度让尾部概率关系可见；<code>T²</code> 补偿 soft loss 梯度缩放；student 是否变好必须由目标任务实测。一个小模型可以通过 teacher 学到类间相似性，但在简单任务或不合适超参下，hard-label student 仍可能更好。</p>
+<p><a href="assets/knowledge-distillation/experiment.py">实验脚本</a> · <a href="assets/knowledge-distillation/results.json">完整结果 JSON</a> · <a href="assets/knowledge-distillation/teacher.pt">Teacher 参数</a> · <a href="assets/knowledge-distillation/requirements.txt">固定依赖</a> · <a href="assets/knowledge-distillation/README.md">复现说明</a>。</p>
+<pre><code>python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+python experiment.py --out results</code></pre>
+<h2 id="section-09">来源</h2><ol>
+<li id="source-1"><a href="https://arxiv.org/html/1503.02531">Distilling the Knowledge in a Neural Network</a>：Hinton / Vinyals / Dean，Google，2015；soft target、温度、T² 梯度尺度、logit matching 与 MNIST/ASR 实验。</li>
+<li id="source-2"><a href="https://docs.pytorch.org/docs/stable/generated/torch.nn.KLDivLoss.html">PyTorch KLDivLoss</a>：input 使用 log-space、target 概率、batchmean reduction 的官方定义。</li>
+<li id="source-3"><a href="https://scikit-learn.org/stable/modules/generated/sklearn.datasets.load_digits.html">scikit-learn load_digits</a>：1797 个真实 8×8 手写数字样本，像素整数 0–16；本文另做固定教学切分。</li>
+</ol>
+</article></main>
+<footer class="site-footer"><span>© 2026 Howie Yin</span><div class="footer-links"><a href="./">Back to archive ←</a><a href="../">Home ←</a></div></footer>
+</div></body></html>

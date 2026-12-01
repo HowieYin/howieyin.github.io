@@ -1,0 +1,1479 @@
+<!doctype html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark"><meta name="theme-color" content="#0c1016">
+<meta name="description" content="测试时保留 Dropout：同一张图为什么会得到一组答案？">
+<title>测试时保留 Dropout：同一张图为什么会得到一组答案？ — Howie Yin</title>
+<link rel="canonical" href="https://howieyin.github.io/lab/mc-dropout-uncertainty.html">
+<link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../assets/article-navigation.css">
+<script src="../assets/article-navigation.js" defer></script>
+<link rel="stylesheet" href="../styles.css?v=3"><style>
+.report { padding: 48px 0; font-size: 16px; line-height: 1.9; overflow-wrap: anywhere; }
+.report h1 { font-size: clamp(28px, 4vw, 42px); letter-spacing: -.6px; line-height: 1.4; margin-bottom: 28px; }
+.report h2 { margin: 52px 0 20px; padding-top: 24px; border-top: 1px solid var(--line); font-size: 25px; }
+.report h3 { font-size: 20px; margin: 28px 0 14px; }
+.report p, .report li { color: var(--secondary); }
+.report strong { color: var(--text); }
+.report a { color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
+.report li { margin: 9px 0; }
+.report code { font-family: var(--mono); font-size: .85em; }
+.report pre { overflow-x: auto; padding: 20px; background: #111720; border: 1px solid var(--line); border-radius: 8px; }
+.report img { display: block; max-width: 100%; height: auto; background: white; padding: 16px; border-radius: 6px; margin: 24px auto; width: 680px; }
+.report .table-scroll { overflow-x: auto; margin: 24px 0; border: 1px solid var(--line); border-radius: 6px; }
+.report table { border-collapse: collapse; width: 100%; min-width: 580px; font-size: 14px; }
+.report th, .report td { border-bottom: 1px solid var(--line); padding: 12px; text-align: left; vertical-align: top; }
+.report th { color: var(--text); background: #111720; }
+.report td { color: var(--secondary); }
+.report .toc { padding: 24px; border: 1px solid var(--line); border-radius: 8px; margin: 32px 0; }
+.report .toc ul { padding-left: 22px; }
+@media(max-width:640px) { .report { font-size: 15px; padding: 32px 0; } .report h2 { font-size: 22px; } .report img { padding: 8px; } }
+
+.formula { padding: 20px; margin: 24px 0; background: #111720; border-left: 3px solid var(--accent); font-family: var(--mono); font-size: 14px; overflow-x: auto; }
+.diagram { display:flex; flex-wrap:wrap; gap:12px; align-items:center; margin:24px 0; padding:20px; border:1px solid var(--line); border-radius:8px; }
+.diagram div { flex:1 1 160px; padding:14px; background:#111720; border:1px solid var(--line); border-radius:6px; }
+.diagram span:not(.diagram-arrow) { display:block; color:var(--secondary); font-size:13px; margin-top:8px; }
+</style></head>
+<body><a class="skip-link" href="#main">Skip to content</a><div class="page">
+<header class="site-header"><a class="wordmark" href="../" aria-label="Howie Yin, home"><span class="brand-mark" aria-hidden="true"></span>howieyin</a>
+<nav aria-label="Main navigation"><a href="../weekly/">Weekly</a><a href="../foundations/" >Foundations</a><a href="../lab/" aria-current="page">Lab</a><a href="../#about">About</a></nav></header>
+<main id="main" class="report"><p class="eyebrow">LAB / MODEL UNCERTAINTY</p><details class="toc" hidden><summary>Contents</summary><ul><li><a href="#section-01">1｜普通 softmax 的“信心”可能只是一张快照</a></li><li><a href="#section-02">2｜三个指标：平均概率的熵、单模型噪声和模型间分歧</a></li><li><a href="#section-03">3｜真实实验：不换图片，只让它向右平移两格</a></li><li><a href="#section-04">4｜不确定性分布：不是把一个 confidence 数字换成另一个</a></li><li><a href="#section-05">5｜五个高熵样本：随机性可以被看见</a></li><li><a href="#section-06">6｜Dropout mask 不是免费 ensemble</a></li><li><a href="#section-07">7｜工程边界：输入分布、校准和任务风险</a></li><li><a href="#section-08">8｜总结：让模型表达“我不确定”要付出计算成本</a></li><li><a href="#section-09">来源</a></li></ul></details><article>
+<h1 id="mc-dropout-uncertainty">测试时保留 Dropout：同一张图为什么会得到一组答案？</h1>
+<p><strong>结论：训练时被随机丢弃的神经元，可以在测试时继续随机采样。多次前向得到的概率分布不再只有一个 softmax，而是一组子网络的预测；它们的分歧可作为模型不确定性的近似信号。真实 digits 图像右移两格后，本文三个模型的平均预测熵从约 0.17 nats 上升到约 0.81，mutual information 从约 0.073 上升到约 0.479。</strong></p>
+<p>类型：趣味实验 / 模型不确定性 / CV。发布与实验：2026-12-01。使用真实 digits 测试图和它们的零填充右移变体；“shift-right-2”是分布变化诊断，不是 OOD 数据集，也不代表所有真实相机偏移。本文不把 MC Dropout 宣称为精确贝叶斯后验或安全认证。</p>
+<h2 id="section-01">1｜普通 softmax 的“信心”可能只是一张快照</h2>
+<p>标准 eval 模式下，Dropout 被关闭，模型给一张图一个固定 Logit 和一个固定 softmax。最大概率看起来像 confidence，但它只表达这个单一参数点的输出分布，不告诉我们：如果模型参数或子网络稍微变化，答案会不会换。</p>
+<p>PyTorch 的 Dropout 在训练模式下按概率 p 独立置零元素，并把保留的输出乘以 1/(1−p)；eval 模式则是 identity。<a href="#source-1">[1]</a> 如果把它重新打开并对同一张输入前向多次，就能观察不同 dropout mask 下的预测变化。</p>
+<div class="diagram" aria-label="MC Dropout sampling pipeline"><div>同一输入<span>x 不变</span></div><span class="diagram-arrow">→</span><div>随机 mask<sup>(1...S)</sup><span>每次激活不同子网络</span></div><span class="diagram-arrow">→</span><div>概率集合<span>平均、熵、分歧</span></div></div>
+<h2 id="section-02">2｜三个指标：平均概率的熵、单模型噪声和模型间分歧</h2>
+<p>设第 s 次随机前向产生类别分布 p<sub>s</sub>，S 次平均为 p̄。预测熵 H(p̄) 衡量平均预测有多分散；每次预测自身的熵平均值反映单个 mask 下的类别噪声；二者的差可以写成 mutual information（MI），常被用于表达模型参数不确定性：</p>
+<div class="formula" role="math" aria-label="p̄ = (1/S) Σs psH(p̄) = −Σc p̄c log p̄cMI = H(p̄) − (1/S) Σs H(ps)">p̄ = (1/S) Σ<sub>s</sub> p<sub>s</sub><br>H(p̄) = −Σ<sub>c</sub> p̄<sub>c</sub> log p̄<sub>c</sub><br>MI = H(p̄) − (1/S) Σ<sub>s</sub> H(p<sub>s</sub>)</div><details><summary>LaTeX</summary><pre><code>\\bar p=\\frac1S\\sum_s p_s,\\quad H(\\bar p)=-\\sum_c\\bar p_c\\log\\bar p_c,\\quad MI=H(\\bar p)-\\frac1S\\sum_sH(p_s)</code></pre></details>
+<p>所有量都是 nats（使用自然对数）。预测熵高，可能是每个子网络都不确定，也可能是不同子网络分别支持不同类别；MI 更偏向捕捉后者。它们不是“正确率的替代品”，也不是未经校准就能直接解释为错误概率。</p>
+<p>Gal 与 Ghahramani 将 dropout 训练解释为深 Gaussian process 的一种变分近似，并用多次 dropout 前向获取不确定性。这个理论连接依赖近似和模型设定；工程上更稳妥的说法是“MC Dropout uncertainty estimate”。<a href="#source-2">[2]</a></p>
+<h2 id="section-03">3｜真实实验：不换图片，只让它向右平移两格</h2>
+<p>数据是同一份真实 digits：1797 张 8×8 图像，固定 stratified split seed=42，测试 450 张。网络为 64→96→64→10，两层 Dropout p=0.35；三个训练 seed=7、19、31，Adam lr=0.003，固定 60 epochs。每个测试样本做 80 次随机 forward。Shift-right-2 将真实图像右移两列，左侧补零，不环绕、不生成新笔画。<a href="#source-3">[3]</a></p>
+<div class="table-scroll" role="region" aria-label="Scrollable data table" tabindex="0"><table><thead><tr><th>Seed</th><th>Clean correct</th><th>Clean Acc</th><th>Shift condition Acc</th><th>Clean H</th><th>Shift H</th><th>Clean MI</th><th>Shift MI</th></tr></thead><tbody><tr><td>7</td><td>439</td><td>97.56%</td><td>22.89%</td><td>0.167</td><td>0.828</td><td>0.072</td><td>0.477</td></tr><tr><td>19</td><td>439</td><td>97.56%</td><td>20.89%</td><td>0.172</td><td>0.774</td><td>0.075</td><td>0.455</td></tr><tr><td>31</td><td>444</td><td>98.67%</td><td>21.11%</td><td>0.160</td><td>0.839</td><td>0.072</td><td>0.504</td></tr></tbody></div>
+<div role="region" aria-label="Scrollable figure" tabindex="0" style="overflow-x:auto;margin:24px 0"><svg role="img" aria-label="图1：真实图像平移后，平均不确定性上升" style="display:block;width:680px;min-width:620px;max-width:100%;height:auto;box-sizing:border-box;padding:24px;background:white;border-radius:6px;margin:0 auto" xmlns:xlink="http://www.w3.org/1999/xlink" width="583.413437pt" height="280.872859pt" viewBox="0 0 583.413437 280.872859" xmlns="http://www.w3.org/2000/svg" version="1.1">
+ <metadata>
+  <rdf:RDF xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:cc="http://creativecommons.org/ns#" xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
+   <cc:Work>
+    <dc:type rdf:resource="http://purl.org/dc/dcmitype/StillImage"/>
+    <dc:date>2026-12-01</dc:date>
+    <dc:description>Actual CPU measurements; experiment.py and results.json are downloadable.</dc:description>
+    <dc:format>image/svg+xml</dc:format>
+    <dc:creator>
+     <cc:Agent>
+      <dc:title>Matplotlib v3.11.1, https://matplotlib.org/</dc:title>
+     </cc:Agent>
+    </dc:creator>
+   </cc:Work>
+  </rdf:RDF>
+ </metadata>
+ <defs>
+  <style type="text/css">*{stroke-linejoin: round; stroke-linecap: butt}</style>
+ </defs>
+ <g id="uncertainty_conditions_figure_1">
+  <g id="uncertainty_conditions_patch_1">
+   <path d="M 0 280.872859
+L 583.413437 280.872859
+L 583.413437 0
+L 0 0
+z
+" style="fill: #ffffff"/>
+  </g>
+  <g id="uncertainty_conditions_axes_1">
+   <g id="uncertainty_conditions_patch_2">
+    <path d="M 55.333438 247.032
+L 285.513437 247.032
+L 285.513437 63.603094
+L 55.333438 63.603094
+z
+" style="fill: #ffffff"/>
+   </g>
+   <g id="uncertainty_conditions_patch_3">
+    <path d="M 65.796165 247.032
+L 158.798185 247.032
+L 158.798185 217.896275
+L 65.796165 217.896275
+z
+" clip-path="url(#uncertainty_conditions_p9186583f4b)" style="fill: #286aab"/>
+   </g>
+   <g id="uncertainty_conditions_patch_4">
+    <path d="M 182.04869 247.032
+L 275.05071 247.032
+L 275.05071 104.793363
+L 182.04869 104.793363
+z
+" clip-path="url(#uncertainty_conditions_p9186583f4b)" style="fill: #d17b28"/>
+   </g>
+   <g id="uncertainty_conditions_matplotlib.axis_1">
+    <g id="uncertainty_conditions_xtick_1">
+     <g id="uncertainty_conditions_line2d_1">
+      <defs>
+       <path id="uncertainty_conditions_m9f391ff472" d="M 0 0
+L 0 3.5
+" style="stroke: #000000; stroke-width: 0.8"/>
+      </defs>
+      <g>
+       <use xlink:href="#uncertainty_conditions_m9f391ff472" x="112.297175" y="247.032" style="stroke: #000000; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="uncertainty_conditions_text_1">
+      <text style="font-size: 11px; font-family: 'DejaVu Sans'; text-anchor: middle" x="112.297175" y="262.390281" transform="rotate(-0 112.297175 262.390281)">Clean</text>
+     </g>
+    </g>
+    <g id="uncertainty_conditions_xtick_2">
+     <g id="uncertainty_conditions_line2d_2">
+      <g>
+       <use xlink:href="#uncertainty_conditions_m9f391ff472" x="228.5497" y="247.032" style="stroke: #000000; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="uncertainty_conditions_text_2">
+      <text style="font-size: 11px; font-family: 'DejaVu Sans'; text-anchor: middle" x="228.5497" y="262.390281" transform="rotate(-0 228.5497 262.390281)">Shift-right-2</text>
+     </g>
+    </g>
+   </g>
+   <g id="uncertainty_conditions_matplotlib.axis_2">
+    <g id="uncertainty_conditions_ytick_1">
+     <g id="uncertainty_conditions_line2d_3">
+      <defs>
+       <path id="uncertainty_conditions_mc14cb1e56f" d="M 0 0
+L -3.5 0
+" style="stroke: #000000; stroke-width: 0.8"/>
+      </defs>
+      <g>
+       <use xlink:href="#uncertainty_conditions_mc14cb1e56f" x="55.333438" y="247.032" style="stroke: #000000; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="uncertainty_conditions_text_3">
+      <text style="font-size: 11px; font-family: 'DejaVu Sans'; text-anchor: end" x="48.333438" y="251.210711" transform="rotate(-0 48.333438 251.210711)">0.0</text>
+     </g>
+    </g>
+    <g id="uncertainty_conditions_ytick_2">
+     <g id="uncertainty_conditions_line2d_4">
+      <g>
+       <use xlink:href="#uncertainty_conditions_mc14cb1e56f" x="55.333438" y="212.064911" style="stroke: #000000; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="uncertainty_conditions_text_4">
+      <text style="font-size: 11px; font-family: 'DejaVu Sans'; text-anchor: end" x="48.333438" y="216.243622" transform="rotate(-0 48.333438 216.243622)">0.2</text>
+     </g>
+    </g>
+    <g id="uncertainty_conditions_ytick_3">
+     <g id="uncertainty_conditions_line2d_5">
+      <g>
+       <use xlink:href="#uncertainty_conditions_mc14cb1e56f" x="55.333438" y="177.097823" style="stroke: #000000; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="uncertainty_conditions_text_5">
+      <text style="font-size: 11px; font-family: 'DejaVu Sans'; text-anchor: end" x="48.333438" y="181.276534" transform="rotate(-0 48.333438 181.276534)">0.4</text>
+     </g>
+    </g>
+    <g id="uncertainty_conditions_ytick_4">
+     <g id="uncertainty_conditions_line2d_6">
+      <g>
+       <use xlink:href="#uncertainty_conditions_mc14cb1e56f" x="55.333438" y="142.130734" style="stroke: #000000; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="uncertainty_conditions_text_6">
+      <text style="font-size: 11px; font-family: 'DejaVu Sans'; text-anchor: end" x="48.333438" y="146.309445" transform="rotate(-0 48.333438 146.309445)">0.6</text>
+     </g>
+    </g>
+    <g id="uncertainty_conditions_ytick_5">
+     <g id="uncertainty_conditions_line2d_7">
+      <g>
+       <use xlink:href="#uncertainty_conditions_mc14cb1e56f" x="55.333438" y="107.163646" style="stroke: #000000; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="uncertainty_conditions_text_7">
+      <text style="font-size: 11px; font-family: 'DejaVu Sans'; text-anchor: end" x="48.333438" y="111.342357" transform="rotate(-0 48.333438 111.342357)">0.8</text>
+     </g>
+    </g>
+    <g id="uncertainty_conditions_ytick_6">
+     <g id="uncertainty_conditions_line2d_8">
+      <g>
+       <use xlink:href="#uncertainty_conditions_mc14cb1e56f" x="55.333438" y="72.196557" style="stroke: #000000; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="uncertainty_conditions_text_8">
+      <text style="font-size: 11px; font-family: 'DejaVu Sans'; text-anchor: end" x="48.333438" y="76.375268" transform="rotate(-0 48.333438 76.375268)">1.0</text>
+     </g>
+    </g>
+    <g id="uncertainty_conditions_text_9">
+     <text style="font-size: 11px; font-family: 'DejaVu Sans'; text-anchor: middle" x="24.197422" y="155.317547" transform="rotate(-90 24.197422 155.317547)">Mean nats</text>
+    </g>
+   </g>
+   <g id="uncertainty_conditions_patch_5">
+    <path d="M 55.333438 247.032
+L 55.333438 63.603094
+" style="fill: none; stroke: #000000; stroke-width: 0.8; stroke-linejoin: miter; stroke-linecap: square"/>
+   </g>
+   <g id="uncertainty_conditions_patch_6">
+    <path d="M 55.333438 247.032
+L 285.513437 247.032
+" style="fill: none; stroke: #000000; stroke-width: 0.8; stroke-linejoin: miter; stroke-linecap: square"/>
+   </g>
+   <g id="uncertainty_conditions_text_10">
+    <text style="font-size: 11px; font-family: 'DejaVu Sans'; text-anchor: middle" x="112.297175" y="214.399567" transform="rotate(-0 112.297175 214.399567)">0.167</text>
+   </g>
+   <g id="uncertainty_conditions_text_11">
+    <text style="font-size: 11px; font-family: 'DejaVu Sans'; text-anchor: middle" x="228.5497" y="101.296654" transform="rotate(-0 228.5497 101.296654)">0.814</text>
+   </g>
+   <g id="uncertainty_conditions_text_12">
+    <text style="font-size: 13.2px; font-family: 'DejaVu Sans'; text-anchor: middle" x="170.423437" y="57.603094" transform="rotate(-0 170.423437 57.603094)">Predictive entropy</text>
+   </g>
+  </g>
+  <g id="uncertainty_conditions_axes_2">
+   <g id="uncertainty_conditions_patch_7">
+    <path d="M 337.393438 247.032
+L 567.573437 247.032
+L 567.573437 63.603094
+L 337.393438 63.603094
+z
+" style="fill: #ffffff"/>
+   </g>
+   <g id="uncertainty_conditions_patch_8">
+    <path d="M 347.856165 247.032
+L 440.858185 247.032
+L 440.858185 225.831906
+L 347.856165 225.831906
+z
+" clip-path="url(#uncertainty_conditions_pab998bb2d3)" style="fill: #286aab"/>
+   </g>
+   <g id="uncertainty_conditions_patch_9">
+    <path d="M 464.10869 247.032
+L 557.11071 247.032
+L 557.11071 107.679898
+L 464.10869 107.679898
+z
+" clip-path="url(#uncertainty_conditions_pab998bb2d3)" style="fill: #d17b28"/>
+   </g>
+   <g id="uncertainty_conditions_matplotlib.axis_3">
+    <g id="uncertainty_conditions_xtick_3">
+     <g id="uncertainty_conditions_line2d_9">
+      <g>
+       <use xlink:href="#uncertainty_conditions_m9f391ff472" x="394.357175" y="247.032" style="stroke: #000000; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="uncertainty_conditions_text_13">
+      <text style="font-size: 11px; font-family: 'DejaVu Sans'; text-anchor: middle" x="394.357175" y="262.390281" transform="rotate(-0 394.357175 262.390281)">Clean</text>
+     </g>
+    </g>
+    <g id="uncertainty_conditions_xtick_4">
+     <g id="uncertainty_conditions_line2d_10">
+      <g>
+       <use xlink:href="#uncertainty_conditions_m9f391ff472" x="510.6097" y="247.032" style="stroke: #000000; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="uncertainty_conditions_text_14">
+      <text style="font-size: 11px; font-family: 'DejaVu Sans'; text-anchor: middle" x="510.6097" y="262.390281" transform="rotate(-0 510.6097 262.390281)">Shift-right-2</text>
+     </g>
+    </g>
+   </g>
+   <g id="uncertainty_conditions_matplotlib.axis_4">
+    <g id="uncertainty_conditions_ytick_7">
+     <g id="uncertainty_conditions_line2d_11">
+      <g>
+       <use xlink:href="#uncertainty_conditions_mc14cb1e56f" x="337.393438" y="247.032" style="stroke: #000000; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="uncertainty_conditions_text_15">
+      <text style="font-size: 11px; font-family: 'DejaVu Sans'; text-anchor: end" x="330.393438" y="251.210711" transform="rotate(-0 330.393438 251.210711)">0.0</text>
+     </g>
+    </g>
+    <g id="uncertainty_conditions_ytick_8">
+     <g id="uncertainty_conditions_line2d_12">
+      <g>
+       <use xlink:href="#uncertainty_conditions_mc14cb1e56f" x="337.393438" y="217.918884" style="stroke: #000000; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="uncertainty_conditions_text_16">
+      <text style="font-size: 11px; font-family: 'DejaVu Sans'; text-anchor: end" x="330.393438" y="222.097595" transform="rotate(-0 330.393438 222.097595)">0.1</text>
+     </g>
+    </g>
+    <g id="uncertainty_conditions_ytick_9">
+     <g id="uncertainty_conditions_line2d_13">
+      <g>
+       <use xlink:href="#uncertainty_conditions_mc14cb1e56f" x="337.393438" y="188.805768" style="stroke: #000000; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="uncertainty_conditions_text_17">
+      <text style="font-size: 11px; font-family: 'DejaVu Sans'; text-anchor: end" x="330.393438" y="192.984479" transform="rotate(-0 330.393438 192.984479)">0.2</text>
+     </g>
+    </g>
+    <g id="uncertainty_conditions_ytick_10">
+     <g id="uncertainty_conditions_line2d_14">
+      <g>
+       <use xlink:href="#uncertainty_conditions_mc14cb1e56f" x="337.393438" y="159.692652" style="stroke: #000000; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="uncertainty_conditions_text_18">
+      <text style="font-size: 11px; font-family: 'DejaVu Sans'; text-anchor: end" x="330.393438" y="163.871363" transform="rotate(-0 330.393438 163.871363)">0.3</text>
+     </g>
+    </g>
+    <g id="uncertainty_conditions_ytick_11">
+     <g id="uncertainty_conditions_line2d_15">
+      <g>
+       <use xlink:href="#uncertainty_conditions_mc14cb1e56f" x="337.393438" y="130.579537" style="stroke: #000000; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="uncertainty_conditions_text_19">
+      <text style="font-size: 11px; font-family: 'DejaVu Sans'; text-anchor: end" x="330.393438" y="134.758248" transform="rotate(-0 330.393438 134.758248)">0.4</text>
+     </g>
+    </g>
+    <g id="uncertainty_conditions_ytick_12">
+     <g id="uncertainty_conditions_line2d_16">
+      <g>
+       <use xlink:href="#uncertainty_conditions_mc14cb1e56f" x="337.393438" y="101.466421" style="stroke: #000000; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="uncertainty_conditions_text_20">
+      <text style="font-size: 11px; font-family: 'DejaVu Sans'; text-anchor: end" x="330.393438" y="105.645132" transform="rotate(-0 330.393438 105.645132)">0.5</text>
+     </g>
+    </g>
+    <g id="uncertainty_conditions_ytick_13">
+     <g id="uncertainty_conditions_line2d_17">
+      <g>
+       <use xlink:href="#uncertainty_conditions_mc14cb1e56f" x="337.393438" y="72.353305" style="stroke: #000000; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="uncertainty_conditions_text_21">
+      <text style="font-size: 11px; font-family: 'DejaVu Sans'; text-anchor: end" x="330.393438" y="76.532016" transform="rotate(-0 330.393438 76.532016)">0.6</text>
+     </g>
+    </g>
+    <g id="uncertainty_conditions_text_22">
+     <text style="font-size: 11px; font-family: 'DejaVu Sans'; text-anchor: middle" x="306.257422" y="155.317547" transform="rotate(-90 306.257422 155.317547)">Mean nats</text>
+    </g>
+   </g>
+   <g id="uncertainty_conditions_patch_10">
+    <path d="M 337.393438 247.032
+L 337.393438 63.603094
+" style="fill: none; stroke: #000000; stroke-width: 0.8; stroke-linejoin: miter; stroke-linecap: square"/>
+   </g>
+   <g id="uncertainty_conditions_patch_11">
+    <path d="M 337.393438 247.032
+L 567.573437 247.032
+" style="fill: none; stroke: #000000; stroke-width: 0.8; stroke-linejoin: miter; stroke-linecap: square"/>
+   </g>
+   <g id="uncertainty_conditions_text_23">
+    <text style="font-size: 11px; font-family: 'DejaVu Sans'; text-anchor: middle" x="394.357175" y="220.009283" transform="rotate(-0 394.357175 220.009283)">0.073</text>
+   </g>
+   <g id="uncertainty_conditions_text_24">
+    <text style="font-size: 11px; font-family: 'DejaVu Sans'; text-anchor: middle" x="510.6097" y="101.857274" transform="rotate(-0 510.6097 101.857274)">0.479</text>
+   </g>
+   <g id="uncertainty_conditions_text_25">
+    <text style="font-size: 13.2px; font-family: 'DejaVu Sans'; text-anchor: middle" x="452.483437" y="57.603094" transform="rotate(-0 452.483437 57.603094)">Mutual information</text>
+   </g>
+  </g>
+  <g id="uncertainty_conditions_text_26">
+   <text style="font-size: 13.2px; font-family: 'DejaVu Sans'; text-anchor: middle" x="291.453438" y="25.869937" transform="rotate(-0 291.453438 25.869937)">Real-image shift increases ensemble uncertainty</text>
+  </g>
+ </g>
+ <defs>
+  <clipPath id="uncertainty_conditions_p9186583f4b">
+   <rect x="55.333438" y="63.603094" width="230.18" height="183.428906"/>
+  </clipPath>
+  <clipPath id="uncertainty_conditions_pab998bb2d3">
+   <rect x="337.393438" y="63.603094" width="230.18" height="183.428906"/>
+  </clipPath>
+ </defs>
+</svg></div><p><strong>图1：真实图像平移后，平均不确定性上升。</strong>三个训练 seed 的条件均值；shifted 是同一测试图像的零填充右移，不是新增数据集。 小屏可横向滚动查看。<a href="assets/mc-dropout-uncertainty/uncertainty-conditions.svg" target="_blank" rel="noopener">Open full-size figure ↗</a></p>
+<p>Clean accuracy 为 seed 7: 439/450, seed 19: 439/450, seed 31: 444/450。三 seed 的 clean 熵均值约 0.167，shifted 约 0.814；MI 均值分别约 0.073 与 0.479。这支持“分布变化让模型更不确定”的局部观察，不等于证明 entropy 一定能预测所有错误。</p>
+<h2 id="section-04">4｜不确定性分布：不是把一个 confidence 数字换成另一个</h2>
+<div role="region" aria-label="Scrollable figure" tabindex="0" style="overflow-x:auto;margin:24px 0"><svg role="img" aria-label="图2：整组样本的预测熵分布" style="display:block;width:680px;min-width:620px;max-width:100%;height:auto;box-sizing:border-box;padding:24px;background:white;border-radius:6px;margin:0 auto" xmlns:xlink="http://www.w3.org/1999/xlink" width="509.917109pt" height="302.470797pt" viewBox="0 0 509.917109 302.470797" xmlns="http://www.w3.org/2000/svg" version="1.1">
+ <metadata>
+  <rdf:RDF xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:cc="http://creativecommons.org/ns#" xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
+   <cc:Work>
+    <dc:type rdf:resource="http://purl.org/dc/dcmitype/StillImage"/>
+    <dc:date>2026-12-01</dc:date>
+    <dc:description>Actual CPU measurements; experiment.py and results.json are downloadable.</dc:description>
+    <dc:format>image/svg+xml</dc:format>
+    <dc:creator>
+     <cc:Agent>
+      <dc:title>Matplotlib v3.11.1, https://matplotlib.org/</dc:title>
+     </cc:Agent>
+    </dc:creator>
+   </cc:Work>
+  </rdf:RDF>
+ </metadata>
+ <defs>
+  <style type="text/css">*{stroke-linejoin: round; stroke-linecap: butt}</style>
+ </defs>
+ <g id="entropy_histogram_figure_1">
+  <g id="entropy_histogram_patch_1">
+   <path d="M 0 302.470797
+L 509.917109 302.470797
+L 509.917109 0
+L 0 0
+z
+" style="fill: #ffffff"/>
+  </g>
+  <g id="entropy_histogram_axes_1">
+   <g id="entropy_histogram_patch_2">
+    <path d="M 58.837109 253.629938
+L 494.077109 253.629938
+L 494.077109 31.869937
+L 58.837109 31.869937
+z
+" style="fill: #ffffff"/>
+   </g>
+   <g id="entropy_histogram_patch_3">
+    <path d="M 78.620746 253.629938
+L 92.520713 253.629938
+L 92.520713 42.429938
+L 78.620746 42.429938
+z
+" clip-path="url(#entropy_histogram_p60152f2eaf)" style="fill: #286aab; opacity: 0.52"/>
+   </g>
+   <g id="entropy_histogram_patch_4">
+    <path d="M 92.520713 253.629938
+L 106.420681 253.629938
+L 106.420681 205.475291
+L 92.520713 205.475291
+z
+" clip-path="url(#entropy_histogram_p60152f2eaf)" style="fill: #286aab; opacity: 0.52"/>
+   </g>
+   <g id="entropy_histogram_patch_5">
+    <path d="M 106.420681 253.629938
+L 120.320648 253.629938
+L 120.320648 230.337744
+L 106.420681 230.337744
+z
+" clip-path="url(#entropy_histogram_p60152f2eaf)" style="fill: #286aab; opacity: 0.52"/>
+   </g>
+   <g id="entropy_histogram_patch_6">
+    <path d="M 120.320648 253.629938
+L 134.220616 253.629938
+L 134.220616 243.684956
+L 120.320648 243.684956
+z
+" clip-path="url(#entropy_histogram_p60152f2eaf)" style="fill: #286aab; opacity: 0.52"/>
+   </g>
+   <g id="entropy_histogram_patch_7">
+    <path d="M 134.220616 253.629938
+L 148.120584 253.629938
+L 148.120584 244.208376
+L 134.220616 244.208376
+z
+" clip-path="url(#entropy_histogram_p60152f2eaf)" style="fill: #286aab; opacity: 0.52"/>
+   </g>
+   <g id="entropy_histogram_patch_8">
+    <path d="M 148.120584 253.629938
+L 162.020551 253.629938
+L 162.020551 246.302056
+L 148.120584 246.302056
+z
+" clip-path="url(#entropy_histogram_p60152f2eaf)" style="fill: #286aab; opacity: 0.52"/>
+   </g>
+   <g id="entropy_histogram_patch_9">
+    <path d="M 162.020551 253.629938
+L 175.920519 253.629938
+L 175.920519 245.255216
+L 162.020551 245.255216
+z
+" clip-path="url(#entropy_histogram_p60152f2eaf)" style="fill: #286aab; opacity: 0.52"/>
+   </g>
+   <g id="entropy_histogram_patch_10">
+    <path d="M 175.920519 253.629938
+L 189.820486 253.629938
+L 189.820486 251.012837
+L 175.920519 251.012837
+z
+" clip-path="url(#entropy_histogram_p60152f2eaf)" style="fill: #286aab; opacity: 0.52"/>
+   </g>
+   <g id="entropy_histogram_patch_11">
+    <path d="M 189.820486 253.629938
+L 203.720454 253.629938
+L 203.720454 248.395737
+L 189.820486 248.395737
+z
+" clip-path="url(#entropy_histogram_p60152f2eaf)" style="fill: #286aab; opacity: 0.52"/>
+   </g>
+   <g id="entropy_histogram_patch_12">
+    <path d="M 203.720454 253.629938
+L 217.620422 253.629938
+L 217.620422 250.751127
+L 203.720454 250.751127
+z
+" clip-path="url(#entropy_histogram_p60152f2eaf)" style="fill: #286aab; opacity: 0.52"/>
+   </g>
+   <g id="entropy_histogram_patch_13">
+    <path d="M 217.620422 253.629938
+L 231.520389 253.629938
+L 231.520389 248.134027
+L 217.620422 248.134027
+z
+" clip-path="url(#entropy_histogram_p60152f2eaf)" style="fill: #286aab; opacity: 0.52"/>
+   </g>
+   <g id="entropy_histogram_patch_14">
+    <path d="M 231.520389 253.629938
+L 245.420357 253.629938
+L 245.420357 250.489417
+L 231.520389 250.489417
+z
+" clip-path="url(#entropy_histogram_p60152f2eaf)" style="fill: #286aab; opacity: 0.52"/>
+   </g>
+   <g id="entropy_histogram_patch_15">
+    <path d="M 245.420357 253.629938
+L 259.320324 253.629938
+L 259.320324 249.965997
+L 245.420357 249.965997
+z
+" clip-path="url(#entropy_histogram_p60152f2eaf)" style="fill: #286aab; opacity: 0.52"/>
+   </g>
+   <g id="entropy_histogram_patch_16">
+    <path d="M 259.320324 253.629938
+L 273.220292 253.629938
+L 273.220292 251.797967
+L 259.320324 251.797967
+z
+" clip-path="url(#entropy_histogram_p60152f2eaf)" style="fill: #286aab; opacity: 0.52"/>
+   </g>
+   <g id="entropy_histogram_patch_17">
+    <path d="M 273.220292 253.629938
+L 287.12026 253.629938
+L 287.12026 252.583097
+L 273.220292 252.583097
+z
+" clip-path="url(#entropy_histogram_p60152f2eaf)" style="fill: #286aab; opacity: 0.52"/>
+   </g>
+   <g id="entropy_histogram_patch_18">
+    <path d="M 287.12026 253.629938
+L 301.020227 253.629938
+L 301.020227 251.536257
+L 287.12026 251.536257
+z
+" clip-path="url(#entropy_histogram_p60152f2eaf)" style="fill: #286aab; opacity: 0.52"/>
+   </g>
+   <g id="entropy_histogram_patch_19">
+    <path d="M 301.020227 253.629938
+L 314.920195 253.629938
+L 314.920195 252.059677
+L 301.020227 252.059677
+z
+" clip-path="url(#entropy_histogram_p60152f2eaf)" style="fill: #286aab; opacity: 0.52"/>
+   </g>
+   <g id="entropy_histogram_patch_20">
+    <path d="M 314.920195 253.629938
+L 328.820162 253.629938
+L 328.820162 252.059677
+L 314.920195 252.059677
+z
+" clip-path="url(#entropy_histogram_p60152f2eaf)" style="fill: #286aab; opacity: 0.52"/>
+   </g>
+   <g id="entropy_histogram_patch_21">
+    <path d="M 328.820162 253.629938
+L 342.72013 253.629938
+L 342.72013 252.844807
+L 328.820162 252.844807
+z
+" clip-path="url(#entropy_histogram_p60152f2eaf)" style="fill: #286aab; opacity: 0.52"/>
+   </g>
+   <g id="entropy_histogram_patch_22">
+    <path d="M 342.72013 253.629938
+L 356.620097 253.629938
+L 356.620097 253.368227
+L 342.72013 253.368227
+z
+" clip-path="url(#entropy_histogram_p60152f2eaf)" style="fill: #286aab; opacity: 0.52"/>
+   </g>
+   <g id="entropy_histogram_patch_23">
+    <path d="M 356.620097 253.629938
+L 370.520065 253.629938
+L 370.520065 253.106517
+L 356.620097 253.106517
+z
+" clip-path="url(#entropy_histogram_p60152f2eaf)" style="fill: #286aab; opacity: 0.52"/>
+   </g>
+   <g id="entropy_histogram_patch_24">
+    <path d="M 370.520065 253.629938
+L 384.420033 253.629938
+L 384.420033 252.844807
+L 370.520065 252.844807
+z
+" clip-path="url(#entropy_histogram_p60152f2eaf)" style="fill: #286aab; opacity: 0.52"/>
+   </g>
+   <g id="entropy_histogram_patch_25">
+    <path d="M 384.420033 253.629938
+L 398.32 253.629938
+L 398.32 252.321387
+L 384.420033 252.321387
+z
+" clip-path="url(#entropy_histogram_p60152f2eaf)" style="fill: #286aab; opacity: 0.52"/>
+   </g>
+   <g id="entropy_histogram_patch_26">
+    <path d="M 398.32 253.629938
+L 412.219968 253.629938
+L 412.219968 252.844807
+L 398.32 252.844807
+z
+" clip-path="url(#entropy_histogram_p60152f2eaf)" style="fill: #286aab; opacity: 0.52"/>
+   </g>
+   <g id="entropy_histogram_patch_27">
+    <path d="M 80.464435 253.629938
+L 96.873978 253.629938
+L 96.873978 247.348897
+L 80.464435 247.348897
+z
+" clip-path="url(#entropy_histogram_p60152f2eaf)" style="fill: #d17b28; opacity: 0.52"/>
+   </g>
+   <g id="entropy_histogram_patch_28">
+    <path d="M 96.873978 253.629938
+L 113.283521 253.629938
+L 113.283521 242.114696
+L 96.873978 242.114696
+z
+" clip-path="url(#entropy_histogram_p60152f2eaf)" style="fill: #d17b28; opacity: 0.52"/>
+   </g>
+   <g id="entropy_histogram_patch_29">
+    <path d="M 113.283521 253.629938
+L 129.693065 253.629938
+L 129.693065 241.067856
+L 113.283521 241.067856
+z
+" clip-path="url(#entropy_histogram_p60152f2eaf)" style="fill: #d17b28; opacity: 0.52"/>
+   </g>
+   <g id="entropy_histogram_patch_30">
+    <path d="M 129.693065 253.629938
+L 146.102608 253.629938
+L 146.102608 234.525105
+L 129.693065 234.525105
+z
+" clip-path="url(#entropy_histogram_p60152f2eaf)" style="fill: #d17b28; opacity: 0.52"/>
+   </g>
+   <g id="entropy_histogram_patch_31">
+    <path d="M 146.102608 253.629938
+L 162.512151 253.629938
+L 162.512151 235.310235
+L 146.102608 235.310235
+z
+" clip-path="url(#entropy_histogram_p60152f2eaf)" style="fill: #d17b28; opacity: 0.52"/>
+   </g>
+   <g id="entropy_histogram_patch_32">
+    <path d="M 162.512151 253.629938
+L 178.921694 253.629938
+L 178.921694 235.310235
+L 162.512151 235.310235
+z
+" clip-path="url(#entropy_histogram_p60152f2eaf)" style="fill: #d17b28; opacity: 0.52"/>
+   </g>
+   <g id="entropy_histogram_patch_33">
+    <path d="M 178.921694 253.629938
+L 195.331238 253.629938
+L 195.331238 232.169714
+L 178.921694 232.169714
+z
+" clip-path="url(#entropy_histogram_p60152f2eaf)" style="fill: #d17b28; opacity: 0.52"/>
+   </g>
+   <g id="entropy_histogram_patch_34">
+    <path d="M 195.331238 253.629938
+L 211.740781 253.629938
+L 211.740781 229.029194
+L 195.331238 229.029194
+z
+" clip-path="url(#entropy_histogram_p60152f2eaf)" style="fill: #d17b28; opacity: 0.52"/>
+   </g>
+   <g id="entropy_histogram_patch_35">
+    <path d="M 211.740781 253.629938
+L 228.150324 253.629938
+L 228.150324 220.131053
+L 211.740781 220.131053
+z
+" clip-path="url(#entropy_histogram_p60152f2eaf)" style="fill: #d17b28; opacity: 0.52"/>
+   </g>
+   <g id="entropy_histogram_patch_36">
+    <path d="M 228.150324 253.629938
+L 244.559867 253.629938
+L 244.559867 228.244064
+L 228.150324 228.244064
+z
+" clip-path="url(#entropy_histogram_p60152f2eaf)" style="fill: #d17b28; opacity: 0.52"/>
+   </g>
+   <g id="entropy_histogram_patch_37">
+    <path d="M 244.559867 253.629938
+L 260.969411 253.629938
+L 260.969411 228.244064
+L 244.559867 228.244064
+z
+" clip-path="url(#entropy_histogram_p60152f2eaf)" style="fill: #d17b28; opacity: 0.52"/>
+   </g>
+   <g id="entropy_histogram_patch_38">
+    <path d="M 260.969411 253.629938
+L 277.378954 253.629938
+L 277.378954 227.458934
+L 260.969411 227.458934
+z
+" clip-path="url(#entropy_histogram_p60152f2eaf)" style="fill: #d17b28; opacity: 0.52"/>
+   </g>
+   <g id="entropy_histogram_patch_39">
+    <path d="M 277.378954 253.629938
+L 293.788497 253.629938
+L 293.788497 226.673804
+L 277.378954 226.673804
+z
+" clip-path="url(#entropy_histogram_p60152f2eaf)" style="fill: #d17b28; opacity: 0.52"/>
+   </g>
+   <g id="entropy_histogram_patch_40">
+    <path d="M 293.788497 253.629938
+L 310.19804 253.629938
+L 310.19804 233.478265
+L 293.788497 233.478265
+z
+" clip-path="url(#entropy_histogram_p60152f2eaf)" style="fill: #d17b28; opacity: 0.52"/>
+   </g>
+   <g id="entropy_histogram_patch_41">
+    <path d="M 310.19804 253.629938
+L 326.607584 253.629938
+L 326.607584 233.739975
+L 310.19804 233.739975
+z
+" clip-path="url(#entropy_histogram_p60152f2eaf)" style="fill: #d17b28; opacity: 0.52"/>
+   </g>
+   <g id="entropy_histogram_patch_42">
+    <path d="M 326.607584 253.629938
+L 343.017127 253.629938
+L 343.017127 239.759306
+L 326.607584 239.759306
+z
+" clip-path="url(#entropy_histogram_p60152f2eaf)" style="fill: #d17b28; opacity: 0.52"/>
+   </g>
+   <g id="entropy_histogram_patch_43">
+    <path d="M 343.017127 253.629938
+L 359.42667 253.629938
+L 359.42667 243.423246
+L 343.017127 243.423246
+z
+" clip-path="url(#entropy_histogram_p60152f2eaf)" style="fill: #d17b28; opacity: 0.52"/>
+   </g>
+   <g id="entropy_histogram_patch_44">
+    <path d="M 359.42667 253.629938
+L 375.836213 253.629938
+L 375.836213 246.825477
+L 359.42667 246.825477
+z
+" clip-path="url(#entropy_histogram_p60152f2eaf)" style="fill: #d17b28; opacity: 0.52"/>
+   </g>
+   <g id="entropy_histogram_patch_45">
+    <path d="M 375.836213 253.629938
+L 392.245757 253.629938
+L 392.245757 249.442577
+L 375.836213 249.442577
+z
+" clip-path="url(#entropy_histogram_p60152f2eaf)" style="fill: #d17b28; opacity: 0.52"/>
+   </g>
+   <g id="entropy_histogram_patch_46">
+    <path d="M 392.245757 253.629938
+L 408.6553 253.629938
+L 408.6553 250.751127
+L 392.245757 250.751127
+z
+" clip-path="url(#entropy_histogram_p60152f2eaf)" style="fill: #d17b28; opacity: 0.52"/>
+   </g>
+   <g id="entropy_histogram_patch_47">
+    <path d="M 408.6553 253.629938
+L 425.064843 253.629938
+L 425.064843 250.751127
+L 408.6553 250.751127
+z
+" clip-path="url(#entropy_histogram_p60152f2eaf)" style="fill: #d17b28; opacity: 0.52"/>
+   </g>
+   <g id="entropy_histogram_patch_48">
+    <path d="M 425.064843 253.629938
+L 441.474386 253.629938
+L 441.474386 251.797967
+L 425.064843 251.797967
+z
+" clip-path="url(#entropy_histogram_p60152f2eaf)" style="fill: #d17b28; opacity: 0.52"/>
+   </g>
+   <g id="entropy_histogram_patch_49">
+    <path d="M 441.474386 253.629938
+L 457.88393 253.629938
+L 457.88393 253.106517
+L 441.474386 253.106517
+z
+" clip-path="url(#entropy_histogram_p60152f2eaf)" style="fill: #d17b28; opacity: 0.52"/>
+   </g>
+   <g id="entropy_histogram_patch_50">
+    <path d="M 457.88393 253.629938
+L 474.293473 253.629938
+L 474.293473 253.106517
+L 457.88393 253.106517
+z
+" clip-path="url(#entropy_histogram_p60152f2eaf)" style="fill: #d17b28; opacity: 0.52"/>
+   </g>
+   <g id="entropy_histogram_matplotlib.axis_1">
+    <g id="entropy_histogram_xtick_1">
+     <g id="entropy_histogram_line2d_1">
+      <defs>
+       <path id="entropy_histogram_m9f391ff472" d="M 0 0
+L 0 3.5
+" style="stroke: #000000; stroke-width: 0.8"/>
+      </defs>
+      <g>
+       <use xlink:href="#entropy_histogram_m9f391ff472" x="78.613847" y="253.629938" style="stroke: #000000; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="entropy_histogram_text_1">
+      <text style="font-size: 11px; font-family: 'DejaVu Sans'; text-anchor: middle" x="78.613847" y="268.987359" transform="rotate(-0 78.613847 268.987359)">0.00</text>
+     </g>
+    </g>
+    <g id="entropy_histogram_xtick_2">
+     <g id="entropy_histogram_line2d_2">
+      <g>
+       <use xlink:href="#entropy_histogram_m9f391ff472" x="127.303042" y="253.629938" style="stroke: #000000; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="entropy_histogram_text_2">
+      <text style="font-size: 11px; font-family: 'DejaVu Sans'; text-anchor: middle" x="127.303042" y="268.987359" transform="rotate(-0 127.303042 268.987359)">0.25</text>
+     </g>
+    </g>
+    <g id="entropy_histogram_xtick_3">
+     <g id="entropy_histogram_line2d_3">
+      <g>
+       <use xlink:href="#entropy_histogram_m9f391ff472" x="175.992238" y="253.629938" style="stroke: #000000; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="entropy_histogram_text_3">
+      <text style="font-size: 11px; font-family: 'DejaVu Sans'; text-anchor: middle" x="175.992238" y="268.987359" transform="rotate(-0 175.992238 268.987359)">0.50</text>
+     </g>
+    </g>
+    <g id="entropy_histogram_xtick_4">
+     <g id="entropy_histogram_line2d_4">
+      <g>
+       <use xlink:href="#entropy_histogram_m9f391ff472" x="224.681434" y="253.629938" style="stroke: #000000; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="entropy_histogram_text_4">
+      <text style="font-size: 11px; font-family: 'DejaVu Sans'; text-anchor: middle" x="224.681434" y="268.987359" transform="rotate(-0 224.681434 268.987359)">0.75</text>
+     </g>
+    </g>
+    <g id="entropy_histogram_xtick_5">
+     <g id="entropy_histogram_line2d_5">
+      <g>
+       <use xlink:href="#entropy_histogram_m9f391ff472" x="273.370629" y="253.629938" style="stroke: #000000; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="entropy_histogram_text_5">
+      <text style="font-size: 11px; font-family: 'DejaVu Sans'; text-anchor: middle" x="273.370629" y="268.987359" transform="rotate(-0 273.370629 268.987359)">1.00</text>
+     </g>
+    </g>
+    <g id="entropy_histogram_xtick_6">
+     <g id="entropy_histogram_line2d_6">
+      <g>
+       <use xlink:href="#entropy_histogram_m9f391ff472" x="322.059825" y="253.629938" style="stroke: #000000; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="entropy_histogram_text_6">
+      <text style="font-size: 11px; font-family: 'DejaVu Sans'; text-anchor: middle" x="322.059825" y="268.987359" transform="rotate(-0 322.059825 268.987359)">1.25</text>
+     </g>
+    </g>
+    <g id="entropy_histogram_xtick_7">
+     <g id="entropy_histogram_line2d_7">
+      <g>
+       <use xlink:href="#entropy_histogram_m9f391ff472" x="370.74902" y="253.629938" style="stroke: #000000; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="entropy_histogram_text_7">
+      <text style="font-size: 11px; font-family: 'DejaVu Sans'; text-anchor: middle" x="370.74902" y="268.987359" transform="rotate(-0 370.74902 268.987359)">1.50</text>
+     </g>
+    </g>
+    <g id="entropy_histogram_xtick_8">
+     <g id="entropy_histogram_line2d_8">
+      <g>
+       <use xlink:href="#entropy_histogram_m9f391ff472" x="419.438216" y="253.629938" style="stroke: #000000; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="entropy_histogram_text_8">
+      <text style="font-size: 11px; font-family: 'DejaVu Sans'; text-anchor: middle" x="419.438216" y="268.987359" transform="rotate(-0 419.438216 268.987359)">1.75</text>
+     </g>
+    </g>
+    <g id="entropy_histogram_xtick_9">
+     <g id="entropy_histogram_line2d_9">
+      <g>
+       <use xlink:href="#entropy_histogram_m9f391ff472" x="468.127411" y="253.629938" style="stroke: #000000; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="entropy_histogram_text_9">
+      <text style="font-size: 11px; font-family: 'DejaVu Sans'; text-anchor: middle" x="468.127411" y="268.987359" transform="rotate(-0 468.127411 268.987359)">2.00</text>
+     </g>
+    </g>
+    <g id="entropy_histogram_text_10">
+     <text style="font-size: 11px; font-family: 'DejaVu Sans'; text-anchor: middle" x="276.457109" y="283.988219" transform="rotate(-0 276.457109 283.988219)">Predictive entropy (nats)</text>
+    </g>
+   </g>
+   <g id="entropy_histogram_matplotlib.axis_2">
+    <g id="entropy_histogram_ytick_1">
+     <g id="entropy_histogram_line2d_10">
+      <defs>
+       <path id="entropy_histogram_mc14cb1e56f" d="M 0 0
+L -3.5 0
+" style="stroke: #000000; stroke-width: 0.8"/>
+      </defs>
+      <g>
+       <use xlink:href="#entropy_histogram_mc14cb1e56f" x="58.837109" y="253.629938" style="stroke: #000000; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="entropy_histogram_text_11">
+      <text style="font-size: 11px; font-family: 'DejaVu Sans'; text-anchor: end" x="51.837109" y="257.808648" transform="rotate(-0 51.837109 257.808648)">0</text>
+     </g>
+    </g>
+    <g id="entropy_histogram_ytick_2">
+     <g id="entropy_histogram_line2d_11">
+      <g>
+       <use xlink:href="#entropy_histogram_mc14cb1e56f" x="58.837109" y="227.458934" style="stroke: #000000; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="entropy_histogram_text_12">
+      <text style="font-size: 11px; font-family: 'DejaVu Sans'; text-anchor: end" x="51.837109" y="231.637645" transform="rotate(-0 51.837109 231.637645)">100</text>
+     </g>
+    </g>
+    <g id="entropy_histogram_ytick_3">
+     <g id="entropy_histogram_line2d_12">
+      <g>
+       <use xlink:href="#entropy_histogram_mc14cb1e56f" x="58.837109" y="201.28793" style="stroke: #000000; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="entropy_histogram_text_13">
+      <text style="font-size: 11px; font-family: 'DejaVu Sans'; text-anchor: end" x="51.837109" y="205.466641" transform="rotate(-0 51.837109 205.466641)">200</text>
+     </g>
+    </g>
+    <g id="entropy_histogram_ytick_4">
+     <g id="entropy_histogram_line2d_13">
+      <g>
+       <use xlink:href="#entropy_histogram_mc14cb1e56f" x="58.837109" y="175.116926" style="stroke: #000000; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="entropy_histogram_text_14">
+      <text style="font-size: 11px; font-family: 'DejaVu Sans'; text-anchor: end" x="51.837109" y="179.295637" transform="rotate(-0 51.837109 179.295637)">300</text>
+     </g>
+    </g>
+    <g id="entropy_histogram_ytick_5">
+     <g id="entropy_histogram_line2d_14">
+      <g>
+       <use xlink:href="#entropy_histogram_mc14cb1e56f" x="58.837109" y="148.945923" style="stroke: #000000; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="entropy_histogram_text_15">
+      <text style="font-size: 11px; font-family: 'DejaVu Sans'; text-anchor: end" x="51.837109" y="153.124634" transform="rotate(-0 51.837109 153.124634)">400</text>
+     </g>
+    </g>
+    <g id="entropy_histogram_ytick_6">
+     <g id="entropy_histogram_line2d_15">
+      <g>
+       <use xlink:href="#entropy_histogram_mc14cb1e56f" x="58.837109" y="122.774919" style="stroke: #000000; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="entropy_histogram_text_16">
+      <text style="font-size: 11px; font-family: 'DejaVu Sans'; text-anchor: end" x="51.837109" y="126.95363" transform="rotate(-0 51.837109 126.95363)">500</text>
+     </g>
+    </g>
+    <g id="entropy_histogram_ytick_7">
+     <g id="entropy_histogram_line2d_16">
+      <g>
+       <use xlink:href="#entropy_histogram_mc14cb1e56f" x="58.837109" y="96.603915" style="stroke: #000000; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="entropy_histogram_text_17">
+      <text style="font-size: 11px; font-family: 'DejaVu Sans'; text-anchor: end" x="51.837109" y="100.782626" transform="rotate(-0 51.837109 100.782626)">600</text>
+     </g>
+    </g>
+    <g id="entropy_histogram_ytick_8">
+     <g id="entropy_histogram_line2d_17">
+      <g>
+       <use xlink:href="#entropy_histogram_mc14cb1e56f" x="58.837109" y="70.432911" style="stroke: #000000; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="entropy_histogram_text_18">
+      <text style="font-size: 11px; font-family: 'DejaVu Sans'; text-anchor: end" x="51.837109" y="74.611622" transform="rotate(-0 51.837109 74.611622)">700</text>
+     </g>
+    </g>
+    <g id="entropy_histogram_ytick_9">
+     <g id="entropy_histogram_line2d_18">
+      <g>
+       <use xlink:href="#entropy_histogram_mc14cb1e56f" x="58.837109" y="44.261908" style="stroke: #000000; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="entropy_histogram_text_19">
+      <text style="font-size: 11px; font-family: 'DejaVu Sans'; text-anchor: end" x="51.837109" y="48.440619" transform="rotate(-0 51.837109 48.440619)">800</text>
+     </g>
+    </g>
+    <g id="entropy_histogram_text_20">
+     <text style="font-size: 11px; font-family: 'DejaVu Sans'; text-anchor: middle" x="24.198281" y="142.749938" transform="rotate(-90 24.198281 142.749938)">Number of test images</text>
+    </g>
+   </g>
+   <g id="entropy_histogram_patch_51">
+    <path d="M 58.837109 253.629938
+L 58.837109 31.869938
+" style="fill: none; stroke: #000000; stroke-width: 0.8; stroke-linejoin: miter; stroke-linecap: square"/>
+   </g>
+   <g id="entropy_histogram_patch_52">
+    <path d="M 58.837109 253.629938
+L 494.077109 253.629938
+" style="fill: none; stroke: #000000; stroke-width: 0.8; stroke-linejoin: miter; stroke-linecap: square"/>
+   </g>
+   <g id="entropy_histogram_text_21">
+    <text style="font-size: 13.2px; font-family: 'DejaVu Sans'; text-anchor: middle" x="276.457109" y="25.869937" transform="rotate(-0 276.457109 25.869937)">The whole uncertainty distribution moves right</text>
+   </g>
+   <g id="entropy_histogram_legend_1">
+    <g id="entropy_histogram_patch_53">
+     <path d="M 387.593672 50.128219
+L 409.593672 50.128219
+L 409.593672 42.428219
+L 387.593672 42.428219
+z
+" style="fill: #286aab; opacity: 0.52"/>
+    </g>
+    <g id="entropy_histogram_text_22">
+     <text style="font-size: 11px; font-family: 'DejaVu Sans'; text-anchor: start" x="418.393672" y="50.128219" transform="rotate(-0 418.393672 50.128219)">Clean</text>
+    </g>
+    <g id="entropy_histogram_patch_54">
+     <path d="M 387.593672 66.629078
+L 409.593672 66.629078
+L 409.593672 58.929078
+L 387.593672 58.929078
+z
+" style="fill: #d17b28; opacity: 0.52"/>
+    </g>
+    <g id="entropy_histogram_text_23">
+     <text style="font-size: 11px; font-family: 'DejaVu Sans'; text-anchor: start" x="418.393672" y="66.629078" transform="rotate(-0 418.393672 66.629078)">Shift-right-2</text>
+    </g>
+   </g>
+  </g>
+ </g>
+ <defs>
+  <clipPath id="entropy_histogram_p60152f2eaf">
+   <rect x="58.837109" y="31.869937" width="435.24" height="221.76"/>
+  </clipPath>
+ </defs>
+</svg></div><p><strong>图2：整组样本的预测熵分布。</strong>合并三个 seed 的 1350 个测试样本；每个样本均由 80 个 Dropout mask 前向得到。柱高是计数，不是概率密度。 小屏可横向滚动查看。<a href="assets/mc-dropout-uncertainty/entropy-histogram.svg" target="_blank" rel="noopener">Open full-size figure ↗</a></p>
+<p>如果只看 eval 的最大 softmax，模型可能在错误样本上仍然给出高值。MC 的价值在于留下了“不同 mask 是否同意”的额外维度。实际系统可以依据 entropy/MI 排序，把高不确定输入交给更强模型或人工，但阈值需要验证集校准，不能直接把 0.5 nats 当作通用告警线。</p>
+<p>本实验把正确/错误分组使用各条件的 deterministic eval prediction，再计算 MC 指标；shifted 条件的正确性按 shifted 的单次 eval prediction定义。指标分母、条件和分布都保存在 JSON，避免把 clean 的错误标签直接带到 shifted。</p>
+<h2 id="section-05">5｜五个高熵样本：随机性可以被看见</h2>
+<div role="region" aria-label="Scrollable figure" tabindex="0" style="overflow-x:auto;margin:24px 0"><svg role="img" aria-label="图3：五个 clean 高熵样本及右移版本" style="display:block;width:680px;min-width:620px;max-width:100%;height:auto;box-sizing:border-box;padding:24px;background:white;border-radius:6px;margin:0 auto" xmlns:xlink="http://www.w3.org/1999/xlink" width="432.9435pt" height="663.478594pt" viewBox="0 0 432.9435 663.478594" xmlns="http://www.w3.org/2000/svg" version="1.1">
+ <metadata>
+  <rdf:RDF xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:cc="http://creativecommons.org/ns#" xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
+   <cc:Work>
+    <dc:type rdf:resource="http://purl.org/dc/dcmitype/StillImage"/>
+    <dc:date>2026-12-01</dc:date>
+    <dc:description>Actual CPU measurements; experiment.py and results.json are downloadable.</dc:description>
+    <dc:format>image/svg+xml</dc:format>
+    <dc:creator>
+     <cc:Agent>
+      <dc:title>Matplotlib v3.11.1, https://matplotlib.org/</dc:title>
+     </cc:Agent>
+    </dc:creator>
+   </cc:Work>
+  </rdf:RDF>
+ </metadata>
+ <defs>
+  <style type="text/css">*{stroke-linejoin: round; stroke-linecap: butt}</style>
+ </defs>
+ <g id="uncertain_examples_figure_1">
+  <g id="uncertain_examples_patch_1">
+   <path d="M 0 663.478594
+L 432.9435 663.478594
+L 432.9435 -0
+L 0 -0
+z
+" style="fill: #ffffff"/>
+  </g>
+  <g id="uncertain_examples_axes_1">
+   <g id="uncertain_examples_patch_2">
+    <path d="M 101.387202 146.10725
+L 181.803358 146.10725
+L 181.803358 65.691094
+L 101.387202 65.691094
+z
+" style="fill: #ffffff"/>
+   </g>
+   <g clip-path="url(#uncertain_examples_p06daf7d5ee)">
+    <image xlink:href="data:image/png;base64,
+iVBORw0KGgoAAAANSUhEUgAAAHAAAABvCAYAAAA0YEQFAAAByklEQVR4nO3dQZGDUBAA0Z+tvYMFHCABCUhAAo4AB0jAAeAACTjYeJhszVYv/e5TJNX1c8iQ8Cql/JREfd+H5uZ5Tr3etm2F4OuvX4A+Y0A4A8IZEM6AcAaEMyCcAeEMCGdAOAPCGRDOgHDf2Rds2zY0d11XaK7rutCc2wil8CMUzoBwBoQzIJwB4QwIZ0A4A8IZEM6AcAaES/8yO3qL/DiOv/5a/gNPIJwB4QwIZ0A4A8IZEM6AcAaEMyCcAeEMCGdAOAPCpW8jore6V1WVeks+hScQzoBwBoQzIJwB4QwIZ0A4A8IZEM6AcAaEMyCcAZ+6jYhuFaKPAWiaJvW3GFvwsQPZ2w9PIJwB4QwIZ0A4A8IZEM6AcAaEMyCcAeEMCGdAOAPCvaIPQV7XNXTB4zhS56KiW5NhGEomTyCcAeEMCGdAOAPCGRDOgHAGhDMgnAHhDAhnQDgDPvW3EdFtxDRNobnzPFO3A31wG1HXdWjuvu/QnCcQzoBwBoQzIJwB4QwIZ0A4A8IZEM6AcAaEMyCcAZ+6jYj+A1L0W/foU6z3fQ/NLcuS+v6iPIFwBoQzIJwB4QwIZ0A4A8IZEM6AcAaEMyCcAeEMWNjeh7xANyo+kWoAAAAASUVORK5CYII=" id="uncertain_examples_image4221067bfd" transform="scale(1 -1) translate(0 -79.92)" x="101.52" y="-65.878594" width="80.64" height="79.92"/>
+   </g>
+   <g id="uncertain_examples_matplotlib.axis_1">
+    <g id="uncertain_examples_text_1">
+     <text style="font-size: 9px; font-family: 'DejaVu Sans'" transform="translate(127.068717 157.846723)">pred 8</text>
+     <text style="font-size: 9px; font-family: 'DejaVu Sans'" transform="translate(124.420749 168.64848)">H=1.59</text>
+    </g>
+   </g>
+   <g id="uncertain_examples_matplotlib.axis_2">
+    <g id="uncertain_examples_text_2">
+     <text style="font-size: 10px; font-family: 'DejaVu Sans'" transform="translate(81.981147 124.776516) rotate(-90)">id 1210</text>
+     <text style="font-size: 10px; font-family: 'DejaVu Sans'" transform="translate(93.983882 122.762453) rotate(-90)">label 8</text>
+    </g>
+   </g>
+   <g id="uncertain_examples_patch_3">
+    <path d="M 101.387202 146.10725
+L 101.387202 65.691094
+" style="fill: none; stroke: #000000; stroke-width: 0.8; stroke-linejoin: miter; stroke-linecap: square"/>
+   </g>
+   <g id="uncertain_examples_patch_4">
+    <path d="M 101.387202 146.10725
+L 181.803358 146.10725
+" style="fill: none; stroke: #000000; stroke-width: 0.8; stroke-linejoin: miter; stroke-linecap: square"/>
+   </g>
+   <g id="uncertain_examples_text_3">
+    <text style="font-size: 13.2px; font-family: 'DejaVu Sans'; text-anchor: middle" x="141.59528" y="59.691094" transform="rotate(-0 141.59528 59.691094)">Clean</text>
+   </g>
+  </g>
+  <g id="uncertain_examples_axes_2">
+   <g id="uncertain_examples_patch_5">
+    <path d="M 256.857074 146.10725
+L 337.27323 146.10725
+L 337.27323 65.691094
+L 256.857074 65.691094
+z
+" style="fill: #ffffff"/>
+   </g>
+   <g clip-path="url(#uncertain_examples_p0a3f403acf)">
+    <image xlink:href="data:image/png;base64,
+iVBORw0KGgoAAAANSUhEUgAAAG8AAABvCAYAAADixZ5gAAABt0lEQVR4nO3dQZHqQBRA0czU7NGAAxyAhEhAAo4AB0hAAjjAyf81EuhFam44Z/8qi1udRTqdfE3T9G9asXmeh+Yul8ti17vf70PX+h6a4k8QL0y8MPHCxAsTL0y8MPHCxAsTL0y8MPHCxAv7mVZut9sNzb1er6G5w+Hw9oxdhQ/kthkmXph4YeKFiRcmXph4YeKFiRcmXph4Yat/MH0ZfG39dDpNf52VFyZemHhh4oWJFyZemHhh4oWJFyZemHhh4oWJF7b6XYXDwOvnvzabzaKvyY+w8sLECxMvTLww8cLECxMvTLww8cLECxMvTLww8cJ+1r47MA9+mn+73S52NsJHdD6Q22aYeGHihYkXJl6YeGHihYkXJl6YeGHihYkX9lX54e/tdhuaezwei84tufNh5YWJFyZemHhh4oWJFyZemHhh4oWJFyZemHhh4oVlziqM7iqcz+ehuefzOTR3PB7fnrGr8IHcNsPECxMvTLww8cLECxMvTLww8cLECxMvTLywzFmFUfPgOYDRvzXv9/u3Z67X69C1rLww8cLECxMvTLww8cLECxMvTLww8cLECxMvTLyp6z83fTIzS/v5kgAAAABJRU5ErkJggg==" id="uncertain_examples_imagebd1ee3ddef" transform="scale(1 -1) translate(0 -79.92)" x="257.04" y="-65.878594" width="79.92" height="79.92"/>
+   </g>
+   <g id="uncertain_examples_matplotlib.axis_3">
+    <g id="uncertain_examples_text_4">
+     <text style="font-size: 9px; font-family: 'DejaVu Sans'" transform="translate(282.53859 157.846723)">pred 3</text>
+     <text style="font-size: 9px; font-family: 'DejaVu Sans'" transform="translate(279.890621 168.64848)">H=1.21</text>
+    </g>
+   </g>
+   <g id="uncertain_examples_matplotlib.axis_4"/>
+   <g id="uncertain_examples_patch_6">
+    <path d="M 256.857074 146.10725
+L 256.857074 65.691094
+" style="fill: none; stroke: #000000; stroke-width: 0.8; stroke-linejoin: miter; stroke-linecap: square"/>
+   </g>
+   <g id="uncertain_examples_patch_7">
+    <path d="M 256.857074 146.10725
+L 337.27323 146.10725
+" style="fill: none; stroke: #000000; stroke-width: 0.8; stroke-linejoin: miter; stroke-linecap: square"/>
+   </g>
+   <g id="uncertain_examples_text_5">
+    <text style="font-size: 13.2px; font-family: 'DejaVu Sans'; text-anchor: middle" x="297.065152" y="59.691094" transform="rotate(-0 297.065152 59.691094)">Shift-right-2</text>
+   </g>
+  </g>
+  <g id="uncertain_examples_axes_3">
+   <g id="uncertain_examples_patch_8">
+    <path d="M 101.387202 265.089031
+L 181.803358 265.089031
+L 181.803358 184.672875
+L 101.387202 184.672875
+z
+" style="fill: #ffffff"/>
+   </g>
+   <g clip-path="url(#uncertain_examples_p1f879f0dfd)">
+    <image xlink:href="data:image/png;base64,
+iVBORw0KGgoAAAANSUhEUgAAAHAAAABwCAYAAADG4PRLAAAB4klEQVR4nO3dQY2DUBRA0d/J7FsHIAEcVEIdFBwgAQk4AAlIQAISWgetgo6GvkxecsM9+xcWN59FX/g9lVI+JVHTNKG5dV1Dc1VVheb6vg/NLctSMv2kPk3/zoBwBoQzIJwB4QwIZ0A4A8IZEM6AcAaEMyCcAeFO2duI6K/1l8ulZLper6lz+76H5jyBcAaEMyCcAeEMCGdAOAPCGRDOgHAGhDMgnAHhDAj3Gx2Mbgfu93torm3b1F/5P5/YksZthL7iKxTOgHAGhDMgnAHhDAhnQDgDwhkQzoBwBoQz4FG3Ea/XKzT3fD5Dc8MwhOa2bSuZsp/nCYQzIJwB4QwIZ0A4A8IZEM6AcAaEMyCcAeEMCGdAuPSbmrquC83N8xyae7/foblxHENz0zSVTJ5AOAPCGRDOgHAGhDMgnAHhDAhnQDgDwhkQzoBwBjzqNqKu69Sbk87nc+o2ogn+2/bj8SiZPIFwBoQzIJwB4QwIZ0A4A8IZEM6AcAaEMyCcAeEMeNSbmqKiW4Xs591ut9Cc30boK75C4QwIZ0A4A8IZEM6AcAaEMyCcAeEMCGdAOAMedRsR/Qag7/vUm5OqqkJ84xDlCYQzIJwB4QwIZ0A4A8IZEM6AcAaEMyCcAeEMCGfAwvYHlH1D29DUwGYAAAAASUVORK5CYII=" id="uncertain_examples_image69c6fc615e" transform="scale(1 -1) translate(0 -80.64)" x="101.52" y="-184.678594" width="80.64" height="80.64"/>
+   </g>
+   <g id="uncertain_examples_matplotlib.axis_5">
+    <g id="uncertain_examples_text_6">
+     <text style="font-size: 9px; font-family: 'DejaVu Sans'" transform="translate(127.068717 276.828504)">pred 8</text>
+     <text style="font-size: 9px; font-family: 'DejaVu Sans'" transform="translate(124.420749 287.630262)">H=1.52</text>
+    </g>
+   </g>
+   <g id="uncertain_examples_matplotlib.axis_6">
+    <g id="uncertain_examples_text_7">
+     <text style="font-size: 10px; font-family: 'DejaVu Sans'" transform="translate(81.981147 240.577047) rotate(-90)">id 899</text>
+     <text style="font-size: 10px; font-family: 'DejaVu Sans'" transform="translate(93.983882 241.744234) rotate(-90)">label 8</text>
+    </g>
+   </g>
+   <g id="uncertain_examples_patch_9">
+    <path d="M 101.387202 265.089031
+L 101.387202 184.672875
+" style="fill: none; stroke: #000000; stroke-width: 0.8; stroke-linejoin: miter; stroke-linecap: square"/>
+   </g>
+   <g id="uncertain_examples_patch_10">
+    <path d="M 101.387202 265.089031
+L 181.803358 265.089031
+" style="fill: none; stroke: #000000; stroke-width: 0.8; stroke-linejoin: miter; stroke-linecap: square"/>
+   </g>
+  </g>
+  <g id="uncertain_examples_axes_4">
+   <g id="uncertain_examples_patch_11">
+    <path d="M 256.857074 265.089031
+L 337.27323 265.089031
+L 337.27323 184.672875
+L 256.857074 184.672875
+z
+" style="fill: #ffffff"/>
+   </g>
+   <g clip-path="url(#uncertain_examples_p42b4460001)">
+    <image xlink:href="data:image/png;base64,
+iVBORw0KGgoAAAANSUhEUgAAAG8AAABwCAYAAAAQRS4uAAAB00lEQVR4nO3dQY2DUBhF4dfJ7MEBSKAOkIAEcICEOgEJSEBCJYACQAGTkcC/ID3N+fY3pDl5m76UPlJKZ/piVVWFdtM0hXZFUVzedF0XetZPaKWPYDww44EZD8x4YMYDMx6Y8cCMB2Y8MOOBGQ/MeGCPb79VGMcxtMvzPN2lruvQzpMHZjww44EZD8x4YMYDMx6Y8cCMB2Y8MOOBGQ/MeGCYW4Xot/zbtoV2z+cztHu/35c35xlL4MkDMx6Y8cCMB2Y8MOOBGQ/MeGDGAzMemPHAjAdmPLDfBLHve2i3rmto1/d9aDfPc7qLJw/MeGDGAzMemPHAjAdmPDDjgRkPzHhgxgMzHpjxwDC/VYhq2za0G4YhtDuO4/Lm9XqFnuXJAzMemPHAjAdmPDDjgRkPzHhgxgMzHpjxwIwHZjwwzK1CWZa3vZHoX5Zl6a5bheg/SnvywIwHZjww44EZD8x4YMYDMx6Y8cCMB2Y8MOOBGQ8M8wakqCx4O3Dn85qmCT3LkwdmPDDjgRkPzHhgxgMzHpjxwIwHZjww44EZD8x4YJhbhWVZQruu60K76FuJiqK47bN58sCMB2Y8MOOBGQ/MeGDGAzMemPHAjAdmPDDjgRkvcf0B90w2ByEVf7cAAAAASUVORK5CYII=" id="uncertain_examples_imagede055a891d" transform="scale(1 -1) translate(0 -80.64)" x="257.04" y="-184.678594" width="79.92" height="80.64"/>
+   </g>
+   <g id="uncertain_examples_matplotlib.axis_7">
+    <g id="uncertain_examples_text_8">
+     <text style="font-size: 9px; font-family: 'DejaVu Sans'" transform="translate(282.53859 276.828504)">pred 2</text>
+     <text style="font-size: 9px; font-family: 'DejaVu Sans'" transform="translate(279.890621 287.630262)">H=0.66</text>
+    </g>
+   </g>
+   <g id="uncertain_examples_matplotlib.axis_8"/>
+   <g id="uncertain_examples_patch_12">
+    <path d="M 256.857074 265.089031
+L 256.857074 184.672875
+" style="fill: none; stroke: #000000; stroke-width: 0.8; stroke-linejoin: miter; stroke-linecap: square"/>
+   </g>
+   <g id="uncertain_examples_patch_13">
+    <path d="M 256.857074 265.089031
+L 337.27323 265.089031
+" style="fill: none; stroke: #000000; stroke-width: 0.8; stroke-linejoin: miter; stroke-linecap: square"/>
+   </g>
+  </g>
+  <g id="uncertain_examples_axes_5">
+   <g id="uncertain_examples_patch_14">
+    <path d="M 101.387202 384.070813
+L 181.803358 384.070813
+L 181.803358 303.654656
+L 101.387202 303.654656
+z
+" style="fill: #ffffff"/>
+   </g>
+   <g clip-path="url(#uncertain_examples_pa5c3bba626)">
+    <image xlink:href="data:image/png;base64,
+iVBORw0KGgoAAAANSUhEUgAAAHAAAABwCAYAAADG4PRLAAABxklEQVR4nO3dUY2DUBBA0dfN/oMEcFAHUAdIAAc4IThAQiUgAQk4oA52Pcwms7nhnv8JJDevP5NXHqWUn5JoHMfQ3DAMqXMUX//9AvobA8IZEM6AcAaEMyCcAeEMCGdAOAPCGRDOgHAGhHtkbyPqug7NXdcVmmvbNjR3nmch8ATCGRDOgHAGhDMgnAHhDAhnQDgDwhkQzoBwBoQzINx39gObpkE873QboQz+hMIZEM6AcAaEMyCcAeEMCGdAOAPCGRDOgHAGhEu/GxG173vqVmEM/qNUNk8gnAHhDAhnQDgDwhkQzoBwBoQzIJwB4QwIZ0A4A8KlbyPe73doru/70FxVVaG51+uVujWJ8gTCGRDOgHAGhDMgnAHhDAhnQDgDwhkQzoBwBoQz4F23EfM8hx64LEtobl3X1DsOZ/BOxfP5LJk8gXAGhDMgnAHhDAhnQDgDwhkQzoBwBoQzIJwB4Qx41+9GfD6fQnAcR2iu6zrEdyo8gXAGhDMgnAHhDAhnQDgDwhkQzoBwBoQzIJwB4Qx4123Etm0lU/SOQ13XoblpmhBfv/YEwhkQzoBwBoQzIJwB4QwIZ0A4A8IZEM6AcAaEM2Bh+wUJuTct8drbmgAAAABJRU5ErkJggg==" id="uncertain_examples_image74092cbe40" transform="scale(1 -1) translate(0 -80.64)" x="101.52" y="-303.478594" width="80.64" height="80.64"/>
+   </g>
+   <g id="uncertain_examples_matplotlib.axis_9">
+    <g id="uncertain_examples_text_9">
+     <text style="font-size: 9px; font-family: 'DejaVu Sans'" transform="translate(127.068717 395.810285)">pred 7</text>
+     <text style="font-size: 9px; font-family: 'DejaVu Sans'" transform="translate(124.420749 406.612043)">H=1.50</text>
+    </g>
+   </g>
+   <g id="uncertain_examples_matplotlib.axis_10">
+    <g id="uncertain_examples_text_10">
+     <text style="font-size: 10px; font-family: 'DejaVu Sans'" transform="translate(81.981147 356.377578) rotate(-90)">id 69</text>
+     <text style="font-size: 10px; font-family: 'DejaVu Sans'" transform="translate(93.983882 360.726016) rotate(-90)">label 9</text>
+    </g>
+   </g>
+   <g id="uncertain_examples_patch_15">
+    <path d="M 101.387202 384.070813
+L 101.387202 303.654656
+" style="fill: none; stroke: #000000; stroke-width: 0.8; stroke-linejoin: miter; stroke-linecap: square"/>
+   </g>
+   <g id="uncertain_examples_patch_16">
+    <path d="M 101.387202 384.070813
+L 181.803358 384.070813
+" style="fill: none; stroke: #000000; stroke-width: 0.8; stroke-linejoin: miter; stroke-linecap: square"/>
+   </g>
+  </g>
+  <g id="uncertain_examples_axes_6">
+   <g id="uncertain_examples_patch_17">
+    <path d="M 256.857074 384.070813
+L 337.27323 384.070813
+L 337.27323 303.654656
+L 256.857074 303.654656
+z
+" style="fill: #ffffff"/>
+   </g>
+   <g clip-path="url(#uncertain_examples_p54e1eabeca)">
+    <image xlink:href="data:image/png;base64,
+iVBORw0KGgoAAAANSUhEUgAAAG8AAABwCAYAAAAQRS4uAAABv0lEQVR4nO3dQY2EQBBA0Z7N3mkJgxLAARLAAU4IDpCABCQgAQfgYFcDlQ3Zz/x3r9Thp7l0gFdK6Sc9WNd1obm2bW+di/i6bZP+nPHAjAdmPDDjgRkPzHhgxgMzHpjxwIwHZjww44G9nn6rkHMOzR3HEZory/LyzL7voV2ePDDjgRkPzHhgxgMzHpjxwIwHZjww44EZD8x4YMYD+04P936///0+bxU+kI9NMOOBGQ/MeGDGAzMemPHAjAdmPDDjgRkPzHhgj39XIWpd19Bc5IYg+pUmTx6Y8cCMB2Y8MOOBGQ/MeGDGAzMemPHAjAdmPDDjgT3+VmFZltBcXdehuaIoLs80TRPa5ckDMx6Y8cCMB2Y8MOOBGQ/MeGDGAzMemPHAjAdmPDDMrcIwDKG5cRxDc9M0heYi7x34BaQP5GMTzHhgxgMzHpjxwIwHZjww44EZD8x4YMYDMx4Y5r8K53kmgm3bLs9UVRXa5ckDMx6Y8cCMB2Y8MOOBGQ/MeGDGAzMemPHAjAdmPDDMrcI8z7fu64L/Osg5X57p+z60y5MHZjww44EZD8x4YMYDMx6Y8cCMB2Y8MOOBGQ/MeInrF0AKLr0fqpK6AAAAAElFTkSuQmCC" id="uncertain_examples_image9c3318d6c8" transform="scale(1 -1) translate(0 -80.64)" x="257.04" y="-303.478594" width="79.92" height="80.64"/>
+   </g>
+   <g id="uncertain_examples_matplotlib.axis_11">
+    <g id="uncertain_examples_text_11">
+     <text style="font-size: 9px; font-family: 'DejaVu Sans'" transform="translate(282.53859 395.810285)">pred 9</text>
+     <text style="font-size: 9px; font-family: 'DejaVu Sans'" transform="translate(279.890621 406.612043)">H=1.03</text>
+    </g>
+   </g>
+   <g id="uncertain_examples_matplotlib.axis_12"/>
+   <g id="uncertain_examples_patch_18">
+    <path d="M 256.857074 384.070813
+L 256.857074 303.654656
+" style="fill: none; stroke: #000000; stroke-width: 0.8; stroke-linejoin: miter; stroke-linecap: square"/>
+   </g>
+   <g id="uncertain_examples_patch_19">
+    <path d="M 256.857074 384.070813
+L 337.27323 384.070813
+" style="fill: none; stroke: #000000; stroke-width: 0.8; stroke-linejoin: miter; stroke-linecap: square"/>
+   </g>
+  </g>
+  <g id="uncertain_examples_axes_7">
+   <g id="uncertain_examples_patch_20">
+    <path d="M 101.387202 503.052594
+L 181.803358 503.052594
+L 181.803358 422.636438
+L 101.387202 422.636438
+z
+" style="fill: #ffffff"/>
+   </g>
+   <g clip-path="url(#uncertain_examples_p2e1dbc22c9)">
+    <image xlink:href="data:image/png;base64,
+iVBORw0KGgoAAAANSUhEUgAAAHAAAABwCAYAAADG4PRLAAABqElEQVR4nO3dwY3iQBBA0WY1d8gAh0AqZEBohEAIhGAigBSIYCaBOfVKXj32v3vJRl91oWX1bozxPQDrum76vNPpNAR//vUL5O8UEFdAXAFxBcQVEFdAXAFxBcQVEFdAXAFxBcR9bf3Aw+EwNbcsy9Tc5XIZn6wNxBUQV0BcAXEFxBUQV0BcAXEFxBUQV0BcAXEFxG1+GjF7OrDf76fm7vf7+GRtIK6AuALiCogrIK6AuALiCogrIK6AuALiCogrII75NiK/awNxBcQVEFdAXAFxBcQVEFdAXAFxBcQVEFdAXAFxX7OnA9frddP7GN7v99Tcp2sDcQXEFRBXQFwBcQXEFRBXQFwBcQXEFRBXQFwBcbtlWaZusX4+n0NwPp+n5m632xC0gbgC4gqIKyCugLgC4gqIKyCugLgC4gqIKyCugLjdGON7y28cZv/lPx6PU3OPx2Ns+fu21gbiCogrIK6AuALiCogrIK6AuALiCogrIK6AuAL+r/dGrOs6Nbcsy9Tc6/Xa9D0VbSCugLgC4gqIKyCugLgC4gqIKyCugLgC4gqIK+Cw/QDbIiWlUVwaTAAAAABJRU5ErkJggg==" id="uncertain_examples_imagebbb957020a" transform="scale(1 -1) translate(0 -80.64)" x="101.52" y="-422.278594" width="80.64" height="80.64"/>
+   </g>
+   <g id="uncertain_examples_matplotlib.axis_13">
+    <g id="uncertain_examples_text_12">
+     <text style="font-size: 9px; font-family: 'DejaVu Sans'" transform="translate(127.068717 514.792066)">pred 8</text>
+     <text style="font-size: 9px; font-family: 'DejaVu Sans'" transform="translate(124.420749 525.593824)">H=1.46</text>
+    </g>
+   </g>
+   <g id="uncertain_examples_matplotlib.axis_14">
+    <g id="uncertain_examples_text_13">
+     <text style="font-size: 10px; font-family: 'DejaVu Sans'" transform="translate(81.981147 481.721859) rotate(-90)">id 1264</text>
+     <text style="font-size: 10px; font-family: 'DejaVu Sans'" transform="translate(93.983882 479.707797) rotate(-90)">label 1</text>
+    </g>
+   </g>
+   <g id="uncertain_examples_patch_21">
+    <path d="M 101.387202 503.052594
+L 101.387202 422.636437
+" style="fill: none; stroke: #000000; stroke-width: 0.8; stroke-linejoin: miter; stroke-linecap: square"/>
+   </g>
+   <g id="uncertain_examples_patch_22">
+    <path d="M 101.387202 503.052594
+L 181.803358 503.052594
+" style="fill: none; stroke: #000000; stroke-width: 0.8; stroke-linejoin: miter; stroke-linecap: square"/>
+   </g>
+  </g>
+  <g id="uncertain_examples_axes_8">
+   <g id="uncertain_examples_patch_23">
+    <path d="M 256.857074 503.052594
+L 337.27323 503.052594
+L 337.27323 422.636438
+L 256.857074 422.636438
+z
+" style="fill: #ffffff"/>
+   </g>
+   <g clip-path="url(#uncertain_examples_p2f3dbee701)">
+    <image xlink:href="data:image/png;base64,
+iVBORw0KGgoAAAANSUhEUgAAAG8AAABwCAYAAAAQRS4uAAABqklEQVR4nO3dwY1aMRRAUU80e+gASqAVOqA0SqAESvhUAC1QwaSArGJFVg66Z2/x0dXb2LL8Ncb4GfnDtm1jldPpNLXu1z//kixTPFjxYMWDFQ9WPFjxYMWDFQ9WPFjxYMWDFQ/2PT7cfr+fWnc8HqfWXS6XsUqTByserHiw4sGKByserHiw4sGKByserHiw4sGKB/v4U4XL5C7/brebWne/38cqTR6seLDiwYoHKx6seLDiwYoHKx6seLDiwYoHKx7s408V9pN3FQRNHqx4sOLBigcrHqx4sOLBigcrHqx4sOLBigcrHuxb2eW/Xq9L3yx4v9/jf9fkwYoHKx6seLDiwYoHKx6seLDiwYoHKx6seLDiwb5Wv9Y8+17B8/kcgvP5/Ndrbrfb1G81ebDiwYoHKx6seLDiwYoHKx6seLDiwYoHKx6seLDlpwqzZu8c3CZ37A+Hw9S6x+Ox7L81ebDiwYoHKx6seLDiwYoHKx6seLDiwYoHKx6seDDmXYVt25bejXi9Xku/c0aTByserHiw4sGKByserHiw4sGKByserHiw4sGKN1y/Aby+JaVvHe+yAAAAAElFTkSuQmCC" id="uncertain_examples_image9ae50468dc" transform="scale(1 -1) translate(0 -80.64)" x="257.04" y="-422.278594" width="79.92" height="80.64"/>
+   </g>
+   <g id="uncertain_examples_matplotlib.axis_15">
+    <g id="uncertain_examples_text_14">
+     <text style="font-size: 9px; font-family: 'DejaVu Sans'" transform="translate(282.53859 514.792066)">pred 1</text>
+     <text style="font-size: 9px; font-family: 'DejaVu Sans'" transform="translate(279.890621 525.593824)">H=0.26</text>
+    </g>
+   </g>
+   <g id="uncertain_examples_matplotlib.axis_16"/>
+   <g id="uncertain_examples_patch_24">
+    <path d="M 256.857074 503.052594
+L 256.857074 422.636437
+" style="fill: none; stroke: #000000; stroke-width: 0.8; stroke-linejoin: miter; stroke-linecap: square"/>
+   </g>
+   <g id="uncertain_examples_patch_25">
+    <path d="M 256.857074 503.052594
+L 337.27323 503.052594
+" style="fill: none; stroke: #000000; stroke-width: 0.8; stroke-linejoin: miter; stroke-linecap: square"/>
+   </g>
+  </g>
+  <g id="uncertain_examples_axes_9">
+   <g id="uncertain_examples_patch_26">
+    <path d="M 101.387202 622.034375
+L 181.803358 622.034375
+L 181.803358 541.618219
+L 101.387202 541.618219
+z
+" style="fill: #ffffff"/>
+   </g>
+   <g clip-path="url(#uncertain_examples_p7d9b803088)">
+    <image xlink:href="data:image/png;base64,
+iVBORw0KGgoAAAANSUhEUgAAAHAAAABvCAYAAAA0YEQFAAABqUlEQVR4nO3cQY2EQBBA0WIzd5CABCRgCSc4AAlIaAlIAAc4YLMWKptOfs9/9w5hfupCpaeLiDca9r6511uWJXVuXdeo6afq0/TvDAhnQDgDwhkQzoBwBoQzIJwB4QwIZ0A4A8IZEO4TjbvvO1rmBMIZEM6AcAaEMyCcAeEMCGdAOAPCGRDOgHAGhGv+Y/bzPKlz4zgGgRMIZ0A4A8IZEM6AcAaEMyCcAeEMCGdAOAPCGRDOgHDNbyPO80ydm+c5CJxAOAPCGRDOgHAGhDMgnAHhDAhnQDgDwhkQzoBwBvzWbcS+76lzpZSqz7uuK3VumqYgcALhDAhnQDgDwhkQzoBwBoQzIJwB4QwIZ0A4A8IZ8Fu3Edmv/Nu2Vb2rUJLbj2EYgsAJhDMgnAHhDAhnQDgDwhkQzoBwBoQzIJwB4QwIZ0C4LiLemg/MbhWO44ia+r5Pneu6v5+0HicQzoBwBoQzIJwB4QwIZ0A4A8IZEM6AcAaEMyCcAeGqbyOysncVSvJuRFbtf3hyAuEMCGdAOAPCGRDOgHAGhDMgnAHhDAhnQDgDwhkw2H4BXxkpw7yJGkwAAAAASUVORK5CYII=" id="uncertain_examples_image695c36de37" transform="scale(1 -1) translate(0 -79.92)" x="101.52" y="-541.798594" width="80.64" height="79.92"/>
+   </g>
+   <g id="uncertain_examples_matplotlib.axis_17">
+    <g id="uncertain_examples_text_15">
+     <text style="font-size: 9px; font-family: 'DejaVu Sans'" transform="translate(127.068717 633.773848)">pred 1</text>
+     <text style="font-size: 9px; font-family: 'DejaVu Sans'" transform="translate(124.420749 644.575605)">H=1.36</text>
+    </g>
+   </g>
+   <g id="uncertain_examples_matplotlib.axis_18">
+    <g id="uncertain_examples_text_16">
+     <text style="font-size: 10px; font-family: 'DejaVu Sans'" transform="translate(81.981147 600.703641) rotate(-90)">id 1288</text>
+     <text style="font-size: 10px; font-family: 'DejaVu Sans'" transform="translate(93.983882 598.689578) rotate(-90)">label 1</text>
+    </g>
+   </g>
+   <g id="uncertain_examples_patch_27">
+    <path d="M 101.387202 622.034375
+L 101.387202 541.618219
+" style="fill: none; stroke: #000000; stroke-width: 0.8; stroke-linejoin: miter; stroke-linecap: square"/>
+   </g>
+   <g id="uncertain_examples_patch_28">
+    <path d="M 101.387202 622.034375
+L 181.803358 622.034375
+" style="fill: none; stroke: #000000; stroke-width: 0.8; stroke-linejoin: miter; stroke-linecap: square"/>
+   </g>
+  </g>
+  <g id="uncertain_examples_axes_10">
+   <g id="uncertain_examples_patch_29">
+    <path d="M 256.857074 622.034375
+L 337.27323 622.034375
+L 337.27323 541.618219
+L 256.857074 541.618219
+z
+" style="fill: #ffffff"/>
+   </g>
+   <g clip-path="url(#uncertain_examples_p54a702bc69)">
+    <image xlink:href="data:image/png;base64,
+iVBORw0KGgoAAAANSUhEUgAAAG8AAABvCAYAAADixZ5gAAABo0lEQVR4nO3cUW0CQRRA0aHpP0hAAhLWEopAAhKQgARwgAOaSmBCaC8553/yNty8n50sqzHGY/Ayj8fzP+d+v5+a9TV1in9BvDDxwsQLEy9MvDDxwsQLEy9MvDDxwsQLEy/s+68f4NPcbre3zbJ5YeKFiRcmXph4YeKFiRcmXph4YeKFiRcmXpgX0y92v9+fPrPdbqdm2bww8cLECxMvTLww8cLECxMvTLww8cLECxMvTLwwtwovdrlcnj6zLMvULJsXJl6YeGHihYkXJl6YeGHihYkXJl6YeGHihYkXlrlVOB6PU+fO5/Nb512v16fP7Ha7qVk2L0y8MPHCxAsTL0y8MPHCxAsTL0y8MPHCxAsTLyxzqzDztv7X4XAYM2a/H5i5xdhsNlOzbF6YeGHihYkXJl6YeGHihYkXJl6YeGHihYkXJl7YaozxGB9smbwdOJ1O413W6/XUOZsXJl6YeGHihYkXJl6YeGHihYkXJl6YeGHihYkX9vG3CrNmvx+Y/celGTYvTLww8cLECxMvTLww8cLECxMvTLww8cLECxNvdP0AlLQngOL5ApIAAAAASUVORK5CYII=" id="uncertain_examples_imageb0bd9db9f8" transform="scale(1 -1) translate(0 -79.92)" x="257.04" y="-541.798594" width="79.92" height="79.92"/>
+   </g>
+   <g id="uncertain_examples_matplotlib.axis_19">
+    <g id="uncertain_examples_text_17">
+     <text style="font-size: 9px; font-family: 'DejaVu Sans'" transform="translate(282.53859 633.773848)">pred 1</text>
+     <text style="font-size: 9px; font-family: 'DejaVu Sans'" transform="translate(279.890621 644.575605)">H=1.04</text>
+    </g>
+   </g>
+   <g id="uncertain_examples_matplotlib.axis_20"/>
+   <g id="uncertain_examples_patch_30">
+    <path d="M 256.857074 622.034375
+L 256.857074 541.618219
+" style="fill: none; stroke: #000000; stroke-width: 0.8; stroke-linejoin: miter; stroke-linecap: square"/>
+   </g>
+   <g id="uncertain_examples_patch_31">
+    <path d="M 256.857074 622.034375
+L 337.27323 622.034375
+" style="fill: none; stroke: #000000; stroke-width: 0.8; stroke-linejoin: miter; stroke-linecap: square"/>
+   </g>
+  </g>
+  <g id="uncertain_examples_text_18">
+   <text style="font-size: 13.2px; font-family: 'DejaVu Sans'; text-anchor: middle" x="216.47175" y="25.869937" transform="rotate(-0 216.47175 25.869937)">Five high-entropy clean examples and their real-image shifts</text>
+  </g>
+ </g>
+ <defs>
+  <clipPath id="uncertain_examples_p06daf7d5ee">
+   <rect x="101.387202" y="65.691094" width="80.416156" height="80.416156"/>
+  </clipPath>
+  <clipPath id="uncertain_examples_p0a3f403acf">
+   <rect x="256.857074" y="65.691094" width="80.416156" height="80.416156"/>
+  </clipPath>
+  <clipPath id="uncertain_examples_p1f879f0dfd">
+   <rect x="101.387202" y="184.672875" width="80.416156" height="80.416156"/>
+  </clipPath>
+  <clipPath id="uncertain_examples_p42b4460001">
+   <rect x="256.857074" y="184.672875" width="80.416156" height="80.416156"/>
+  </clipPath>
+  <clipPath id="uncertain_examples_pa5c3bba626">
+   <rect x="101.387202" y="303.654656" width="80.416156" height="80.416156"/>
+  </clipPath>
+  <clipPath id="uncertain_examples_p54e1eabeca">
+   <rect x="256.857074" y="303.654656" width="80.416156" height="80.416156"/>
+  </clipPath>
+  <clipPath id="uncertain_examples_p2e1dbc22c9">
+   <rect x="101.387202" y="422.636438" width="80.416156" height="80.416156"/>
+  </clipPath>
+  <clipPath id="uncertain_examples_p2f3dbee701">
+   <rect x="256.857074" y="422.636438" width="80.416156" height="80.416156"/>
+  </clipPath>
+  <clipPath id="uncertain_examples_p7d9b803088">
+   <rect x="101.387202" y="541.618219" width="80.416156" height="80.416156"/>
+  </clipPath>
+  <clipPath id="uncertain_examples_p54a702bc69">
+   <rect x="256.857074" y="541.618219" width="80.416156" height="80.416156"/>
+  </clipPath>
+ </defs>
+</svg></div><p><strong>图3：五个 clean 高熵样本及右移版本。</strong>样本按 seed=7 的 clean predictive entropy 选取；图中 H 是平均预测分布熵，展示用于直觉，不是全体样本代表图。 小屏可横向滚动查看。<a href="assets/mc-dropout-uncertainty/uncertain-examples.svg" target="_blank" rel="noopener">Open full-size figure ↗</a></p>
+<p>同一行的左图和右图来自同一个原始测试样本；右图只有位置变化。右移后模型可能改变类别，也可能仍猜对，但预测分布通常更分散。这个结果比“模型说自己 80% 确信”更有启发性：不确定性应当在输入变换、模型采样和任务指标之间一起检查。</p>
+<h2 id="section-06">6｜Dropout mask 不是免费 ensemble</h2>
+<p>80 次前向近似的是一个采样平均，成本约为一次前向的 80 倍（实际吞吐可批处理或共享特征，但计算量不会凭空消失）。对于端侧请求链路，需要在延迟预算内选择采样数，或把 MC 结果用于低频审计、路由和主动学习，而不是默认替代每次普通 inference。</p>
+<p>训练时 Dropout 的目标是正则化，测试时重复采样的理论解释则把这些 mask 当作近似模型分布。二者有关但不是同一件事：如果训练没使用符合假设的 Dropout 位置、概率或权重正则，MC 的理论解释会变弱；即使理论成立，有限采样仍有 Monte Carlo 误差。</p>
+<h2 id="section-07">7｜工程边界：输入分布、校准和任务风险</h2>
+<p>右移两列是一个可控的图像变换，不是完整 OOD benchmark。真实相机中的曝光、裁剪、压缩、旋转、NCHW/NHWC 错位和量化误差可能产生不同的 uncertainty pattern。高 entropy 可能来自 genuinely ambiguous input，也可能来自模型不稳定或预处理 bug；低 entropy 也不能保证正确。</p>
+<p>部署时至少记录：clean accuracy、shift/augmentation accuracy、预测熵与 MI 的分布、告警阈值的验证集选择、MC 样本数、随机数策略，以及普通 eval 与 MC 路径是否使用了完全相同的预处理和输出后处理。不要只报告一张“模型拒答了”的例图。</p>
+<h2 id="section-08">8｜总结：让模型表达“我不确定”要付出计算成本</h2>
+<p>MC Dropout 的核心直觉是：一次前向只看到一个确定的子网络；多次随机 mask 可以观察模型函数的分歧。预测熵回答“平均观点有多分散”，MI 更接近“不同模型观点是否在争论”。本实验的真实图像平移使两者上升，但它只建立了一个可复现的局部观察。</p>
+<p><a href="assets/mc-dropout-uncertainty/experiment.py">实验脚本</a> · <a href="assets/mc-dropout-uncertainty/results.json">完整结果 JSON</a> · <a href="assets/mc-dropout-uncertainty/curves.csv">曲线 CSV</a> · <a href="assets/mc-dropout-uncertainty/requirements.txt">固定依赖</a> · <a href="assets/mc-dropout-uncertainty/README.md">复现说明</a>。</p>
+<pre><code>python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+python experiment.py --out results</code></pre>
+<h2 id="section-09">来源</h2><ol>
+<li id="source-1"><a href="https://docs.pytorch.org/docs/stable/generated/torch.nn.Dropout.html">PyTorch Dropout</a>：训练时按概率置零并按 1/(1−p) 缩放，eval 时为 identity。</li>
+<li id="source-2"><a href="https://arxiv.org/html/1506.02142v6">Dropout as a Bayesian Approximation</a>：Gal / Ghahramani，ICML 2016；dropout 与深 Gaussian process 近似、多次前向与 uncertainty。</li>
+<li id="source-3"><a href="https://scikit-learn.org/stable/modules/generated/sklearn.datasets.load_digits.html">scikit-learn load_digits</a>：1797 个真实 8×8 手写数字样本，像素整数 0–16；本文只对测试图做零填充平移诊断。</li>
+</ol>
+</article></main>
+<footer class="site-footer"><span>© 2026 Howie Yin</span><div class="footer-links"><a href="./">Back to archive ←</a><a href="../">Home ←</a></div></footer>
+</div></body></html>
