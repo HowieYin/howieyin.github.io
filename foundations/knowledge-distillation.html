@@ -43,7 +43,7 @@
 <p>类型：深度学习训练 / 模型压缩 / Paper 解读。发布与实验：2026-12-01。本文用真实 8×8 手写数字训练一个较大的 teacher 和一个小 student；实验只测 CPU 浮点分类，不声称端侧延迟、量化收益或生产模型效果。论文结果、数学推导、本地实测分别标记。</p>
 <h2 id="section-01">1｜直觉：硬标签只说“答案是谁”，软标签还说“谁最像谁”</h2>
 <p>硬标签把一张数字 8 写成 one-hot：8 的目标概率是 1，其余 9 个类别都是 0。这个监督信号适合告诉模型“正确答案”，却隐藏了样本的相似结构。一个教师看到模糊的 8，可能给出 8:0.97、9:0.02、3:0.01；另一个清晰的 8 可能给出 8:0.999、9:0.0005、3:0.0005。两个样本硬标签一样，教师的相对错误概率却携带不同信息。</p>
-<p>Hinton、Vinyals 与 Dean 把这个过程称为 distillation：训练阶段允许使用昂贵的 ensemble 或大模型，部署阶段把知识压缩到一个较小模型。教师的参数并不会被直接复制，学生只在输入—输出行为上逼近教师。<span class="citation"></span></p>
+<p>Hinton、Vinyals 与 Dean 把这个过程称为 distillation：训练阶段允许使用昂贵的 ensemble 或大模型，部署阶段把知识压缩到一个较小模型。教师的参数并不会被直接复制，学生只在输入—输出行为上逼近教师。<a href="#source-1">[1]</a></p>
 <div class="diagram" aria-label="Distillation pipeline"><div>Teacher<span>更大、更慢；输出 logits 与软分布</span></div><span class="diagram-arrow">→</span><div>Temperature<span>把分布拉平，暴露小概率关系</span></div><span class="diagram-arrow">→</span><div>Student<span>更小、更适合部署；学习 hard + soft loss</span></div></div>
 <h2 id="section-02">2｜温度 T：不是给模型“加热”，而是改变监督分辨率</h2>
 <p>设教师 logits 为 v<sub>i</sub>，学生 logits 为 z<sub>i</sub>。温度 softmax 为：</p>
