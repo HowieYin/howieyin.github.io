@@ -1,0 +1,709 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0c1016">
+<meta name="color-scheme" content="dark">
+<meta name="description" content="2026-11-30至2026-12-06 AI情报：Qwen4、MiniCPM5、Gemini 4 Live、Molmo3、Ergo、Trainium3SR、SGLang 1.0、KV压缩、Agent记忆与产业治理。">
+<title>AI 情报｜2026-11-30 ～ 2026-12-06 — Howie Yin</title>
+<link rel="canonical" href="https://howieyin.github.io/weekly/2026-11-30_2026-12-06.html">
+<link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../styles.css?v=3">
+<link rel="stylesheet" href="../assets/article-navigation.css">
+<script src="../assets/article-navigation.js" defer></script>
+<style>
+.report { padding: 48px 0; font-size: 16px; line-height: 1.9; overflow-wrap: anywhere; }
+.report h1 { font-size: clamp(28px, 4vw, 42px); letter-spacing: -.6px; line-height: 1.4; margin-bottom: 28px; }
+.report h2 { margin: 52px 0 20px; padding-top: 24px; border-top: 1px solid var(--line); font-size: 25px; }
+.report h3 { font-size: 20px; margin: 28px 0 14px; }
+.report p, .report li { color: var(--secondary); }
+.report strong { color: var(--text); }
+.report a { color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
+.report li { margin: 9px 0; }
+.report code { font-family: var(--mono); font-size: .85em; }
+.report pre { overflow-x: auto; padding: 20px; background: #111720; border: 1px solid var(--line); border-radius: 8px; }
+.report img { display: block; max-width: 100%; height: auto; background: white; padding: 16px; border-radius: 6px; margin: 24px auto; width: 680px; }
+.report .table-scroll { overflow-x: auto; margin: 24px 0; border: 1px solid var(--line); border-radius: 6px; }
+.report table { border-collapse: collapse; width: 100%; min-width: 580px; font-size: 14px; }
+.report th, .report td { border-bottom: 1px solid var(--line); padding: 12px; text-align: left; vertical-align: top; }
+.report th { color: var(--text); background: #111720; }
+.report td { color: var(--secondary); }
+.report .toc { padding: 24px; border: 1px solid var(--line); border-radius: 8px; margin: 32px 0; }
+.report .toc ul { padding-left: 22px; }
+@media(max-width:640px) { .report { font-size: 15px; padding: 32px 0; } .report h2 { font-size: 22px; } .report img { padding: 8px; } }
+</style>
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to content</a>
+<div class="page">
+<header class="site-header">
+<a class="wordmark" href="../" aria-label="Howie Yin, home"><span class="brand-mark" aria-hidden="true"></span>howieyin</a>
+<nav aria-label="Main navigation"><a href="./" aria-current="page">Weekly</a><a href="../foundations/">Foundations</a><a href="../lab/">Lab</a><a href="../#about">About</a></nav>
+</header>
+<main id="main" class="report">
+<p class="eyebrow">AI INTELLIGENCE / 2026-11-30 — 2026-12-06</p>
+<details class="toc"><summary>Contents</summary><ul><li><a href="#_1">本期摘要</a></li><li><a href="#01qwen4-35b-a3b">01｜Qwen4-35B-A3B：开放模型的计算量与记忆容量分开设计</a></li><li><a href="#02amd-qwen4gpu-pc">02｜AMD 本地 Qwen4：GPU 与统一内存 PC 已有初步跑通数据</a></li><li><a href="#03minicpm5">03｜MiniCPM5：端侧模型与专家加载系统共同优化</a></li><li><a href="#04gemini-4-live">04｜Gemini 4 Live：首音频延迟、工具调用与主动视频感知</a></li><li><a href="#05molmo3">05｜Molmo3：从语言中的坐标走向明确的空间输出</a></li><li><a href="#06amazon-ergo">06｜Amazon Ergo：开放大模型、稀疏注意力与推理工程联合交付</a></li><li><a href="#07trainium3sr-sram-decode">07｜Trainium3SR：用 SRAM 承担 Decode 的分工路线</a></li><li><a href="#08vllm-draftkv">08｜vLLM 新 Draft：接受长度之外，KV 分组与传输也决定收益</a></li><li><a href="#09gpu-suffix-draft">09｜GPU Suffix：不加载 Draft 模型，也仍有时延和隔离成本</a></li><li><a href="#10sglang-10">10｜SGLang 1.0：正式版本需要同时核对迁移契约与性能口径</a></li><li><a href="#11semantic-router-05-agent">11｜Semantic Router 0.5：模型选择、压缩与 Agent 调用纳入同一决策层</a></li><li><a href="#12sealkv-decode-kernel">12｜SealKV：把低位压缩与 Decode Kernel 一起做</a></li><li><a href="#13autocache-prefix-cache-decode">13｜AutoCache：持久化 Prefix Cache 的压缩不等于在线 Decode 压缩</a></li><li><a href="#14-prompt-agent">14｜共享 Prompt 驱逐：Agent 工具契约需要单独保护</a></li><li><a href="#15e2mem">15｜E2Mem：先识别语义边界，再学习写入记忆</a></li><li><a href="#16-robotics-u1">16｜小米 Robotics U1：可控多视角生成用于机器人数据增强</a></li><li><a href="#17amd-pebble-gpu">17｜AMD 与 Pebble：功率封顶和增加活跃 GPU 是两个变量</a></li><li><a href="#18awsopenai-anthropic-agent">18｜AWS、OpenAI 与 Anthropic：企业部署扩展到托管 Agent 和客户机房</a></li><li><a href="#19nvidia-gpu">19｜NVIDIA 以色列建设：规划 GPU 数量不能计成现有容量</a></li><li><a href="#20nvidia">20｜NVIDIA 延迟财报申报：内控结论与财务错报必须分开</a></li><li><a href="#21">21｜密码学联合声明：已确认存在新发现，公开技术细节仍不足</a></li><li><a href="#22github-star">22｜GitHub / 开源社区：当前总 Star 与本周技术变化分别看</a></li><li><a href="#_2">本期总结与技术趋势判断</a></li><li><a href="#howie">对 Howie 的建议</a></li><li><a href="#_3">覆盖边界与核验说明</a></li><li><a href="#_4">来源</a></li></ul></details>
+<article><h1 id="ai-2026-11-30-2026-12-06">AI 情报｜2026-11-30 ～ 2026-12-06</h1>
+<p>覆盖时间：<strong>2026-11-30 至 2026-12-06，含首尾</strong>。采集与核验时间：<strong>2026-12-07，Asia/Shanghai</strong>。时间口径为事件发生或首次公开时间；官方仅给出日期时保留其原日期，跨时区发布单独说明。已对照本站前六期报告去重；此前路线的新权重、新正式版本或新增工程数据标记为「延续此前事件」。</p>
+<p>证据说明：正文采用官方公告、模型卡、项目 Release、论文与监管文件。性能数字为发布方或论文作者报告，<strong>未在本地复测</strong>。作者实验与独立复测、单用户出字与聚合吞吐、权重容量与运行内存、Preview 与正式可用能力分别陈述。没有充分公开证据的性能和产业推断不作事实。</p>
+<h2 id="_1">本期摘要</h2>
+<ol>
+<li><strong>Qwen4-35B-A3B 开放权重，把混合 Attention、条件 n-gram 记忆和 MTP 一起交付。</strong> 主模型 35B / 3B 激活之外还有 20B n-gram 表与 2B MTP；FP8 主模型约 39.7GB，另需约 20.5GB 主机表内存。AMD 已展示消费级 GPU 与统一内存 PC 路径，但不是 NPU 或 1M 上下文性能验证。</li>
+<li><strong>MiniCPM5 把端侧模型能力与专家加载系统一起优化。</strong> 15B / 2.5B 激活，官方报告 iPhone 18 Pro Max 约 52 Token/s，约 3GB 内存限制模式约 30 Token/s。后者依赖 LES 1.0 专家加载，不能理解为全部权重常驻 3GB。</li>
+<li><strong>Gemini 4 Live 和 Molmo3 将实时感知与空间输出推进到更明确的接口。</strong> 前者报告 0.39s 首音频延迟及主动视频触发；后者直接输出像素位置、深度和法线，提供 4B / 8B 开放模型，适合检验视觉理解是否能落成可用的空间信息。</li>
+<li><strong>Amazon 同时发布 Ergo 开放权重模型与 Trainium3SR 推理芯片。</strong> Ergo 为 1.1T / 55B 激活，MXFP4 权重仍约 626GB；Trainium3SR 用 SRAM 路径承担 Decode、Trainium3 承担 Prefill。最高 2,200 Token/s 是有限预览的官方数字，公开条件不足以和 GPU 服务横比。</li>
+<li><strong>投机解码开始以完整系统成本评估。</strong> 新 DSpark Draft、异构 KV 分组与 GPU Suffix 都有实测收益；Suffix 的一个 L4 单请求配置中，TPOT 从 56ms 降至 44ms，但 P50 TTFT 从 73ms 增至 126ms。</li>
+<li><strong>SGLang 1.0 和 Semantic Router 0.5 将部署接口与决策层正式化。</strong> 重点包括显式参数检查、管理接口、路由规则与成本追踪；Release 汇总的旧优化不能全部算成本周新增。</li>
+<li><strong>SealKV、AutoCache 与 Agent Memory 论文处理的是不同层次的“记忆”。</strong> SealKV 压缩在线 Attention KV，AutoCache 压缩可持久化 Prefix Cache，共享 Prompt 驱逐论文保护工具契约，E2Mem 学习对话语义记忆。各自的压缩倍数与收益不能互换。</li>
+<li><strong>小米 U1 将可控多视角图像编辑用于机器人数据增强。</strong> 单 H20、512×512 生成从 57.17s 降至 4.37s；机器人提升来自五类 OOD 场景的小规模实验，不能外推成通用机器人成功率。</li>
+<li><strong>硬件收益同时受功率预算与部署规模约束。</strong> Pebble 的平均吞吐增幅 17% 包含增加活跃 GPU 数；NVIDIA 在以色列的 20 万张以上 GPU 是截至 2030 年的建设目标，尚非在线容量。</li>
+<li><strong>产业重点从模型调用扩展到托管 Agent、客户数据中心与基础设施治理。</strong> AWS 与 OpenAI、Anthropic 扩展企业部署；NVIDIA 披露财报内控重大缺陷与延迟申报；OpenAI / Anthropic 联合密码学声明需要按原文理解，不能写成现有加密体系已普遍被破解。</li>
+</ol>
+<h2 id="01qwen4-35b-a3b">01｜Qwen4-35B-A3B：开放模型的计算量与记忆容量分开设计</h2>
+<p><strong>事件</strong></p>
+<p>12 月 4 日，Qwen 发布 Qwen4-35B-A3B，vLLM 同日公布支持与性能说明。<strong>延续此前事件</strong>：11 月 16～22 日已报道 Qwen4-Max，本次新增可下载的 Apache 2.0 权重、混合 Attention 架构、n-gram 条件记忆和部署数据。<a href="#source-s1">S1</a>、<a href="#source-s2">S2</a></p>
+<p><strong>技术解读</strong></p>
+<p>模型支持多模态输入，主干 40 层由 30 层 Gated DeltaNet 和 10 层 Qwen Sparse Attention 组成。前者以有限状态承担大部分序列处理，后者保留对历史上下文的选择性访问；QSA 选择 512 个四 Token 块。MoE 每层有 256 个路由专家，选 8 个，另有 1 个共享专家。n-gram 表把局部模式的容量放到条件查表路径，MTP 则预测后续 Token，减少目标模型验证轮数。</p>
+<p>“35B / 3B 激活”描述主模型；20B n-gram 表和 2B MTP 是另外列出的组件。它们不能从内存账本里省掉。稀疏 Attention、循环状态和查表也分别需要对应的 Kernel、缓存格式与主机访问路径。</p>
+<p><strong>性能 / 数据</strong></p>
+<div class="table-scroll"><table>
+<thead>
+<tr>
+<th>项目</th>
+<th style="text-align: right;">官方数据</th>
+<th>适用条件</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>原生上下文</td>
+<td style="text-align: right;">1,048,576 Token</td>
+<td>能力上限，不代表所有设备都可承载</td>
+</tr>
+<tr>
+<td>FP8 主模型 / 主机 n-gram 表</td>
+<td style="text-align: right;">39.7GB / 20.5GB</td>
+<td>分属主模型与条件记忆</td>
+</tr>
+<tr>
+<td>BF16 主模型 / 主机表</td>
+<td style="text-align: right;">72.7GB / 41GB</td>
+<td>未计全部服务运行缓冲</td>
+</tr>
+<tr>
+<td>每个 1M 请求的 KV</td>
+<td style="text-align: right;">约 8GiB</td>
+<td>NVIDIA 的 NVFP4 KV 路径；AMD 示例使用 BF16 KV</td>
+</tr>
+<tr>
+<td>B300，并发 1</td>
+<td style="text-align: right;">514 输出 Token/s/用户；P50 TPOT 1.91ms；P50 TTFT 46ms</td>
+<td>vLLM SPEED-Bench 指定负载</td>
+</tr>
+<tr>
+<td>B300，并发 4</td>
+<td style="text-align: right;">336 输出 Token/s/用户；P50 TPOT 2.81ms；P50 TTFT 62ms</td>
+<td>同一报告的并发档位</td>
+</tr>
+<tr>
+<td>MTP</td>
+<td style="text-align: right;">提出 3 个 Token，平均接受长度 2.25</td>
+<td>temperature=1、top_p=0.95、top_k=20</td>
+</tr>
+</tbody>
+</table></div>
+<p>数字来自模型卡与 vLLM 工程报告；短负载出字速率不是完整 1M 输入的端到端性能。<a href="#source-s1">S1</a>、<a href="#source-s2">S2</a></p>
+<p><strong>为什么值得关注</strong></p>
+<p>这是条件记忆、混合 Attention 与投机解码一同进入开放模型部署的实例。模型的每步计算可以较小，同时仍需要较大的常驻或可访问存储，对 CPU / GPU 分工和数据迁移更敏感。</p>
+<p><strong>判断</strong></p>
+<p>值得测试，但须先核对主权重、主机表、KV 与临时缓冲四项内存。参考 tokenizer 与 Jinja 渲染可能生成相同文本却得到不同控制 Token ID，Agent 评测和 Prefix Cache 应固定实际 Token 序列。NVFP4 KV 的数字不外推到 AMD、CPU 或 NPU。</p>
+<p><strong>来源</strong></p>
+<p>Qwen 官方模型卡、vLLM Day-0 支持与性能报告。<a href="#source-s1">S1</a>、<a href="#source-s2">S2</a></p>
+<h2 id="02amd-qwen4gpu-pc">02｜AMD 本地 Qwen4：GPU 与统一内存 PC 已有初步跑通数据</h2>
+<p><strong>事件</strong></p>
+<p>AMD 12 月 4 日公布 Qwen4-35B-A3B 的本地运行方案，涵盖 Radeon AI PRO R9700 与 Ryzen AI Max PRO 395。它是上述模型的新硬件部署证据。<a href="#source-s3">S3</a></p>
+<p><strong>技术解读</strong></p>
+<p>方案使用 hrx-loom 0.3、Q4_K_M 和 3 Token MTP。离散 GPU 配合 Threadripper 与主机内存；统一内存 PC 通过 VGM 配置 32GB 图形内存。两种路径都利用 GPU 与 CPU / 主机存储协作，公告没有给出 NPU 执行路径。</p>
+<p><strong>性能 / 数据</strong></p>
+<div class="table-scroll"><table>
+<thead>
+<tr>
+<th>平台</th>
+<th style="text-align: right;">官方输出速率</th>
+<th>主要配置</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Radeon AI PRO R9700</td>
+<td style="text-align: right;">191 Token/s</td>
+<td>32GB GPU、Threadripper 9965WX、64GB RAM</td>
+</tr>
+<tr>
+<td>Ryzen AI Max PRO 395 / Radeon 8060S，Linux</td>
+<td style="text-align: right;">92 Token/s</td>
+<td>VGM 32GB</td>
+</tr>
+<tr>
+<td>同类 Ryzen AI Max Windows 路径</td>
+<td style="text-align: right;">最高 79 Token/s</td>
+<td>官方初步测试</td>
+</tr>
+</tbody>
+</table></div>
+<p>这些数字是一个 ball-drop 提示词、三次运行均值的初步结果；不是长上下文、并发或长期持续功耗测试。AMD 文中 n-gram 参数表述为约 21B，Qwen 模型卡为 20B，正文规格以模型卡为准，保留该近似表述差异。<a href="#source-s3">S3</a></p>
+<p><strong>为什么值得关注</strong></p>
+<p>开放 MoE 模型的端侧可用性需要具体执行器和内存分工，消费级平台的路径比仅列激活参数更有参考价值。</p>
+<p><strong>判断</strong></p>
+<p>适合做本地 Agent 候选，但应记录主机表是否常驻、专家与状态加载、swap、TTFT 和长输出的持续速度。不能将 191 Token/s 当作任意任务性能，也不能把“Ryzen AI”产品名当成 NPU 实测。</p>
+<p><strong>来源</strong></p>
+<p>AMD 本地 Qwen4 工程文章。<a href="#source-s3">S3</a></p>
+<h2 id="03minicpm5">03｜MiniCPM5：端侧模型与专家加载系统共同优化</h2>
+<p><strong>事件</strong></p>
+<p>OpenBMB 仓库 12 月 4 日更新 MiniCPM5-15B-A2.5B 发布记录，开放 Apache 2.0 模型及多种部署格式。部分媒体使用 12 月 3 日日期，本报告按可核验的官方 changelog 收录。<a href="#source-s4">S4</a>、<a href="#source-s5">S5</a></p>
+<p><strong>技术解读</strong></p>
+<p>模型有 28 层，GQA 使用 32 个 Query head 与 2 个 KV head，head dimension 为 128；160 个路由专家选 16 个，另有共享专家。训练结合 22 个教师、RL 与 MOPD，原生专家预取训练增强下一步专家预测。LES 1.0 在运行时按需加载专家，使较大总参数模型能够在较小内存预算中运行。</p>
+<p><strong>性能 / 数据</strong></p>
+<p>原生上下文为 524,288 Token。官方报告 iPhone 18 Pro Max 无内存限制模式约 52 Token/s，约 3GB 内存限制模式约 30 Token/s；这是两种执行条件。模型卡列出 SWE-bench Verified 68.4、Terminal-Bench v2.1 50.2 与 Artificial Analysis Index 11，评测 Harness 和任务口径需随模型卡阅读。RL + OPD 相对 SFT 的内部平均增益为 7.85 个点，原生预取训练报告专家预测提升约 11%，二者都不能直接换算成业务成功率或推理加速比例。<a href="#source-s4">S4</a></p>
+<p>已列出 BF16、GGUF、GPTQ、MLX 4-bit、LiteRT 和 DSpark 路径；其存在不等于每一种设备 / 格式均已独立验证。官方手机数据未完整给出输入长度、TTFT、持续功耗和温度条件。</p>
+<p><strong>为什么值得关注</strong></p>
+<p>它把模型训练目标、专家预测和内存加载结合起来，直接触及端侧“容量够不够、加载来不来得及”的问题。</p>
+<p><strong>判断</strong></p>
+<p>优先核对 LES 模式的实际驻留、存储读取和持续速度。约 3GB 不包含全部 15B 权重常驻的含义；52 Token/s 也不能代表受限内存模式。对 GUI Agent 还需要截图输入、动作格式、工具调用和最小任务的闭环验证。</p>
+<p><strong>来源</strong></p>
+<p>OpenBMB 模型卡与 MiniCPM 仓库。<a href="#source-s4">S4</a>、<a href="#source-s5">S5</a></p>
+<h2 id="04gemini-4-live">04｜Gemini 4 Live：首音频延迟、工具调用与主动视频感知</h2>
+<p><strong>事件</strong></p>
+<p>Google 12 月 2 日发布 Gemini 4 Live 与 Gemini 4 Live Translate，并介绍主动视频功能的预览能力。<a href="#source-s6">S6</a></p>
+<p><strong>技术解读</strong></p>
+<p>实时交互需要同时处理语音轮次、工具结果和环境变化。主动视频功能把“何时应响应画面事件”纳入模型行为，区别于每张图都进行问答；翻译则强调流式输出和声音保持。真正的系统指标包括触发准确性、首音频延迟、打断后的恢复与工具结果正确性。</p>
+<p><strong>性能 / 数据</strong></p>
+<p>官方报告首音频延迟 0.39s，较 Gemini 3.8 Live 快 3 倍以上；TauVoice v2 在 high thinking 配置得分 79.6，对照为 65.1。翻译延迟由超过 3s 降至低于 2s，支持 70 多种语言与 2,000 种声音；翻译评估使用 1,500 个片段、12 个语言对。ProactiveVideoQA 只评估 WEB+EGO 子集，这两个子集占完整数据集轮次的 <strong>82.7%</strong>，该数字是覆盖比例，<strong>不是准确率</strong>。不同厂商视频指标部分取自各自公开实验，不能视为统一同场复测。<a href="#source-s6">S6</a></p>
+<p><strong>为什么值得关注</strong></p>
+<p>对环境观察和可穿戴设备，模型选择什么时候说话，与说话内容同样重要。低首音频延迟只有在触发和任务完成质量保持时才有使用价值。</p>
+<p><strong>判断</strong></p>
+<p>值得观察主动触发的漏报 / 误报和时延分布。它是服务端能力，公告没有提供端侧权重驻留或手机本地算力需求；预览视频功能不等于所有客户端已可用。</p>
+<p><strong>来源</strong></p>
+<p>Google Gemini 官方发布文章。<a href="#source-s6">S6</a></p>
+<h2 id="05molmo3">05｜Molmo3：从语言中的坐标走向明确的空间输出</h2>
+<p><strong>事件</strong></p>
+<p>Allen Institute for AI 公开 Molmo3 的 4B / 8B 模型和空间感知接口。Hub 创建记录在 12 月 2 日 UTC，发布传播在 12 月 3 日；模型卡明确标注 2026 年 12 月。本报告以官方模型卡和 Hub 元数据确认本期开放，官方 Blog 抓取受限。<a href="#source-s7">S7</a></p>
+<p><strong>技术解读</strong></p>
+<p>Molmo3 使用专门几何输出头，输出原图像素位置、米制距离与法线等结构信息；坐标轴约定为 x 向右、y 向下、z 向图像内部。这样下游可直接处理空间结果，减少文本坐标解析歧义。</p>
+<p>官方评测使用最多 24 个图像 crop，默认示例常为 8 个；图像 Token 采用双向 Attention，因此标准 FlashAttention 路径不能直接套用。评测效果与运行开销需要在相同 crop 数和图像输入下比较。</p>
+<p><strong>性能 / 数据</strong></p>
+<div class="table-scroll"><table>
+<thead>
+<tr>
+<th>指标</th>
+<th style="text-align: right;">Molmo3 数据</th>
+<th>对照 / 指标定义</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Depth-Eval，δ&lt;1.25</td>
+<td style="text-align: right;">8B 83.0；4B 83.6</td>
+<td>Gemini 4 Argon 62.0；预测深度在真实值 1.25 倍范围内的比例</td>
+</tr>
+<tr>
+<td>NYUv2 法线，误差&lt;11.25°</td>
+<td style="text-align: right;">8B 67.8</td>
+<td>Argon 55.9；不能与另一 Normal-Eval 的 74.7 混用</td>
+</tr>
+<tr>
+<td>RoboTwin Hard，VLA 骨干对照</td>
+<td style="text-align: right;">4B 28.7</td>
+<td>Qwen3.5-4B 16.3</td>
+</tr>
+<tr>
+<td>推荐 GPU 显存</td>
+<td style="text-align: right;">4B 至少 16GB；8B 至少 24GB</td>
+<td>长视频、多图需要更多</td>
+</tr>
+</tbody>
+</table></div>
+<p>模型卡为 Apache 2.0，但部分第三方数据仍有学术 / 非商业限制，不能把模型许可直接当成所有训练数据许可。新数据与完整训练代码仍有待后续发布。<a href="#source-s7">S7</a></p>
+<p><strong>为什么值得关注</strong></p>
+<p>开放 VLM 开始提供可落地的几何输出。对机器人、图像量测与跨视角定位，指标是否对应明确坐标和尺度，比泛化的“空间理解分数”更可检验。</p>
+<p><strong>判断</strong></p>
+<p>推荐先用固定图像验证像素坐标、深度单位、法线方向和预处理一致性，再测裁剪数对效果与延迟的影响。RoboTwin 数字是用作 VLA 骨干后的结果，不能说 Molmo3 本身已经输出机器人动作。</p>
+<p><strong>来源</strong></p>
+<p>AllenAI 官方 Molmo3-8B 模型卡及其引用的评测说明。<a href="#source-s7">S7</a></p>
+<h2 id="06amazon-ergo">06｜Amazon Ergo：开放大模型、稀疏注意力与推理工程联合交付</h2>
+<p><strong>事件</strong></p>
+<p>Amazon 12 月 1 日发布 Ergo，开放权重并提供 Bedrock 与 Kiro 入口；vLLM 同日公布 GPU 推理支持。<a href="#source-s8">S8</a>、<a href="#source-s9">S9</a></p>
+<p><strong>技术解读</strong></p>
+<p>Ergo 为 1.1T 总参数、55B 激活。64 层中 1 层 Dense、63 层 MoE，256 个路由专家选 8 个加共享专家；48 层使用 512 Token 滑窗 Attention，16 层使用 NoPE 全局 Attention，上下文为 1M。专家使用 ReLU² 与 per-expert RMSNorm，路由权重不能随意折叠到 Norm 之前。</p>
+<p>Draft 包含 5 层滑窗 Attention、32,768 窗口和独立 KV 池。目标模型全局层的选择性处理与 Draft FP8 KV 共同提高缓存容量。H200 的 Marlin W4A16 / 激活模拟路径与 B300 的原生 FP4 路径是不同执行条件。</p>
+<p><strong>性能 / 数据</strong></p>
+<div class="table-scroll"><table>
+<thead>
+<tr>
+<th>条件</th>
+<th style="text-align: right;">基线</th>
+<th style="text-align: right;">固定 / 自适应投机解码</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>8×B300、TP8 / EP8，并发 1，输出 Token/s</td>
+<td style="text-align: right;">101.4</td>
+<td style="text-align: right;">300.9 / 301.9</td>
+</tr>
+<tr>
+<td>同平台，并发 256，聚合输出 Token/s</td>
+<td style="text-align: right;">7,600</td>
+<td style="text-align: right;">12,590 / 14,368</td>
+</tr>
+<tr>
+<td>权重存储容量</td>
+<td style="text-align: right;">BF16 2.22TB</td>
+<td style="text-align: right;">MXFP8 1.17TB；MXFP4 626GB</td>
+</tr>
+<tr>
+<td>Amazon AI SWE 单任务耗时</td>
+<td style="text-align: right;">Kimi 对照 21.7min</td>
+<td style="text-align: right;">Ergo 14.3min</td>
+</tr>
+<tr>
+<td>同一任务平均成本</td>
+<td style="text-align: right;">1.58 美元</td>
+<td style="text-align: right;">1.41 美元</td>
+</tr>
+</tbody>
+</table></div>
+<p>任务耗时减少约 <strong>34.1%</strong>；“50% faster”对应完成速率约 1.52 倍，不能写成耗时减少 50%。成本下降约 10.8%。Amazon 的 DeepSWE 74.2、Terminal-Bench 4.0 46.2 等数字使用各自 Harness，不能跨版本与 MiniCPM 的 Terminal-Bench v2.1 横比。<a href="#source-s8">S8</a>、<a href="#source-s9">S9</a></p>
+<p><strong>为什么值得关注</strong></p>
+<p>模型设计、Draft、低位权重和服务 Kernel 一同交付，能够把算法优势转化为实际吞吐。开放权重也为同一模型跨 GPU / Trainium 的比较提供条件。</p>
+<p><strong>判断</strong></p>
+<p>626GB 仍是集群级容量，55B 激活不意味着适合单机端侧。许可是 <strong>Amazon Ergo Open-Weights License</strong>，允许符合使用政策的商业运行、修改与再分发，不能标成 Apache 2.0。重点观察真实 Agent 成功率、累计工具耗时和最低部署账单，而非只比较 Token 单价。</p>
+<p><strong>来源</strong></p>
+<p>Amazon Ergo 官方发布与许可说明、vLLM 工程报告。<a href="#source-s8">S8</a>、<a href="#source-s9">S9</a></p>
+<h2 id="07trainium3sr-sram-decode">07｜Trainium3SR：用 SRAM 承担 Decode 的分工路线</h2>
+<p><strong>事件</strong></p>
+<p>Amazon 12 月 1 日宣布 Trainium3SR，进入有限预览；并更新 Trainium4 与 Nitro 网络能力规划。<a href="#source-s10">S10</a></p>
+<p><strong>技术解读</strong></p>
+<p>Trainium3SR 面向低延迟 Decode，与承担 Prefill 的 Trainium3 通过统一 SDK 和网络协作。SRAM 路径降低反复取权重的数据搬运成本，但容量与部署组合仍决定能承载什么模型、多少请求。它展示的是硬件分工，完整收益还需计入 Prefill、跨设备 KV 传输和调度。</p>
+<p><strong>性能 / 数据</strong></p>
+<p>Amazon 报告 Ergo 从 400 多输出 Token/s 提升至最高 2,200 Token/s，但没有完整披露芯片数、并发、输入输出长度与缓存条件，不能与 vLLM B300 结果直接计算倍数。CPTC KV 压缩报告约 3.5 倍、质量保持；仍是厂商结果。</p>
+<p><strong>延续此前事件</strong>：Trainium4 早已公布，本期新增目标为相对 Trainium3 的 10 倍计算、5 倍带宽、2 倍容量，预计 2027 年下半年，而非已出货规格。Nitro v7 每卡最高 1.6Tb/s、4 倍带宽和 10 倍消息处理能力；C9gn 的 600Gb/s 是实例口径，两者不能混为一个网络指标。<a href="#source-s10">S10</a></p>
+<p>同一公告还列出新增 Graviton5 实例，部分规格最高 120TB 本地存储或 3TB 内存，面向数据仓库、数据库、向量检索和芯片设计。这些是不同实例的容量上限，不能合并成一台机器的配置，也不是 GPU KV 容量。<a href="#source-s10">S10</a></p>
+<p><strong>为什么值得关注</strong></p>
+<p>Prefill 和 Decode 对计算、带宽与内存的需求不同，专用硬件可能缩小单阶段延迟，但要在完整链路成本下验证。</p>
+<p><strong>判断</strong></p>
+<p>持续观察可用实例、最小部署粒度、功耗、跨设备传输和长上下文状态容量。有限预览的最高出字速率暂不足以证明单位请求成本优于 GPU。</p>
+<p><strong>来源</strong></p>
+<p>Amazon Trainium3SR 官方公告及配套硬件 / 网络说明。<a href="#source-s10">S10</a></p>
+<h2 id="08vllm-draftkv">08｜vLLM 新 Draft：接受长度之外，KV 分组与传输也决定收益</h2>
+<p><strong>事件</strong></p>
+<p>vLLM、Inferact 与 Red Hat 12 月 1 日公布新投机解码模型和部署结果，包括 Kimi K3.1 Pro DSpark 与 Muse DFlash 2。<a href="#source-s11">S11</a></p>
+<p><strong>技术解读</strong></p>
+<p>Kimi Draft 使用 5 层 GQA、2,048 滑窗和 K=7。目标与 Draft 的 KV 规格原本会引入大量分组，工程优化将分组数由 20 降至 5，即 4 个目标组加 1 个 Draft 组，并扩展 NIXL 对异构 KV 分组的支持。接受率相同的 Draft，也可能因缓存容量与传输布局不同而产生不同吞吐。</p>
+<p><strong>性能 / 数据</strong></p>
+<p>该 Draft 平均接受长度在 GSM 为 5.566、代码任务为 4.16；该统计包含验证器贡献的 Token，不是 5.566 倍加速。KV 可承载容量在 Prefill / Decode 分别提升约 15% / 19%。AgentX 的 24×B300、并发 64 配置聚合输出为 3,064 Token/s，每用户为 147；72×B300、并发 660 配置聚合为 19,371 Token/s，不能混为同一硬件实验。</p>
+<p>Muse DFlash 2 在 4×B200 的一个 RAG 条件下最高 3.53 倍，实验关闭 adaptive speculation；长 MRCR 条件的平均接受长度 5.45 也不是任务质量指标。<a href="#source-s11">S11</a></p>
+<p><strong>为什么值得关注</strong></p>
+<p>对于 PD 服务，Draft 不仅多一份计算，也多一套 KV、网络布局和显存预算。系统收益需要包含这些成本。</p>
+<p><strong>判断</strong></p>
+<p>推荐固定目标模型、采样、并发和长度，对照无 Draft / 固定 K / 自适应 K；同时记录接受长度、Draft 时间、目标验证时间与可承载批次。单个 RAG 的峰值不能当作所有 Agent 工作负载的加速。</p>
+<p><strong>来源</strong></p>
+<p>vLLM / Inferact / Red Hat 联合工程报告。<a href="#source-s11">S11</a></p>
+<h2 id="09gpu-suffix-draft">09｜GPU Suffix：不加载 Draft 模型，也仍有时延和隔离成本</h2>
+<p><strong>事件</strong></p>
+<p>vLLM 11 月 30 日发布 GPU Suffix Decoding 的新工程报告。<strong>延续此前事件</strong>：功能已随 11 月 16 日 v0.34 发布，本期新增 GPU 实现细节、并发实验和限制说明。<a href="#source-s12">S12</a></p>
+<p><strong>技术解读</strong></p>
+<p>Suffix 从既有文本的重复后缀提出后续 Token，由目标模型验证；本实现把搜索放在 GPU，避免 CPU Draft 和主机同步。1M Token 的环形语料与哈希索引约 36MB，另有每序列历史约 <code>4字节 × 序列数 × 历史长度</code>。高并发时必须控制提出长度和工作量，自适应策略尤其重要。</p>
+<p><strong>性能 / 数据</strong></p>
+<p>L4、Qwen 7B、并发 64 的在线实验中，默认配置相对无投机解码仅 0.65 倍，自适应配置为 1.22 倍。<strong>另一并发 1 条件</strong>下，TPOT 56ms→44ms，同时 P50 TTFT 73ms→126ms。这表明减少 Decode 等待可能增加首 Token 成本；两组条件不能混写。<a href="#source-s12">S12</a></p>
+<p><strong>为什么值得关注</strong></p>
+<p>没有 Draft 权重的路线可减少模型容量成本，但搜索与验证仍占 GPU 时间。重复文本和稳定工具格式可能受益，开放式生成或不重复内容的收益未必相同。</p>
+<p><strong>判断</strong></p>
+<p>共享语料跨租户，且不按 <code>cache_salt</code> 隔离；需要隔离时可设置 corpus size 为 0，保留单序列历史。跨请求历史与 adaptive 策略也影响相同 seed 的复现。尚未完成的响应不会直接进入共享索引。不能将它理解为没有隐私边界或确定性问题的“免费加速”。</p>
+<p><strong>来源</strong></p>
+<p>vLLM GPU Suffix Decoding 工程文章。<a href="#source-s12">S12</a></p>
+<h2 id="10sglang-10">10｜SGLang 1.0：正式版本需要同时核对迁移契约与性能口径</h2>
+<p><strong>事件</strong></p>
+<p>SGLang v1.0.0 的 GitHub 发布时间为 12 月 4 日 22:25:32 UTC，即北京时间 <strong>12 月 5 日</strong>。<strong>延续此前事件</strong>：它汇总 0.5 系列的 1,835 个 PR、418 位贡献者；这些历史 PR 不能全部算作本周新增。<a href="#source-s13">S13</a></p>
+<p><strong>技术解读</strong></p>
+<p>正式版强化显式参数检查、管理密钥与服务边界，未知显式参数会被拒绝。Router 0.1 与旧 gateway 不完全等价；Rust frontend 和 unified memory 等实验功能默认关闭。Release 还包括投机边界修复与 parser 更新，迁移时应以真实工具调用格式验证，而非只测普通聊天。</p>
+<p><strong>性能 / 数据</strong></p>
+<p>Release 中 GB300 的最高 59% 增幅是每 GPU <strong>总 Token 吞吐</strong> 347,197→551,223，不能写成 Decode Token/s。4×B300 的 Prefix 负载报告 TTFT 降低 36%～49%；MI325X、Qwen 235B FP8、TP4 的低并发输出速度超过原配置 2 倍，适用模型和上下文条件不能省略。</p>
+<p>Disk Paged Experts 也是汇总进入正式版的能力，原 PR 在 11 月 12 日：DeepSeek 167GB 权重可在 16GB RTX 5070 Ti、约 62GB RAM 条件下运行，约 14 Token/s；1,500 输入 Token 的 TTFT 约 8.5s，context=4096、并发 1、约 93GB SSD 读取。它不是全部权重常驻 RAM，也不是 1M 上下文实测。<a href="#source-s13">S13</a></p>
+<p><strong>为什么值得关注</strong></p>
+<p>接口正式化可以减少静默无效配置，但迁移破坏与实验开关同样需要跟踪。磁盘专家路径扩大可运行模型容量，其代价可能首先出现在首 Token 与 I/O。</p>
+<p><strong>判断</strong></p>
+<p>先在独立服务做参数、parser、恢复与性能对照；不要仅凭 Release 数字更换现有基线。GPU 吞吐、Prefix TTFT 与磁盘 Offload 分属不同条件，不能合成一个整体提速结论。</p>
+<p><strong>来源</strong></p>
+<p>SGLang v1.0.0 官方 Release 与 GitHub 时间戳。<a href="#source-s13">S13</a></p>
+<h2 id="11semantic-router-05-agent">11｜Semantic Router 0.5：模型选择、压缩与 Agent 调用纳入同一决策层</h2>
+<p><strong>事件</strong></p>
+<p>vLLM Semantic Router 12 月 2 日发布 0.5 Ariadne。<a href="#source-s14">S14</a></p>
+<p><strong>技术解读</strong></p>
+<p>新版本以一个有类型的 decision model 组织规则，signals 判断、plugins 执行动作；包含模型选择、上下文压缩与 subagent 等能力。CPU Vela fast 路径和不依赖 Envoy 的 standalone 模式降低接入要求。它介于请求与模型服务之间，自己的推理和子调用也应计入总成本。</p>
+<p><strong>性能 / 数据</strong></p>
+<p>官方列出 11 个插件，相较此前 15 个做了组织收敛；这不是功能减少或性能提升的直接证据。提供 trace、shadow、replay 和成本观测，但没有可以通用于所有负载的延迟 / 成本下降比例。未知价格的调用不能按零成本计入。<a href="#source-s14">S14</a></p>
+<p><strong>为什么值得关注</strong></p>
+<p>Agent 一次任务可能经过模型路由、压缩、工具与子 Agent。只看最终主模型的 Token 单价，会遗漏这些决策所增加或减少的实际工作量。</p>
+<p><strong>判断</strong></p>
+<p>新 schema 存在迁移变化，旧 ORT / Candle 配置不能直接假设与 vllm-srun 路径等价。Ascend 未完成验证，不应写成已可部署。适合先用已记录任务做 replay，对比成功率、全链路时延与净成本。</p>
+<p><strong>来源</strong></p>
+<p>Semantic Router Ariadne 官方发布与迁移说明。<a href="#source-s14">S14</a></p>
+<h2 id="12sealkv-decode-kernel">12｜SealKV：把低位压缩与 Decode Kernel 一起做</h2>
+<p><strong>事件</strong></p>
+<p>SealKV 论文 12 月 1 日首次公开，提出在线 KV 的 2～4 bit 压缩与融合 Kernel。<a href="#source-s15">S15</a></p>
+<p><strong>技术解读</strong></p>
+<p>系统保留 BF16 sink 与最近窗口，较旧的完成块只进行一次 sealing。旋转与均值移除之后，用 CPTC 低位表示压缩；Decode 通过寄存器查表恢复，避免先向 HBM 写出完整解量化 KV。收益来源包含减少 KV 容量、减少读取和容纳更大批次，不能只归因于位数。</p>
+<p><strong>性能 / 数据</strong></p>
+<div class="table-scroll"><table>
+<thead>
+<tr>
+<th>指标</th>
+<th style="text-align: right;">作者结果</th>
+<th>条件 / 限制</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>64K 峰值吞吐，K4V4</td>
+<td style="text-align: right;">BF16 的 2.81×</td>
+<td>H100 80GB、Qwen3-8B、vLLM 0.16 插件；比较可承载批次</td>
+</tr>
+<tr>
+<td>同条件，K2V2</td>
+<td style="text-align: right;">3.44×</td>
+<td>不是固定 batch 加速</td>
+</tr>
+<tr>
+<td>2-bit 已封块压缩</td>
+<td style="text-align: right;">6.6×</td>
+<td>包括块编码元数据，不包括 BF16 sink / window</td>
+</tr>
+<tr>
+<td>2-bit 全部 KV 压缩</td>
+<td style="text-align: right;">4K：4.35×；16K：5.87×；64K：6.44×</td>
+<td>包括 128 sink 与最多 256 window Token</td>
+</tr>
+<tr>
+<td>Qwen3 4B / 8B / 14B 的质量下降</td>
+<td style="text-align: right;">3.81 / 2.35 / 0.37 个点</td>
+<td>六项任务均值，0.37 是其中最好情况</td>
+</tr>
+<tr>
+<td>H200，含 Prefill 的 TTFT</td>
+<td style="text-align: right;">BF16 的 1.24～1.27×</td>
+<td>首 Token 更慢</td>
+</tr>
+<tr>
+<td>H200，端到端吞吐</td>
+<td style="text-align: right;">输出 1K：1.01～1.11×；输出 16K：1.98～2.53×</td>
+<td>长输出更容易摊薄前期成本</td>
+</tr>
+</tbody>
+</table></div>
+<p>CPTC 的 L=10 对 L=16 的约 64 倍搜索成本差异仅针对编码搜索，不是端到端加速倍数。论文的主要 H100 吞吐设置输出 512 Token，其他 H200 端到端设置单独列出。在固定 batch 下，16K / batch 24 或 32K / batch 12 约为 BF16 的 1.6～1.7 倍；batch=1 的 16K～64K 条件反而为 0.77～0.93 倍。<a href="#source-s15">S15</a></p>
+<p><strong>为什么值得关注</strong></p>
+<p>它为“低位 KV 能否在真实 GPU 上更快”提供 Kernel 级证据，也显示低位编码可能使 Prefill / TTFT 变慢。</p>
+<p><strong>判断</strong></p>
+<p>适合长上下文、长输出与缓存容量受限场景进一步验证。作者写明代码将在正式发表时发布，当前不能视作已可直接安装的插件。3-bit 接近无损也只覆盖论文评测，不外推到固定阈值的图像或 Agent 业务。</p>
+<p><strong>来源</strong></p>
+<p>SealKV 原论文、主实验与附录 C.1。<a href="#source-s15">S15</a></p>
+<h2 id="13autocache-prefix-cache-decode">13｜AutoCache：持久化 Prefix Cache 的压缩不等于在线 Decode 压缩</h2>
+<p><strong>事件</strong></p>
+<p>AutoCache 论文 12 月 2 日公开，使用自动搜索寻找可压缩、可重建的缓存表示。<a href="#source-s16">S16</a></p>
+<p><strong>技术解读</strong></p>
+<p>目标是保存可复用的 Prefix Cache，再在使用时重建运行状态；它不要求 Attention Kernel 直接读取压缩格式。搜索在质量约束下优化缓存体积与重建带宽，同时处理混合 Attention 的循环状态和 KV。因此存储、重建、实际复用频次都进入收益账本。</p>
+<p><strong>性能 / 数据</strong></p>
+<p>作者使用 4×H100、20 轮搜索、每轮 3 个并行 proposer；质量约束约为基线准确率的 95%，重建带宽下限为 10GB/s。Qwen3.5-9B 的 32K RULER 条件下，KV 压缩为 291.1 倍，合计 KV、循环状态与卷积状态为 222.6 倍。对应 RULER 平均分为未压缩 96.0、AutoCache 91.6，下降 4.4 个百分点，保留约 95.4% 基线分数。<a href="#source-s16">S16</a></p>
+<p><strong>为什么值得关注</strong></p>
+<p>持久化 Prefix Cache 的容量和保存成本可以独立于在线 KV 格式优化，适合高复用文档与稳定前缀。</p>
+<p><strong>判断</strong></p>
+<p>291 倍来自特定任务和约束。RULER 某些任务对缓存细节依赖弱，低秩表示可能保住分数却丢失其他任务信息；保留状态 95% 能量也不是保留任务质量的充分条件。没有对应 TTFT 实测时，不能把压缩倍数当成加载或推理加速倍数。</p>
+<p><strong>来源</strong></p>
+<p>AutoCache 原论文与搜索 / 评测条件。<a href="#source-s16">S16</a></p>
+<h2 id="14-prompt-agent">14｜共享 Prompt 驱逐：Agent 工具契约需要单独保护</h2>
+<p><strong>事件</strong></p>
+<p>12 月 1 日公开的 Agent KV 驱逐论文研究共享系统 Prompt 被驱逐后，工具调用格式为何失效。<a href="#source-s17">S17</a></p>
+<p><strong>技术解读</strong></p>
+<p>Agent 的系统前缀常包含工具名称、参数 schema、输出格式与执行约定。若 KV 压缩只根据近期 Attention 分数保留 Token，这些前缀可能被压掉，模型仍能生成自然语言，却不再遵守工具契约。论文提出把共享 Prompt 与可驱逐的私有历史区分处理。</p>
+<p><strong>性能 / 数据</strong></p>
+<p>作者在 4 个 1.5B～14B 模型、7 种策略和记录的 SWE Agent 负载上实验。缓存预算为原来的 1/8 时，4 种策略只保留不超过 14% 的系统前缀；保护前缀后，3 个模型的命令格式成功率提升 10～22 个百分点。该指标不是完整 SWE-bench 解决率。<a href="#source-s17">S17</a></p>
+<p><strong>为什么值得关注</strong></p>
+<p>缓存压缩可能先损坏模型与工具之间的接口，而不是普通语言质量。仅测困惑度或问答分数会遗漏这种失效。</p>
+<p><strong>判断</strong></p>
+<p>共享前缀已被引用计数复用时，驱逐单个请求对它的引用未必释放物理缓存；只有实际共享和 copy-on-write 条件成立时，保护成本才按相应规则核算。原理值得实现验证，但不能概括为“保护前缀完全不占内存”。</p>
+<p><strong>来源</strong></p>
+<p>共享 Prompt / Agent KV 驱逐原论文及作者开源实现链接。<a href="#source-s17">S17</a></p>
+<h2 id="15e2mem">15｜E2Mem：先识别语义边界，再学习写入记忆</h2>
+<p><strong>事件</strong></p>
+<p>E2Mem 论文 12 月 3 日首次公开，研究长期对话 Agent 的语义记忆构建。<a href="#source-s18">S18</a></p>
+<p><strong>技术解读</strong></p>
+<p>系统以 embedding 相似度识别跨轮次语义边界，先将连续信息整理为语义段，再让模型推理应如何写入记忆。GRPO 联合优化回答质量和压缩，以避免固定长度切块把同一事件拆散或反复写入。</p>
+<p><strong>性能 / 数据</strong></p>
+<p>作者使用 Qwen3-4B 作为 Memory Agent、Qwen3-32B 作为 Answer Agent，在 LongMemEval 上报告最高 2.7 倍上下文压缩并优于所比较的记忆基线。500 个问题划分为 300 个训练、200 个未见测试问题；测试历史平均约 50 个 session、110K Token。论文摘要的 4.1%～47.0% 是相对增益范围，不能改写成统一百分点提升；本报告不将其与其他数据集拼成排名。<a href="#source-s18">S18</a></p>
+<p><strong>为什么值得关注</strong></p>
+<p>长期任务的可用信息需要保留事件依赖和更新关系。压缩率相近的两份记忆，可能在时间顺序、事实修订和追问中表现不同。</p>
+<p><strong>判断</strong></p>
+<p>先验证事实更新、旧值覆盖、时间关系和检索漏失，再计算写入与回答成本。现有结果来自 4B 记忆模型配合 32B 回答模型的对话场景，不能当成纯 4B 系统能力，也不能外推到代码仓库、GUI 或浏览器任务。</p>
+<p><strong>来源</strong></p>
+<p>E2Mem 原论文。<a href="#source-s18">S18</a></p>
+<h2 id="16-robotics-u1">16｜小米 Robotics U1：可控多视角生成用于机器人数据增强</h2>
+<p><strong>事件</strong></p>
+<p>Xiaomi Robotics U1 论文 12 月 1 日首次公开、12 月 2 日更新，项目同期公布代码。它以 Emu3.5 为基础做多视角生成与编辑。<a href="#source-s19">S19</a>、<a href="#source-s20">S20</a></p>
+<p><strong>技术解读</strong></p>
+<p>34B 自回归模型接收多视角状态与编辑指令，结合教师筛选和 GRPO 增强指令遵循。ScanAR 改变图像 Token 生成顺序，将 32×32 网格的逐 Token 光栅扫描改成约 64 步扫描，减少串行迭代。生成图像用于改变背景、物体和环境，扩展机器人训练数据。</p>
+<p><strong>性能 / 数据</strong></p>
+<p>单 H20、512×512 条件下，生成从 57.17s 降至 4.37s，约 13.1 倍。336 个案例使用 Gemini Argon 单一评审模型、1～10 分评分，U1 指令遵循 6.75、一致性 6.54、平均 6.56，Nano Banana 平均 6.52；后者 preservation 为 6.74、仍最好。0.04 的平均差不能作为稳健整体领先。</p>
+<p>XR1 的五类 OOD 任务成功率由 11.1% 升至 82.2%，每个场景 / 策略仅 3 次试验；12 个模拟任务为 4.4%→16.3%。机器人结果是特定数据增强与策略训练实验，不是模型本身的通用机器人执行能力。<a href="#source-s19">S19</a>、<a href="#source-s20">S20</a></p>
+<p><strong>为什么值得关注</strong></p>
+<p>多视角一致编辑可以生成原采集数据缺少的环境变化，但只有经过策略训练和真实任务测试，才能证明增强有用。</p>
+<p><strong>判断</strong></p>
+<p>代码仓库为 Apache 2.0，权重与基座依赖仍应逐项确认。值得测试视角间几何一致性、未编辑区域保持和生成偏差；13.1 倍是特定扫描策略的生成耗时，不是机器人任务加速。</p>
+<p><strong>来源</strong></p>
+<p>小米官方项目页、U1 原论文与实验表格。<a href="#source-s19">S19</a>、<a href="#source-s20">S20</a></p>
+<h2 id="17amd-pebble-gpu">17｜AMD 与 Pebble：功率封顶和增加活跃 GPU 是两个变量</h2>
+<p><strong>事件</strong></p>
+<p>AMD 12 月 4 日发布 Pebble 动态功率与副本调度实验。<a href="#source-s21">S21</a></p>
+<p><strong>技术解读</strong></p>
+<p>在同一机架功率预算下，降低单 GPU 功率可留出空间启用更多副本。是否提高吞吐取决于低功率损失、负载的计算 / 带宽特征和副本扩容收益。</p>
+<p><strong>性能 / 数据</strong></p>
+<p>实验使用 MI350X 288GB、gpt-oss-120B、TP1，物理 8 GPU；GPU 功率在 750～1,000W 间调整，基线活跃 3～5 张，调度后 4～6 张。九种输入 / 输出与并发组合平均聚合吞吐提升 17%，功率增加 0.6%，每瓦 Token 提升 16.3%。<strong>只封顶功率而不增加副本</strong>时，吞吐下降约 2%～5%。</p>
+<p>8K 输入 / 1K 输出、并发 10 的一个案例中，活跃 GPU 3→4、每卡 1,000W→750W，吞吐提升 31.1%，能效提升 24.8%。结果由 Pebble 提供、发表于 AMD Blog，属于合作方实验。<a href="#source-s21">S21</a></p>
+<p><strong>为什么值得关注</strong></p>
+<p>机架功率约束可能比单卡算力更早限制容量。系统调度能利用剩余功率，但不能把增加 GPU 的收益写成单卡性能提高。</p>
+<p><strong>判断</strong></p>
+<p>与线上对照时，须同时固定或明确变化的活跃卡数、机架功率、并发与输入输出长度。对独占最小部署粒度，还要计算新增副本是否改变实际账单。</p>
+<p><strong>来源</strong></p>
+<p>AMD / Pebble 官方合作实验文章。<a href="#source-s21">S21</a></p>
+<h2 id="18awsopenai-anthropic-agent">18｜AWS、OpenAI 与 Anthropic：企业部署扩展到托管 Agent 和客户机房</h2>
+<p><strong>事件</strong></p>
+<p>AWS 与 OpenAI 12 月 1 日、与 Anthropic 12 月 2 日公布企业合作新进展。<strong>延续此前事件</strong>：本期新增托管 Agent、客户数据中心部署方式及网络安全支持计划，而非重复既有云合作。<a href="#source-s22">S22</a>、<a href="#source-s23">S23</a>、<a href="#source-s24">S24</a></p>
+<p><strong>技术解读</strong></p>
+<p>AI Factories 在客户数据中心使用专用、由 AWS 管理的硬件与服务；应用继续通过服务 API 使用模型。这种“部署在客户机房”不等于客户可下载闭源权重。Managed Agents 将 session、memory 和执行环境纳入云托管，工具代码仍可在客户账户内执行。</p>
+<p><strong>性能 / 数据</strong></p>
+<p>OpenAI Managed Agents 为 public preview，Claude Managed Agents 为 preview。OpenAI 的安全支持计划总额为 2,500 万美元 credits，符合条件的组织最高 5 万美元，使用到 2027 年 3 月 31 日。GPT-6.2-Cyber 标为 coming，并非已发布模型。本期没有可统一比较的 Agent 成功率、TTFT、任务成本或客户机房性能数据。<a href="#source-s22">S22</a>、<a href="#source-s24">S24</a></p>
+<p><strong>为什么值得关注</strong></p>
+<p>企业采购开始同时购买模型、Agent 状态、执行与数据驻留能力。平台竞争会反映在故障恢复、长期状态保存和迁移能力，而不只是模型接口。</p>
+<p><strong>判断</strong></p>
+<p>重点确认 Preview 的可用范围、数据驻留、工具权限、状态导出与每任务实际成本。不能把 credits 当收入，也不能把 AI Factories 描述为已开放闭源模型权重。</p>
+<p><strong>来源</strong></p>
+<p>OpenAI 与 Amazon 官方合作公告。<a href="#source-s22">S22</a>、<a href="#source-s23">S23</a>、<a href="#source-s24">S24</a></p>
+<h2 id="19nvidia-gpu">19｜NVIDIA 以色列建设：规划 GPU 数量不能计成现有容量</h2>
+<p><strong>事件</strong></p>
+<p>NVIDIA 11 月 30 日公布与当地合作方的 AI 基础设施扩张，计划到 2030 年建设 20 万张以上 GPU。<a href="#source-s25">S25</a></p>
+<p><strong>技术解读</strong></p>
+<p>公告强调 DSX 对电力、散热、网络与算力的集成。GPU 数量需要与合同容量、上线阶段和实际负载分开；供电建成也不自动等于模型服务可用。</p>
+<p><strong>性能 / 数据</strong></p>
+<p>Nebius 涉及 200MW 合同容量；SDS 计划 2027 年建设 30,240 张 Rubin，目标 2029 年达到约 10 万张。它们属于总体分期计划，不能在 20 万张以上总目标之外重复相加。公告没有可复现的训练或推理性能数据。<a href="#source-s25">S25</a></p>
+<p><strong>为什么值得关注</strong></p>
+<p>AI 供给竞争从芯片扩展到区域电力、互联和交付进度。高 GPU 采购目标只有按时投入服务才形成实际容量。</p>
+<p><strong>判断</strong></p>
+<p>持续跟踪已签约、建设中、已交付和已在线四种状态，不用规划值估算当前可承接请求量或营收。</p>
+<p><strong>来源</strong></p>
+<p>NVIDIA 官方新闻稿。<a href="#source-s25">S25</a></p>
+<h2 id="20nvidia">20｜NVIDIA 延迟财报申报：内控结论与财务错报必须分开</h2>
+<p><strong>事件</strong></p>
+<p>NVIDIA 12 月 4 日向 SEC 提交 Form 12b-25，延迟申报截至 10 月 25 日的季度报告。文件披露董事会调查以及财务报告内控重大缺陷。<a href="#source-s26">S26</a></p>
+<p><strong>技术解读</strong></p>
+<p>文件称董事会 11 月 8 日启动对 Huang / Megaspeed 关系及相关政策、出口控制事项的调查；12 月 3 日认定，2026 年 1 月 25 日年度报告及 4 月、7 月季度报告中的内控与披露控制结论不能再依赖。内控重大缺陷是治理和控制有效性问题，不能直接推出历史数字已错报。</p>
+<p><strong>性能 / 数据</strong></p>
+<p>公司明确表示尚未发现历史财务报表存在错报；计划在五个日历日延长期内提交。该计划不是已经完成申报的事实。调查尚在进行，本报告不引用未经一手核验的股价反应或损失估值。<a href="#source-s26">S26</a></p>
+<p><strong>为什么值得关注</strong></p>
+<p>在出口限制和复杂渠道安排下，客户关系、销售控制与财务治理会影响产业供给预期。</p>
+<p><strong>判断</strong></p>
+<p>已确认的是监管文件、调查与内控结论变化；尚不能认定违法、财务造假或一定需要重述财报。后续应核对正式 10-Q、调查结果与控制修复，避免以传闻填补结论。</p>
+<p><strong>来源</strong></p>
+<p>NVIDIA SEC Form 12b-25 原文件。直接下载接口返回 403，但网页读取渠道已返回正文；文件的实际表述为本节依据。<a href="#source-s26">S26</a></p>
+<h2 id="21">21｜密码学联合声明：已确认存在新发现，公开技术细节仍不足</h2>
+<p><strong>事件</strong></p>
+<p>美国 ONCD / NSA / CISA 12 月 2 日发布联合声明；Anthropic 与 OpenAI 12 月 5 日说明未发布模型发现部分现用密码学系统的数学弱点。<a href="#source-s27">S27</a>、<a href="#source-s28">S28</a></p>
+<p><strong>技术解读</strong></p>
+<p>模型辅助数学研究与传统量子计算威胁不是同一机制。已公开声明没有给出攻击方法、受影响参数或可复现复杂度；不能据此推断 AES、RSA 或互联网加密已被普遍破解。厂商称相关发现不涉及 NIST 后量子标准。</p>
+<p><strong>性能 / 数据</strong></p>
+<p>CISA 明确评估为“不构成即时且广泛威胁”。厂商计划在 2027 年上半年完成相关迁移、关键系统更早推进；公开材料未提供可验证的破解耗时、受影响系统数量或确切可利用时间线。<a href="#source-s27">S27</a>、<a href="#source-s28">S28</a></p>
+<p><strong>为什么值得关注</strong></p>
+<p>AI 数学能力的产业影响可能首先体现在基础设施升级和密码资产迁移，而非公开产品 Benchmark。</p>
+<p><strong>判断</strong></p>
+<p>事件的公开声明有政府与两家厂商交叉支持；具体技术结论仍缺少公开细节。可跟踪正式技术材料和 NIST 迁移 FAQ，不以“加密已失效”作为当前事实，也不将其描述为量子硬件突破。<a href="#source-s29">S29</a></p>
+<p><strong>来源</strong></p>
+<p>Anthropic / OpenAI 联合声明、CISA 联合声明与 NIST FAQ。<a href="#source-s27">S27</a>、<a href="#source-s28">S28</a>、<a href="#source-s29">S29</a></p>
+<h2 id="22github-star">22｜GitHub / 开源社区：当前总 Star 与本周技术变化分别看</h2>
+<p><strong>事件</strong></p>
+<p>本期有价值的新活动包括 SGLang 1.0、Semantic Router 0.5、MiniCPM5、Molmo3 与 Xiaomi Robotics U1。大项目和低 Star 新项目共同纳入候选，排序不代替技术判断。<a href="#source-s30">S30</a></p>
+<p><strong>技术解读</strong></p>
+<p>以下为 <strong>2026-12-07 14:53:40，Asia/Shanghai</strong> 的 GitHub REST API 快照，候选范围仅为九个与本期相关的推理、端侧和空间生成仓库，<strong>不是全球榜单，也不是 11 月 30～12 月 6 日的历史热度榜</strong>。llama.cpp / MLX 作为工具生态参考，不凭当前 pushed_at 推断本周新增功能。</p>
+<p><strong>性能 / 数据</strong></p>
+<div class="table-scroll"><table>
+<thead>
+<tr>
+<th>推理 / 端侧工具候选：总 Star 排名</th>
+<th style="text-align: right;">Star</th>
+<th>本期关联 / 应关注内容</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="https://github.com/ggml-org/llama.cpp">ggml-org/llama.cpp</a></td>
+<td style="text-align: right;">137,981</td>
+<td>本地量化与 CPU / GPU 执行基线；不宣称本期新 Release</td>
+</tr>
+<tr>
+<td><a href="https://github.com/vllm-project/vllm">vllm-project/vllm</a></td>
+<td style="text-align: right;">98,358</td>
+<td>新模型、Draft、Suffix 与 KV 工程</td>
+</tr>
+<tr>
+<td><a href="https://github.com/sgl-project/sglang">sgl-project/sglang</a></td>
+<td style="text-align: right;">39,486</td>
+<td>v1.0.0 与迁移契约</td>
+</tr>
+<tr>
+<td><a href="https://github.com/ml-explore/mlx">ml-explore/mlx</a></td>
+<td style="text-align: right;">29,407</td>
+<td>Apple Silicon 部署生态参考</td>
+</tr>
+<tr>
+<td><a href="https://github.com/OpenBMB/MiniCPM">OpenBMB/MiniCPM</a></td>
+<td style="text-align: right;">12,043</td>
+<td>MiniCPM5 与专家加载</td>
+</tr>
+<tr>
+<td><a href="https://github.com/vllm-project/semantic-router">vllm-project/semantic-router</a></td>
+<td style="text-align: right;">6,648</td>
+<td>Ariadne 决策层与成本观测</td>
+</tr>
+<tr>
+<td><a href="https://github.com/vllm-project/speculators">vllm-project/speculators</a></td>
+<td style="text-align: right;">1,011</td>
+<td>Draft 构建、评测与服务集成</td>
+</tr>
+</tbody>
+</table></div>
+<div class="table-scroll"><table>
+<thead>
+<tr>
+<th>空间感知 / 生成候选：总 Star 排名</th>
+<th style="text-align: right;">Star</th>
+<th>技术价值</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="https://github.com/allenai/molmo3">allenai/molmo3</a></td>
+<td style="text-align: right;">60</td>
+<td>明确几何输出与 VLA 骨干</td>
+</tr>
+<tr>
+<td><a href="https://github.com/XiaomiRobotics/Xiaomi-Robotics-U1">XiaomiRobotics/Xiaomi-Robotics-U1</a></td>
+<td style="text-align: right;">28</td>
+<td>多视角编辑与机器人数据增强</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Star 飙升榜：24 小时 / 7 天 / 30 天均无满足精确窗口的可比历史观测，本期不生成增长排名。</strong> 当前总 Star、小基数或新仓库创建时间都不能替代增量；上期采集时间不同，也不能直接称作本期七日增长。<a href="#source-s30">S30</a></p>
+<p><strong>为什么值得关注</strong></p>
+<p>Molmo3 与 U1 总 Star 很低，但提供具体的新能力；SGLang 与 Router 的正式迁移对既有部署更直接。热度与可部署程度需要分别评估。</p>
+<p><strong>判断</strong></p>
+<p>优先测试与实际工作有关的接口、缓存、内存和任务成功率。对低 Star 新项目先确认代码和权重可用程度；对成熟大项目先确认对应版本和已合入功能，不用 Star 数证明性能。</p>
+<p><strong>来源</strong></p>
+<p>九个候选仓库的 GitHub API 采集快照、对应官方 Release / 模型文档。<a href="#source-s30">S30</a></p>
+<h2 id="_2">本期总结与技术趋势判断</h2>
+<p><strong>以下为分析。</strong></p>
+<p>本期最明显的变化是模型设计与执行系统协同：Qwen4 的 n-gram 表、混合 Attention 和 MTP，MiniCPM5 的专家预取 / 加载，Ergo 的 Draft 与量化 Kernel，都把“每步算多少”和“数据存在哪里、怎样到达算子”分开优化。激活参数越来越不能独立解释可部署容量。</p>
+<p>缓存也分化成不同用途。SealKV 的在线 Attention KV、AutoCache 的持久化 Prefix、共享 Prompt 的工具契约以及 E2Mem 的语义记忆，分别优化带宽、存储复用、接口可靠性和长期信息。应以读取方式、恢复方式、质量约束和业务结果判断，不能比较压缩倍数就给出统一优劣。</p>
+<p>投机解码和功率调度证明整体收益需要明确账本。Suffix 可能减少 TPOT 却增加 TTFT；SealKV 的收益随输出长度而变；Pebble 的平均增幅包含更多活跃卡。评估应同时给出单用户延迟、聚合吞吐、卡数、功率与每任务成本。</p>
+<p>产业方面，客户数据中心、托管 Agent 和专用 Decode 芯片扩大了平台边界；容量规划与内控披露则提示“已宣布”“可预览”“已在线”必须区分。本期可以确认这些路线在推进，公开证据还不足以认定某一种已经普遍取代 GPU 或现有 Agent 栈。</p>
+<h2 id="howie">对 Howie 的建议</h2>
+<div class="table-scroll"><table>
+<thead>
+<tr>
+<th>优先级</th>
+<th>建议</th>
+<th>最小可验收证据</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>高</td>
+<td>比较 Qwen4 与 MiniCPM5 的本地部署</td>
+<td>同一最小任务完整跑通；权重 / 表 / KV / 缓冲账本、swap、TTFT、TPOT、持续速度</td>
+</tr>
+<tr>
+<td>高</td>
+<td>检查 Agent 前缀保护与 Token 模板一致性</td>
+<td>固定真实 Token ID、相同工具 schema；逐类记录正确调用、格式失败、任务完成和缓存命中</td>
+</tr>
+<tr>
+<td>高</td>
+<td>为 SGLang 1.0 / 新 Draft 建独立验证服务</td>
+<td>固定卡型、TP / DP / EP、输入输出长度与缓存；记录接受长度、验证耗时、PD 传输和全链路 TPS</td>
+</tr>
+<tr>
+<td>中</td>
+<td>对 Molmo3 做空间输出验证</td>
+<td>同图核对旋转、裁剪、像素坐标、米制尺度与法线；crop=8 / 24 的质量和延迟对照</td>
+</tr>
+<tr>
+<td>中</td>
+<td>等 SealKV 代码可用后再作部署判断</td>
+<td>固定 batch 与最大可承载 batch 分开；短 / 长输出分别测 TTFT、吞吐和质量翻转</td>
+</tr>
+<tr>
+<td>中</td>
+<td>跟踪 Trainium3SR 与功率调度</td>
+<td>最小部署规模、活跃卡数、功率、并发、长上下文状态与实际账单完整可见</td>
+</tr>
+</tbody>
+</table></div>
+<p>模型测试先用一个可肉眼确认的任务证明完整闭环，再扩大到真实负载。容量核算按“日请求量→平均 QPS→峰均比→冗余→节点数→卡数”展开；PD 两阶段与全链路分列，不用局部峰值估计整体成本。</p>
+<h2 id="_3">覆盖边界与核验说明</h2>
+<ul>
+<li><strong>时间与去重。</strong> 对照前六期，Qwen4-Max、vLLM 0.34、SGLang 0.5、Trainium4 和既有云合作仅在本期存在新权重、新正式 Release 或新增数据时延续。SGLang v1.0.0 采用 GitHub UTC 时间换算后的北京时间；官方 date-only 不擅自补时刻。</li>
+<li><strong>发布范围。</strong> 每次请求建立独立报告；本期只更新新页面与必要的栏目 / 首页索引。历史页面保持只读。</li>
+<li><strong>单来源性能。</strong> 大部分 Benchmark 为厂商或论文作者数据。Qwen 有模型卡、vLLM 与 AMD 的交叉部署证据，但各平台条件不同，仍不是独立同场复测；Pebble 为合作方提供数据。</li>
+<li><strong>公开程度。</strong> Trainium3SR、主动视频、Managed Agents 为预览能力；SealKV 代码待发布，Molmo3 部分训练资产待公开。Ergo 使用自定义开放权重许可，不能以“开放”一词推断全部组件均为宽松开源。</li>
+<li><strong>排除项。</strong> 未将窗口外的 Praxis 旧发布、12 月 7 日 CompactSkills、12 月 10 日 Google 眼镜相关计划作为本期新事件。Dovetail 检索页出现日期不一致，未纳入；SGLang 11 月的磁盘专家 PR 只作为 1.0 汇总能力说明。</li>
+<li><strong>来源冲突。</strong> MiniCPM5 的媒体与官方日期相差一天；AMD / Qwen 的 n-gram 规格近似表述不同。按官方 changelog 与模型卡列规格，未将差异隐藏。</li>
+<li><strong>访问限制。</strong> Molmo3 官方 Blog 受限，以官方模型卡和 Hub 元数据补证；SEC 直接下载受限，但网页读取渠道成功获得原文。未以访问成功状态替代正文核验。</li>
+<li><strong>争议事件。</strong> NVIDIA 内控问题与密码学声明均以原文件区分已确认事实与未知细节，没有将调查视作违法定案，亦未将未公开密码学结果描述成可复现攻击。</li>
+<li><strong>检索边界。</strong> 本期未找到足够可靠、值得独立展开的 Apple / Qualcomm 新芯片、存储或核心人员传闻，不用旧新闻补齐厂商名单。GitHub 仅为九个候选快照，精确 24h / 7d / 30d 增量缺失。</li>
+</ul>
+<h2 id="_4">来源</h2>
+<ul>
+<li><a id="source-s1"></a><strong>S1</strong> Qwen，Qwen4-35B-A3B Model Card，2026-12-04 发布：<a href="https://huggingface.co/Qwen/Qwen4-35B-A3B">https://huggingface.co/Qwen/Qwen4-35B-A3B</a></li>
+<li><a id="source-s2"></a><strong>S2</strong> vLLM，Qwen4-35B-A3B Day-0 支持与性能说明，2026-12-04：<a href="https://vllm.ai/blog/2026-12-04-qwen4-35b-a3b">https://vllm.ai/blog/2026-12-04-qwen4-35b-a3b</a></li>
+<li><a id="source-s3"></a><strong>S3</strong> AMD，Run Qwen4-35B-A3B on AMD Ryzen AI Max and Radeon GPUs，2026-12-04：<a href="https://www.amd.com/en/blogs/2026/run-qwen4-35b-a3b-on-amd-ryzen-ai-max-agentic-and-pcs-radeon-gpus.html">https://www.amd.com/en/blogs/2026/run-qwen4-35b-a3b-on-amd-ryzen-ai-max-agentic-and-pcs-radeon-gpus.html</a></li>
+<li><a id="source-s4"></a><strong>S4</strong> OpenBMB，MiniCPM5-15B-A2.5B Model Card，官方发布记录 2026-12-04：<a href="https://huggingface.co/openbmb/MiniCPM5-15B-A2.5B">https://huggingface.co/openbmb/MiniCPM5-15B-A2.5B</a></li>
+<li><a id="source-s5"></a><strong>S5</strong> OpenBMB，MiniCPM changelog 与部署格式，2026-12-04：<a href="https://github.com/OpenBMB/MiniCPM">https://github.com/OpenBMB/MiniCPM</a></li>
+<li><a id="source-s6"></a><strong>S6</strong> Google，Gemini 4 Live / Live Translate，2026-12-02：<a href="https://blog.google/innovation-and-ai/models-and-research/gemini-models/gemini-4-live-gemini-4-live-translate/">https://blog.google/innovation-and-ai/models-and-research/gemini-models/gemini-4-live-gemini-4-live-translate/</a></li>
+<li><a id="source-s7"></a><strong>S7</strong> AllenAI，Molmo3-8B Model Card，2026-12；Hub 元数据 2026-12-02：<a href="https://huggingface.co/allenai/Molmo3-8B">https://huggingface.co/allenai/Molmo3-8B</a></li>
+<li><a id="source-s8"></a><strong>S8</strong> Amazon，Amazon Ergo 官方模型、评测与许可说明，2026-12-01：<a href="https://www.aboutamazon.com/amazon-ergo">https://www.aboutamazon.com/amazon-ergo</a></li>
+<li><a id="source-s9"></a><strong>S9</strong> vLLM，Amazon Ergo 推理工程报告，2026-12-01：<a href="https://vllm.ai/blog/2026-12-01-amazon-ergo">https://vllm.ai/blog/2026-12-01-amazon-ergo</a></li>
+<li><a id="source-s10"></a><strong>S10</strong> Amazon，Trainium3SR 及 Trainium4 / Nitro 更新，2026-12-01：<a href="https://www.aboutamazon.com/news/aws/aws-trainium3sr-ai-inference-chip">https://www.aboutamazon.com/news/aws/aws-trainium3sr-ai-inference-chip</a></li>
+<li><a id="source-s11"></a><strong>S11</strong> vLLM / Inferact / Red Hat，Speculative Decoding 工程报告，2026-12-01：<a href="https://vllm.ai/blog/2026-12-01-inferact-redhat-speculative-decoding">https://vllm.ai/blog/2026-12-01-inferact-redhat-speculative-decoding</a></li>
+<li><a id="source-s12"></a><strong>S12</strong> vLLM，GPU Suffix Decoding，2026-11-30：<a href="https://vllm.ai/blog/2026-11-30-suffix-decoding-mrv2">https://vllm.ai/blog/2026-11-30-suffix-decoding-mrv2</a></li>
+<li><a id="source-s13"></a><strong>S13</strong> SGLang，v1.0.0 Release，2026-12-04 22:25:32 UTC：<a href="https://github.com/sgl-project/sglang/releases/tag/v1.0.0">https://github.com/sgl-project/sglang/releases/tag/v1.0.0</a></li>
+<li><a id="source-s14"></a><strong>S14</strong> vLLM Semantic Router，v0.5 Ariadne，2026-12-02：<a href="https://vllm.ai/blog/2026-12-02-v0.5-vllm-sr-ariadne-release">https://vllm.ai/blog/2026-12-02-v0.5-vllm-sr-ariadne-release</a></li>
+<li><a id="source-s15"></a><strong>S15</strong> SealKV，arXiv:2612.02036v1，2026-12-01：<a href="https://arxiv.org/html/2612.02036v1">https://arxiv.org/html/2612.02036v1</a></li>
+<li><a id="source-s16"></a><strong>S16</strong> AutoCache，arXiv:2612.03651v1，2026-12-02：<a href="https://arxiv.org/html/2612.03651v1">https://arxiv.org/html/2612.03651v1</a></li>
+<li><a id="source-s17"></a><strong>S17</strong> Agent 共享 Prompt / KV 驱逐论文，arXiv:2612.00909v1，2026-12-01：<a href="https://arxiv.org/html/2612.00909v1">https://arxiv.org/html/2612.00909v1</a>；作者代码：<a href="https://github.com/hriday1231/agent-kv-eviction">https://github.com/hriday1231/agent-kv-eviction</a></li>
+<li><a id="source-s18"></a><strong>S18</strong> E2Mem: Learning to Evolve Agentic Memory Efficiently via Reasoning within Semantic Boundaries，arXiv:2612.05645v1，2026-12-03：<a href="https://arxiv.org/html/2612.05645v1">https://arxiv.org/html/2612.05645v1</a></li>
+<li><a id="source-s19"></a><strong>S19</strong> Xiaomi Robotics，U1 官方项目页，2026-12-02：<a href="https://robotics.xiaomi.com/xiaomi-robotics-u1.html">https://robotics.xiaomi.com/xiaomi-robotics-u1.html</a></li>
+<li><a id="source-s20"></a><strong>S20</strong> Xiaomi Robotics U1，arXiv:2612.01730v1，2026-12-01，v2 12 月 2 日：<a href="https://arxiv.org/html/2612.01730v1">https://arxiv.org/html/2612.01730v1</a></li>
+<li><a id="source-s21"></a><strong>S21</strong> AMD / Pebble，Increasing Inference Capacity，2026-12-04：<a href="https://www.amd.com/en/blogs/2026/increasing-inference-capacity-with-pebble-and-amd.html">https://www.amd.com/en/blogs/2026/increasing-inference-capacity-with-pebble-and-amd.html</a></li>
+<li><a id="source-s22"></a><strong>S22</strong> OpenAI，AWS re:Invent 2026 合作公告，2026-12-01：<a href="https://openai.com/index/openai-aws-reinvent-2026/">https://openai.com/index/openai-aws-reinvent-2026/</a></li>
+<li><a id="source-s23"></a><strong>S23</strong> Amazon，AWS / OpenAI 企业合作，2026-12-01：<a href="https://www.aboutamazon.com/news/aws/aws-openai-partnership-enterprise-ai">https://www.aboutamazon.com/news/aws/aws-openai-partnership-enterprise-ai</a></li>
+<li><a id="source-s24"></a><strong>S24</strong> Amazon，AWS / Anthropic 客户机房与 Managed Agents，2026-12-02：<a href="https://www.aboutamazon.com/news/aws/aws-anthropic-claude-on-premises-managed-agents">https://www.aboutamazon.com/news/aws/aws-anthropic-claude-on-premises-managed-agents</a></li>
+<li><a id="source-s25"></a><strong>S25</strong> NVIDIA，Israel AI Infrastructure Buildout，2026-11-30：<a href="https://nvidianews.nvidia.com/news/nvidia-and-partners-power-israels-ai-infrastructure-buildout">https://nvidianews.nvidia.com/news/nvidia-and-partners-power-israels-ai-infrastructure-buildout</a></li>
+<li><a id="source-s26"></a><strong>S26</strong> NVIDIA，Form 12b-25 / Q3 FY2027 延迟申报，签署 2026-12-04：<a href="https://www.sec.gov/Archives/edgar/data/1045810/000104581026000095/q3fy27nt10-q.htm">https://www.sec.gov/Archives/edgar/data/1045810/000104581026000095/q3fy27nt10-q.htm</a></li>
+<li><a id="source-s27"></a><strong>S27</strong> Anthropic / OpenAI，Joint Statement on Cryptography，2026-12-05：<a href="https://www.anthropic.com/news/joint-statement-cryptography">https://www.anthropic.com/news/joint-statement-cryptography</a></li>
+<li><a id="source-s28"></a><strong>S28</strong> ONCD / NSA / CISA，Joint Statement on Recent Advances in Cryptographic and Cybersecurity Capabilities，2026-12-02：<a href="https://www.cisa.gov/news-events/news/joint-statement-recent-advances-cryptographic-and-cybersecurity-capabilities">https://www.cisa.gov/news-events/news/joint-statement-recent-advances-cryptographic-and-cybersecurity-capabilities</a></li>
+<li><a id="source-s29"></a><strong>S29</strong> NIST NCCoE，Migration to Post-Quantum Cryptography FAQ，本期更新及 12 月 7 日读取：<a href="https://pages.nist.gov/nccoe-migration-post-quantum-cryptography/FAQ/">https://pages.nist.gov/nccoe-migration-post-quantum-cryptography/FAQ/</a></li>
+<li><a id="source-s30"></a><strong>S30</strong> GitHub REST API，九个候选仓库快照，2026-12-07 06:53:40 UTC。数据接口为 <code>GET /repos/{owner}/{repo}</code>：<a href="https://docs.github.com/en/rest/repos/repos#get-a-repository">https://docs.github.com/en/rest/repos/repos#get-a-repository</a>；实际仓库链接见第 22 节，快照与采集时间保存在本期证据档案。</li>
+</ul></article>
+</main>
+<footer class="site-footer"><span>© 2026 Howie Yin</span><div class="footer-links"><a href="./">Back to archive ←</a><a href="../">Home ←</a></div></footer>
+</div>
+</body>
+</html>
