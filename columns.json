@@ -81,6 +81,13 @@
       "readLabel": "Read the article",
       "articles": [
         {
+          "title": "AdamW：为什么把权重衰减放进梯度，会变成另一种正则化？",
+          "path": "foundations/adamw-weight-decay.html",
+          "date": "2026-12-07",
+          "description": "Decoupled weight decay, Adam state and PyTorch coefficient conventions, with 24 paired real-digits runs, single-step checks and full classification metrics.",
+          "topic": "Training & optimization"
+        },
+        {
           "title": "知识蒸馏：教师模型的“错误概率”为什么也能教会小模型？",
           "path": "foundations/knowledge-distillation.html",
           "date": "2026-12-01",
@@ -135,6 +142,13 @@
       "emptyText": "No experiments yet.",
       "readLabel": "Explore the experiment",
       "articles": [
+        {
+          "title": "t-SNE：图上隔得远，真的代表两类数据更不同吗？",
+          "path": "lab/tsne-neighborhoods.html",
+          "date": "2026-12-07",
+          "description": "Local neighborhoods versus global geometry in t-SNE, with 1,797 real images, perplexity and initialization controls, saved coordinates and measured distance ranks.",
+          "topic": "CV & feature visualization"
+        },
         {
           "title": "测试时保留 Dropout：同一张图为什么会得到一组答案？",
           "path": "lab/mc-dropout-uncertainty.html",

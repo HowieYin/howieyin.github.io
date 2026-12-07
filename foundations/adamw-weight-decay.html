@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark"><meta name="theme-color" content="#0c1016">
+<meta name="description" content="AdamW：为什么把权重衰减放进梯度，会变成另一种正则化？">
+<title>AdamW：为什么把权重衰减放进梯度，会变成另一种正则化？ — Howie Yin</title>
+<link rel="canonical" href="https://howieyin.github.io/foundations/adamw-weight-decay.html">
+<link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../assets/article-navigation.css">
+<script src="../assets/article-navigation.js" defer></script>
+<link rel="stylesheet" href="../styles.css?v=3"><style>
+.report { padding: 48px 0; font-size: 16px; line-height: 1.9; overflow-wrap: anywhere; }
+.report h1 { font-size: clamp(28px, 4vw, 42px); letter-spacing: -.6px; line-height: 1.4; margin-bottom: 28px; }
+.report h2 { margin: 52px 0 20px; padding-top: 24px; border-top: 1px solid var(--line); font-size: 25px; }
+.report h3 { font-size: 20px; margin: 28px 0 14px; }
+.report p, .report li { color: var(--secondary); }
+.report strong { color: var(--text); }
+.report a { color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
+.report li { margin: 9px 0; }
+.report code { font-family: var(--mono); font-size: .85em; }
+.report pre { overflow-x: auto; padding: 20px; background: #111720; border: 1px solid var(--line); border-radius: 8px; }
+.report img { display: block; max-width: 100%; height: auto; background: white; padding: 16px; border-radius: 6px; margin: 24px auto; width: 680px; }
+.report .table-scroll { overflow-x: auto; margin: 24px 0; border: 1px solid var(--line); border-radius: 6px; }
+.report table { border-collapse: collapse; width: 100%; min-width: 580px; font-size: 14px; }
+.report th, .report td { border-bottom: 1px solid var(--line); padding: 12px; text-align: left; vertical-align: top; }
+.report th { color: var(--text); background: #111720; }
+.report td { color: var(--secondary); }
+.report .toc { padding: 24px; border: 1px solid var(--line); border-radius: 8px; margin: 32px 0; }
+.report .toc ul { padding-left: 22px; }
+@media(max-width:640px) { .report { font-size: 15px; padding: 32px 0; } .report h2 { font-size: 22px; } .report img { padding: 8px; } }
+
+.formula { padding: 20px; margin: 24px 0; background: #111720; border-left: 3px solid var(--accent); font-family: var(--mono); font-size: 14px; overflow-x: auto; }
+.diagram { display:flex; flex-wrap:wrap; gap:12px; align-items:center; margin:24px 0; padding:20px; border:1px solid var(--line); border-radius:8px; }
+.diagram div { flex:1 1 160px; padding:14px; background:#111720; border:1px solid var(--line); border-radius:6px; }
+.diagram span:not(.diagram-arrow) { display:block; color:var(--secondary); font-size:13px; margin-top:8px; }
+
+figure { margin: 28px 0; }
+.figure-scroll { overflow-x:auto; background:white; border-radius:6px; }
+.report .figure-scroll img { display:block; width:680px; min-width:680px; max-width:none; margin:0 auto; padding:20px; }
+.report .figure-scroll.wide img { width:100%; min-width:900px; max-width:1000px; }
+figcaption { color:var(--secondary); font-size:13px; line-height:1.8; margin:12px 0 0; }
+.latex { margin:-12px 0 24px; color:var(--secondary); font-size:13px; }
+.latex summary { cursor:pointer; }
+.latex pre { margin:10px 0; }
+.report .figure-hint { display:none; font-size:12px; margin:0 0 8px; }
+@media(max-width:900px) { .report .figure-hint { display:block; } }
+</style></head>
+<body><a class="skip-link" href="#main">Skip to content</a><div class="page">
+<header class="site-header"><a class="wordmark" href="../" aria-label="Howie Yin, home"><span class="brand-mark" aria-hidden="true"></span>howieyin</a>
+<nav aria-label="Main navigation"><a href="../weekly/">Weekly</a><a href="../foundations/" aria-current="page">Foundations</a><a href="../lab/" >Lab</a><a href="../#about">About</a></nav></header>
+<main id="main" class="report"><p class="eyebrow">FOUNDATIONS / TRAINING OPTIMIZATION</p><details class="toc"><summary>Contents</summary><ul><li><a href="#section-01">1｜先看问题：一样叫 weight_decay，究竟衰减了什么？</a></li><li><a href="#section-02">2｜从 SGD 推出来：为什么原来的等价关系失效？</a></li><li><a href="#section-03">3｜完整更新：L2 项到底进入哪两份状态？</a></li><li><a href="#section-04">4｜原论文：改了两行，却不能混用两种 λ</a></li><li><a href="#section-05">5｜真实实验：先锁住数据与训练链路</a></li><li><a href="#section-06">6｜实测：相同系数，强度和精度都不同</a></li><li><a href="#section-07">7｜机制验算与边界：grad=None 不等于零梯度</a></li><li><a href="#section-08">8｜工程意义：训练收益与部署开销要分开算</a></li><li><a href="#section-09">9｜自己复现与继续探索</a></li><li><a href="#sources">来源</a></li></ul></details><article>
+<h1 id="adamw">AdamW：为什么把权重衰减放进梯度，会变成另一种正则化？</h1>
+<p><strong>AdamW 把“按比例缩小权重”从 Adam 的自适应梯度更新里拿出来。区别不只是公式多一个括号：L2 项进入 Adam 的一阶、二阶状态后，会改变后续每个坐标的更新；AdamW 的动量状态只统计任务梯度。</strong></p>
+<p>类型：训练优化 / Paper 解读 / 真实数据实验。发布与实验：2026-12-07。前置：梯度下降、向量逐元素运算。这一篇聚焦训练规则，补充此前<a href="knowledge-distillation.html">知识蒸馏</a>之外的训练基础；没有测量大模型或 GPU。</p>
+
+<h2 id="section-01">1｜先看问题：一样叫 weight_decay，究竟衰减了什么？</h2>
+<p>训练代码里常见 <code>weight_decay=0.01</code>。直觉上它像每次更新给权重打一个折扣，让模型少依赖幅度过大的参数。但在传统 Adam 实现里，这个配置通常先把 <code>0.01 × 权重</code> 加进梯度，随后一起进入动量和平方梯度统计。经过这两层处理，参数就不再受到统一比例的收缩。</p>
+<p>这不是某种“更快的 Adam”。要回答的是：<strong>正则项应该跟任务梯度一起被自适应缩放，还是作为独立的参数收缩？</strong>两者都有明确数学含义，但不能把名字相同当作行为相同。</p>
+<div class="diagram"><div>Adam + L2<span>任务梯度 + λθ → m、v → 自适应更新</span></div><div>AdamW<span>任务梯度 → m、v → 自适应更新；θ 独立乘 (1−αλ)</span></div></div>
+<p>“独立”指不进入梯度统计。PyTorch 的衰减量仍乘学习率 α；它没有消除训练预算、学习率和正则强度之间的全部联系。</p>
+
+<h2 id="section-02">2｜从 SGD 推出来：为什么原来的等价关系失效？</h2>
+<p>设当前参数为 θ，任务损失为 L，任务梯度为 g=∇L。给损失加入 λ/2 × ‖θ‖²，新增梯度为 λθ。在<strong>普通、无动量 SGD</strong> 中：</p>
+<div class="formula" role="math">θ′ = θ − α(g + λθ) = (1 − αλ)θ − αg</div><details class="latex"><summary>LaTeX source</summary><pre><code>\theta&#x27;=\theta-\alpha(g+\lambda\theta)=(1-\alpha\lambda)\theta-\alpha g</code></pre></details>
+<p>左边是 L2 正则，右边是按比例衰减。α 是学习率，λ 是损失中 L2 项的系数；每步衰减比例是 αλ。这个等价有条件：普通 SGD、相同学习率与同一参数集合。含动量时，耦合 L2 会写入动量缓冲，不能直接把这行恒等式当作整个轨迹的证明。</p>
+<p>先用一个固定预条件矩阵 D 说明问题。D 是各坐标不同的正数缩放，比如某个方向乘 1，另一个乘 0.1：</p>
+<div class="formula" role="math">耦合：θ′ = θ − αDg − αλDθ<br>解耦：θ′ = θ − αDg − αλθ</div><details class="latex"><summary>LaTeX source</summary><pre><code>\theta&#x27;_{\mathrm{coupled}}=\theta-\alpha Dg-\alpha\lambda D\theta
+\theta&#x27;_{\mathrm{decoupled}}=\theta-\alpha Dg-\alpha\lambda\theta</code></pre></details>
+<p>如果 θ=[1,1]、D=diag(1,0.1)，仅看正则项，耦合更新给两个坐标的收缩分别为 αλ 和 0.1αλ；解耦则都是 αλ。<strong>这是教学推导，不是模型实测。</strong>除非 D 是统一标量矩阵，通常找不到一个标量 λ 同时匹配所有坐标。</p>
+<p>实际 Adam 更复杂：D 随平方梯度历史变化，且 L2 项还改变这个历史本身。因此不能把 Adam+L2 的差异简化为“给当前更新乘了一个固定系数”。原论文 §2 与 Appendix A 给出等价条件及反例。[1]</p>
+
+<h2 id="section-03">3｜完整更新：L2 项到底进入哪两份状态？</h2>
+<p>下面使用 PyTorch 的系数约定。t 从 1 开始；β₁、β₂ 是平滑系数，m、v 初始为零；平方、平方根、除法都是逐元素运算；ε 防止除零。暂不讨论 AMSGrad、maximize 或稀疏梯度。</p>
+<div class="formula" role="math">mₜ = β₁mₜ₋₁ + (1−β₁)gₜ<br>vₜ = β₂vₜ₋₁ + (1−β₂)gₜ²<br>m̂ₜ = mₜ/(1−β₁ᵗ)；v̂ₜ = vₜ/(1−β₂ᵗ)</div><details class="latex"><summary>LaTeX source</summary><pre><code>m_t=\beta_1m_{t-1}+(1-\beta_1)g_t,\quad v_t=\beta_2v_{t-1}+(1-\beta_2)g_t^2
+\hat m_t=m_t/(1-\beta_1^t),\quad\hat v_t=v_t/(1-\beta_2^t)</code></pre></details>
+<p>传统 Adam+L2 先把 gₜ 替换为 ∇L(θₜ₋₁)+λθₜ₋₁，再计算 m、v，最后做 <code>θₜ=θₜ₋₁−αm̂ₜ/(√v̂ₜ+ε)</code>。所以 λθ 既影响方向平滑，也影响分母，下一步还会继续受到已有状态的影响。</p>
+<div class="formula" role="math">AdamW：gₜ = ∇L(θₜ₋₁)<br>θₜ = (1−αλ)θₜ₋₁ − αm̂ₜ/(√v̂ₜ+ε)</div><details class="latex"><summary>LaTeX source</summary><pre><code>g_t=\nabla L(\theta_{t-1}),\quad\theta_t=(1-\alpha\lambda)\theta_{t-1}-\alpha\frac{\hat m_t}{\sqrt{\hat v_t}+\epsilon}</code></pre></details>
+<p>AdamW 的 m、v 用纯任务梯度算。独立收缩与 Adam 步都基于旧参数：不能先做完 Adam 步，再把新参数整体乘 (1−αλ)，否则梯度步也被缩小，多出一个交叉项。实现可能融合算子，但应该保持这一更新语义。</p>
+<p>这里的 λ 不是一个抽象的“正则强度单位”。学习率变化时，PyTorch AdamW 每步衰减比例也变化。纯收缩、无任务更新时，T 步后 θ<sub>T</sub>=θ₀∏ₜ(1−αₜλ)；仅当每步 αₜλ 很小时，才近似 θ₀exp(−λΣₜαₜ)。所以学习率 schedule 与更新次数都要进入实验口径。</p>
+
+<h2 id="section-04">4｜原论文：改了两行，却不能混用两种 λ</h2>
+<p><em>Decoupled Weight Decay Regularization</em>，Ilya Loshchilov、Frank Hutter，2017 年首发预印本，ICLR 2019；本文读取 v3（2019-01-04）。作者代码为 <a href="https://github.com/loshchil/AdamW-and-SGDW">AdamW-and-SGDW</a>。[1][2]</p>
+<figure><p class="figure-hint">Scroll horizontally to explore the figure →</p><div class="figure-scroll" role="region" tabindex="0" aria-label="Scrollable figure"><img src="../assets/knowledge-2026-12-07/adamw-algorithm.png" alt="原论文第 3 页 Algorithm 2 的原始截图。粉色是耦合 L2，绿色是解耦 weight decay；截图保留作者的配色和符号。" loading="lazy"></div><figcaption>原论文第 3 页 Algorithm 2 的原始截图。粉色是耦合 L2，绿色是解耦 weight decay；截图保留作者的配色和符号。 <a href="../assets/knowledge-2026-12-07/adamw-algorithm.png" target="_blank" rel="noopener">Full-size figure ↗</a></figcaption></figure>
+<p>第 6 行决定正则项是否进入 g；第 7–10 行计算 m、v 及偏差校正；第 12 行把衰减移到参数更新端。图中的粉色和绿色是两种版本的可选项，<strong>不能同时保留</strong>，否则会重复正则化。</p>
+<p>原论文的解耦更新写为 <code>−ηₜ(α × Adam步 + λ<sub>paper</sub>θ)</code>。PyTorch 则是 <code>−αₜλ<sub>torch</sub>θ</code>。当 αₜ=ηₜα 时，对应关系为 λ<sub>paper</sub>=αλ<sub>torch</sub>。因此从论文复制数值前，必须核对系数定义，不能把同名 λ 直接搬过去。</p>
+<p>论文在 CIFAR-10、ImageNet32×32、不同训练预算和 schedule 上观察到更好的泛化，并报告特定对比中约 15% 的<strong>相对测试错误率</strong>改善。这不是准确率提高 15 个百分点，也不是“所有任务固定 λ 就能赢”。作者还发现最佳衰减依赖训练预算，解耦使超参搜索更容易，但仍有问题相关的隐式联系。下一节的小型 MLP 只验证机制和固定配置现象，不复现这些论文性能数字。</p>
+
+<h2 id="section-05">5｜真实实验：先锁住数据与训练链路</h2>
+<p>数据为 scikit-learn 自带的 UCI 手写数字子集：1,797 张 8×8 灰度图，像素 0–16，十类。[5] 输入一律除以 16；没有额外标准化、增强、BatchNorm 或 Dropout。</p>
+<figure><p class="figure-hint">Scroll horizontally to explore the figure →</p><div class="figure-scroll wide" role="region" tabindex="0" aria-label="Scrollable figure"><img src="../assets/knowledge-2026-12-07/digit-inputs.svg" alt="真实输入示例：每类前两张图，标注原始 sample id；图片未经过模型生成或人工挑选。" loading="lazy"></div><figcaption>真实输入示例：每类前两张图，标注原始 sample id；图片未经过模型生成或人工挑选。 <a href="../assets/knowledge-2026-12-07/digit-inputs.svg" target="_blank" rel="noopener">Full-size figure ↗</a></figcaption></figure>
+<div class="table-scroll" role="region" aria-label="Scrollable data table" tabindex="0"><table><thead><tr><th>项目</th><th>固定条件</th></tr></thead><tbody><tr><td>划分</td><td>1,347 训练 / 450 测试；stratify；random_state=20261207；三组初始化共用划分</td></tr><tr><td>网络</td><td>64 → 64 → 10，ReLU，4,810 个参数；CPU float32</td></tr><tr><td>训练</td><td>40 epochs，每轮 22 次更新：21×64 + 最后 3 张；总计 880 次更新</td></tr><tr><td>优化器</td><td>lr=0.001，β=(0.9,0.999)，ε=1e−8；foreach=False，fused=False；无 schedule</td></tr><tr><td>控制变量</td><td>seeds=7/19/31；同 seed 初始化与每轮 batch 顺序完全相同；λ=0/0.001/0.01/0.1</td></tr><tr><td>衰减对象</td><td>两层 weight；bias 不衰减；图中的 norm 也只统计 weight</td></tr><tr><td>评估</td><td>固定第 40 轮；CE 是纯任务交叉熵，不含 L2 penalty；没有依据测试集选择赢家</td></tr><tr><td>环境</td><td>macOS arm64，Python 3.12.2，PyTorch 2.13.0，NumPy 2.4.6；完整环境随附件提供</td></tr></tbody></table></div>
+<p>这份 holdout 被多个配置共同观察，是<strong>探索性对照</strong>。若要据此选超参并报告最终泛化，需要另外的 validation / 独立 test；三次初始化也没有覆盖数据划分的不确定性。</p>
+
+<h2 id="section-06">6｜实测：相同系数，强度和精度都不同</h2>
+<figure><p class="figure-hint">Scroll horizontally to explore the figure →</p><div class="figure-scroll wide" role="region" tabindex="0" aria-label="Scrollable figure"><img src="../assets/knowledge-2026-12-07/adam-sweep.svg" alt="24 次训练的真实结果。Accuracy 误差棒是三次初始化的样本标准差；norm 与 CE 为均值。横轴系数是离散档位。" loading="lazy"></div><figcaption>24 次训练的真实结果。Accuracy 误差棒是三次初始化的样本标准差；norm 与 CE 为均值。横轴系数是离散档位。 <a href="../assets/knowledge-2026-12-07/adam-sweep.svg" target="_blank" rel="noopener">Full-size figure ↗</a></figcaption></figure>
+<div class="table-scroll" role="region" aria-label="Scrollable data table" tabindex="0"><table><thead><tr><th>优化器</th><th>weight_decay</th><th>Accuracy：均值 ± SD</th><th>权重 L2 norm</th><th>训练 CE</th><th>测试 CE</th><th>Macro F1</th></tr></thead><tbody><tr><td>Adam</td><td>0</td><td>97.19 ± 0.34%</td><td>13.069</td><td>0.1178</td><td>0.1299</td><td>0.9719</td></tr><tr><td>AdamW</td><td>0</td><td>97.19 ± 0.34%</td><td>13.069</td><td>0.1178</td><td>0.1299</td><td>0.9719</td></tr><tr><td>Adam</td><td>0.001</td><td>96.96 ± 0.34%</td><td>11.247</td><td>0.1272</td><td>0.1374</td><td>0.9697</td></tr><tr><td>AdamW</td><td>0.001</td><td>97.19 ± 0.34%</td><td>13.064</td><td>0.1180</td><td>0.1300</td><td>0.9719</td></tr><tr><td>Adam</td><td>0.01</td><td>96.52 ± 0.13%</td><td>8.287</td><td>0.2456</td><td>0.2491</td><td>0.9654</td></tr><tr><td>AdamW</td><td>0.01</td><td>97.19 ± 0.34%</td><td>13.018</td><td>0.1189</td><td>0.1309</td><td>0.9719</td></tr><tr><td>Adam</td><td>0.1</td><td>82.07 ± 1.26%</td><td>3.681</td><td>1.3111</td><td>1.2977</td><td>0.7896</td></tr><tr><td>AdamW</td><td>0.1</td><td>97.04 ± 0.51%</td><td>12.587</td><td>0.1292</td><td>0.1400</td><td>0.9705</td></tr></tbody></table></div>
+<p>λ=0 时，Adam 与 AdamW 在每个 seed 下的最终参数逐位相同。这是很有用的对照：除了 decay 路径，两条训练链路没有额外差异。</p>
+<p>λ=0.1 时，Adam 的权重 norm 从无衰减的 13.069 降到 3.681，训练 CE 上升到 1.311；测试准确率均值为 82.07%。AdamW 的 norm 为 12.587、训练 CE 为 0.129，准确率为 97.04%。当前配置中，耦合 L2 已把模型推向明显的欠拟合。</p>
+<p>但 AdamW 的无衰减均值是 97.19%，λ=0.1 后并没有更高。因此这张表证明的是<strong>同名、同数值系数不能代表同等正则强度</strong>，不证明“正则化必然提升精度”或“AdamW 普遍优于 Adam”。λ=0.001、0.01 的 AdamW Accuracy 完全相同，也不表示参数相同；CE 和 norm 已经变化。</p>
+<figure><p class="figure-hint">Scroll horizontally to explore the figure →</p><div class="figure-scroll" role="region" tabindex="0" aria-label="Scrollable figure"><img src="../assets/knowledge-2026-12-07/adam-norm-history.svg" alt="逐轮记录的权重 norm，三次初始化取均值。任务梯度也会增大权重，所以 AdamW 的总 norm 不要求单调下降。" loading="lazy"></div><figcaption>逐轮记录的权重 norm，三次初始化取均值。任务梯度也会增大权重，所以 AdamW 的总 norm 不要求单调下降。 <a href="../assets/knowledge-2026-12-07/adam-norm-history.svg" target="_blank" rel="noopener">Full-size figure ↗</a></figcaption></figure>
+<p>一个有用的量级核对：PyTorch AdamW 在 α=0.001、λ=0.1 下，每步纯收缩为 0.9999；880 步纯收缩因子约 0.9158。这只能描述<strong>没有任务更新</strong>的分量，不能拿它直接预测本图最终 norm。</p>
+<h3>分类指标：不要只看一个 Accuracy</h3>
+<figure><p class="figure-hint">Scroll horizontally to explore the figure →</p><div class="figure-scroll wide" role="region" tabindex="0" aria-label="Scrollable figure"><img src="../assets/knowledge-2026-12-07/adam-confusion.svg" alt="同一个 seed=7、λ=0.1 的两张混淆矩阵。行是真实类别，列是预测类别；所有 450 张测试图都计入。" loading="lazy"></div><figcaption>同一个 seed=7、λ=0.1 的两张混淆矩阵。行是真实类别，列是预测类别；所有 450 张测试图都计入。 <a href="../assets/knowledge-2026-12-07/adam-confusion.svg" target="_blank" rel="noopener">Full-size figure ↗</a></figcaption></figure>
+<p>下面给出 AdamW、seed=7、λ=0.1 的逐类 one-vs-rest 指标。多类整体 Accuracy=438/450=97.33%；表中的 OvR Accuracy=(TP+TN)/450，因大量负类而常常更高，不能替代整体 Accuracy。Precision=TP/(TP+FP)，Recall=TP/(TP+FN)，F1=2PR/(P+R)。三 seed 的 Macro F1 先逐类平均，再对 seed 平均。</p>
+<div class="table-scroll" role="region" aria-label="Scrollable data table" tabindex="0"><table><thead><tr><th>类别</th><th>TP</th><th>FP</th><th>TN</th><th>FN</th><th>OvR Accuracy</th><th>Precision</th><th>Recall</th><th>F1</th></tr></thead><tbody><tr><td>0</td><td>44</td><td>1</td><td>404</td><td>1</td><td>0.9956</td><td>0.9778</td><td>0.9778</td><td>0.9778</td></tr><tr><td>1</td><td>44</td><td>3</td><td>401</td><td>2</td><td>0.9889</td><td>0.9362</td><td>0.9565</td><td>0.9462</td></tr><tr><td>2</td><td>44</td><td>0</td><td>406</td><td>0</td><td>1.0000</td><td>1.0000</td><td>1.0000</td><td>1.0000</td></tr><tr><td>3</td><td>45</td><td>0</td><td>404</td><td>1</td><td>0.9978</td><td>1.0000</td><td>0.9783</td><td>0.9890</td></tr><tr><td>4</td><td>43</td><td>0</td><td>405</td><td>2</td><td>0.9956</td><td>1.0000</td><td>0.9556</td><td>0.9773</td></tr><tr><td>5</td><td>45</td><td>1</td><td>403</td><td>1</td><td>0.9956</td><td>0.9783</td><td>0.9783</td><td>0.9783</td></tr><tr><td>6</td><td>42</td><td>1</td><td>404</td><td>3</td><td>0.9911</td><td>0.9767</td><td>0.9333</td><td>0.9545</td></tr><tr><td>7</td><td>45</td><td>0</td><td>405</td><td>0</td><td>1.0000</td><td>1.0000</td><td>1.0000</td><td>1.0000</td></tr><tr><td>8</td><td>42</td><td>2</td><td>405</td><td>1</td><td>0.9933</td><td>0.9545</td><td>0.9767</td><td>0.9655</td></tr><tr><td>9</td><td>44</td><td>4</td><td>401</td><td>1</td><td>0.9889</td><td>0.9167</td><td>0.9778</td><td>0.9462</td></tr></tbody></table></div>
+<p>完整 24 次运行的逐类 TP/FP/TN/FN、Precision/Recall/F1 和每图预测均在复现包中，可按同一份测试清单对齐。</p>
+
+<h2 id="section-07">7｜机制验算与边界：grad=None 不等于零梯度</h2>
+<p>每次训练后，用真实训练批次重新计算任务梯度，读取实际 m、v 和 step；手写上面的公式，再与单步 PyTorch 更新对照。24 组的最大绝对误差为 <strong>2.98×10⁻⁸</strong>，小于预设 10⁻⁶ 容差。校验使用已训练参数和非零历史状态，不只是初始第一步，也不改变第 40 轮的评估结果。</p>
+<div class="table-scroll" role="region" aria-label="Scrollable data table" tabindex="0"><table><thead><tr><th>全新状态，真实已训练参数</th><th>最大参数变化</th><th>是否创建优化器状态</th></tr></thead><tbody><tr><td>Adam，grad=None</td><td>0</td><td>否</td></tr><tr><td>AdamW，grad=None</td><td>0</td><td>否</td></tr><tr><td>Adam，显式全零 grad</td><td>0.001000002</td><td>是</td></tr><tr><td>AdamW，显式全零 grad</td><td>0.000004351</td><td>是</td></tr></tbody></table></div>
+<p>这组取真实训练权重的前 32 个坐标，重新建立优化器，α=0.001、λ=0.01。PyTorch 对 <code>grad=None</code> 的参数跳过整个更新，连 weight decay 也不执行。显式零梯度会进入更新：新状态 Adam+L2 的第一步近似 <code>−αsign(θ)</code>，而 AdamW 是 <code>−αλθ</code>。这解释了为什么两个变化量差距很大。[3][4]</p>
+<p>如果已经有历史动量，即使当前任务梯度是零，也可能继续移动参数；上述零梯度例子明确使用<strong>全新状态</strong>。冻结参数时要查清它没有梯度、梯度为零还是仍在参数组中，不能只凭 <code>requires_grad</code> 或函数名猜测执行路径。</p>
+
+<h2 id="section-08">8｜工程意义：训练收益与部署开销要分开算</h2>
+<p>设被更新参数数目为 P。Adam 与 AdamW 都需要 O(P) 的状态与更新工作；常规实现保存 m、v 两份状态，不因解耦再增加一份参数大小的历史缓冲。FP32 m、v 理论上合计 8P 字节，参数与梯度另计；混合精度 master weights、分片优化器和低精度状态会改变实际账本。</p>
+<p>衰减需要逐参数乘加，独立 kernel 可能增加读写和 launch，融合实现则可能把它放进同一遍更新。复杂度相同不等于 GPU 实测耗时相同；本实验没有测 kernel、分布式训练或低精度更新性能。</p>
+<p><strong>Prefill、Decode 和端侧 NPU 推理不执行 AdamW。</strong>完成训练后导出的前向图不会因为选了 AdamW 多一个算子。影响通过学到的权重传递：精度、范数和后续量化表现可能变化，需要单独对齐验证；不能从更小 norm 推出更好 INT8 精度。</p>
+<p>实际使用时先确认四件事：优化器语义、衰减对象、累计更新预算、学习率 schedule。bias 和 normalization 参数常被排除，但这是参数组的建模选择，不是 AdamW 自带的保证。更换优化器通常应该重新调 λ；新版本 <code>Adam(decoupled_weight_decay=True)</code> 也能表达解耦语义，旧版本未必有这个参数。[3][4]</p>
+
+<h2 id="section-09">9｜自己复现与继续探索</h2>
+<p><a href="../assets/knowledge-2026-12-07/reproduce.zip" download>Download reproducible bundle</a> · <a href="../assets/knowledge-2026-12-07/run_experiments.py">Python source</a> · <a href="../assets/knowledge-2026-12-07/adam_runs.csv">All runs</a> · <a href="../assets/knowledge-2026-12-07/adam_class_metrics.csv">Per-class metrics</a> · <a href="../assets/knowledge-2026-12-07/adam_step_checks.json">Step checks</a> · <a href="../assets/knowledge-2026-12-07/environment.json">Environment</a>。</p>
+<pre><code>python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+python run_experiments.py --output rerun</code></pre>
+<p>复现包内自带原始 digits、固定划分与所有二维坐标；装好依赖后运行不需要联网。脚本会同时重跑 AdamW 和 t-SNE 两组实验，不调用 GPU 或外部模型。依赖版本会影响数值路径，逐位验证应使用随包记录的版本。</p>
+<p>下一步有三种值得做的对照：用 validation 分别调两者 λ，比较最优泛化；固定累计 Σα 而改变 schedule，观察衰减与任务更新的互动；把权重按同样的 per-channel 规则量化，分离范数变化与任务精度变化。</p>
+<p><strong>应该留下的直觉：</strong>正则项放在哪一步，决定它受什么缩放、进入什么状态。AdamW 的价值是给参数收缩一个清楚的语义和可调的控制量；是否提升某个模型，仍要由锁定数据与训练预算的实验回答。</p>
+
+<h2 id="sources">来源</h2>
+<ol>
+<li><a href="https://arxiv.org/abs/1711.05101">Decoupled Weight Decay Regularization</a>，Loshchilov / Hutter，ICLR 2019；<a href="https://arxiv.org/pdf/1711.05101">PDF</a>、<a href="https://arxiv.org/html/1711.05101v3">v3 HTML</a>。§2、Algorithm 2、实验与 Appendix A/B；本文截图为原论文第 3 页。</li>
+<li><a href="https://github.com/loshchil/AdamW-and-SGDW">作者 AdamW / SGDW 实现</a>，论文实验代码；本文复测采用 PyTorch，不宣称复现作者完整基准。</li>
+<li><a href="https://docs.pytorch.org/docs/2.13/generated/torch.optim.AdamW.html">PyTorch 2.13 AdamW</a>：更新规则、参数组、None gradient 与状态语义。</li>
+<li><a href="https://docs.pytorch.org/docs/2.13/generated/torch.optim.Adam.html">PyTorch 2.13 Adam</a>：默认耦合语义及 decoupled_weight_decay 选项。</li>
+<li><a href="https://scikit-learn.org/stable/modules/generated/sklearn.datasets.load_digits.html">scikit-learn load_digits</a>；<a href="https://archive.ics.uci.edu/dataset/80/optical+recognition+of+handwritten+digits">UCI 数据来源</a>。本文用 sklearn 的 1,797 张子集，未混用完整 UCI 训练/测试划分。</li>
+</ol>
+</article></main>
+<footer class="site-footer"><span>© 2026 Howie Yin</span><div class="footer-links"><a href="./">Back to archive ←</a><a href="../">Home ←</a></div></footer>
+</div></body></html>

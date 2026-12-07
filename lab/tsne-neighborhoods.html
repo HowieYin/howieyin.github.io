@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark"><meta name="theme-color" content="#0c1016">
+<meta name="description" content="t-SNE：图上隔得远，真的代表两类数据更不同吗？">
+<title>t-SNE：图上隔得远，真的代表两类数据更不同吗？ — Howie Yin</title>
+<link rel="canonical" href="https://howieyin.github.io/lab/tsne-neighborhoods.html">
+<link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../assets/article-navigation.css">
+<script src="../assets/article-navigation.js" defer></script>
+<link rel="stylesheet" href="../styles.css?v=3"><style>
+.report { padding: 48px 0; font-size: 16px; line-height: 1.9; overflow-wrap: anywhere; }
+.report h1 { font-size: clamp(28px, 4vw, 42px); letter-spacing: -.6px; line-height: 1.4; margin-bottom: 28px; }
+.report h2 { margin: 52px 0 20px; padding-top: 24px; border-top: 1px solid var(--line); font-size: 25px; }
+.report h3 { font-size: 20px; margin: 28px 0 14px; }
+.report p, .report li { color: var(--secondary); }
+.report strong { color: var(--text); }
+.report a { color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
+.report li { margin: 9px 0; }
+.report code { font-family: var(--mono); font-size: .85em; }
+.report pre { overflow-x: auto; padding: 20px; background: #111720; border: 1px solid var(--line); border-radius: 8px; }
+.report img { display: block; max-width: 100%; height: auto; background: white; padding: 16px; border-radius: 6px; margin: 24px auto; width: 680px; }
+.report .table-scroll { overflow-x: auto; margin: 24px 0; border: 1px solid var(--line); border-radius: 6px; }
+.report table { border-collapse: collapse; width: 100%; min-width: 580px; font-size: 14px; }
+.report th, .report td { border-bottom: 1px solid var(--line); padding: 12px; text-align: left; vertical-align: top; }
+.report th { color: var(--text); background: #111720; }
+.report td { color: var(--secondary); }
+.report .toc { padding: 24px; border: 1px solid var(--line); border-radius: 8px; margin: 32px 0; }
+.report .toc ul { padding-left: 22px; }
+@media(max-width:640px) { .report { font-size: 15px; padding: 32px 0; } .report h2 { font-size: 22px; } .report img { padding: 8px; } }
+
+.formula { padding: 20px; margin: 24px 0; background: #111720; border-left: 3px solid var(--accent); font-family: var(--mono); font-size: 14px; overflow-x: auto; }
+.diagram { display:flex; flex-wrap:wrap; gap:12px; align-items:center; margin:24px 0; padding:20px; border:1px solid var(--line); border-radius:8px; }
+.diagram div { flex:1 1 160px; padding:14px; background:#111720; border:1px solid var(--line); border-radius:6px; }
+.diagram span:not(.diagram-arrow) { display:block; color:var(--secondary); font-size:13px; margin-top:8px; }
+
+figure { margin: 28px 0; }
+.figure-scroll { overflow-x:auto; background:white; border-radius:6px; }
+.report .figure-scroll img { display:block; width:680px; min-width:680px; max-width:none; margin:0 auto; padding:20px; }
+.report .figure-scroll.wide img { width:100%; min-width:900px; max-width:1000px; }
+figcaption { color:var(--secondary); font-size:13px; line-height:1.8; margin:12px 0 0; }
+.latex { margin:-12px 0 24px; color:var(--secondary); font-size:13px; }
+.latex summary { cursor:pointer; }
+.latex pre { margin:10px 0; }
+.report .figure-hint { display:none; font-size:12px; margin:0 0 8px; }
+@media(max-width:900px) { .report .figure-hint { display:block; } }
+</style></head>
+<body><a class="skip-link" href="#main">Skip to content</a><div class="page">
+<header class="site-header"><a class="wordmark" href="../" aria-label="Howie Yin, home"><span class="brand-mark" aria-hidden="true"></span>howieyin</a>
+<nav aria-label="Main navigation"><a href="../weekly/">Weekly</a><a href="../foundations/" >Foundations</a><a href="../lab/" aria-current="page">Lab</a><a href="../#about">About</a></nav></header>
+<main id="main" class="report"><p class="eyebrow">LAB / FEATURE VISUALIZATION</p><details class="toc"><summary>Contents</summary><ul><li><a href="#section-01">1｜先看图：同一批图像，为什么有这么多张地图？</a></li><li><a href="#section-02">2｜它优化的不是原距离，而是“谁像谁”的概率</a></li><li><a href="#section-03">3｜perplexity 是邻域尺度，不是要画多少个簇</a></li><li><a href="#section-04">4｜为什么用 t 分布：给二维布局腾出空间</a></li><li><a href="#section-05">5｜实验锁定：标签不参与降维</a></li><li><a href="#section-06">6｜实测：邻居更准，不代表整张图的距离更准</a></li><li><a href="#section-07">7｜一个可核对的误读：数字 0 的邻近类别变了</a></li><li><a href="#section-08">8｜可以自己玩：改变一个变量，再看指标</a></li><li><a href="#section-09">9｜怎么用才有价值：把它当检查窗口</a></li><li><a href="#sources">来源</a></li></ul></details><article>
+<h1 id="tsne">t-SNE：图上隔得远，真的代表两类数据更不同吗？</h1>
+<p><strong>t-SNE 擅长把相近的样本组织成可见的局部结构，却不保证类与类的距离、面积和方向忠实对应原空间。换一个随机种子，局部邻居质量相近，整张“地图”的布局却能变。</strong></p>
+<p>类型：趣味实验 / 特征可视化 / Paper 解读。发布与实验：2026-12-07。本文用真实手写数字的 64 维像素向量，不使用 LLM embedding，不用标签训练降维，也没有训练分类器。前置：欧氏距离、概率、邻居。</p>
+
+<h2 id="section-01">1｜先看图：同一批图像，为什么有这么多张地图？</h2>
+<p>你可能见过论文里十种颜色的点云：同类抱成一团，两团之间空出一大片，于是很容易读成“模型懂得这些类别”“远的两类语义差得更多”。我们把这个直觉拆开，用<strong>完全相同</strong>的 1,797 张数字图做六张图。</p>
+<figure><p class="figure-hint">Scroll horizontally to explore the figure →</p><div class="figure-scroll wide" role="region" tabindex="0" aria-label="Scrollable figure"><img src="../assets/knowledge-2026-12-07/tsne-maps.svg" alt="真实二维坐标。前四张为 PCA2 与不同 perplexity；后两张改变 seed / init。颜色和数字标签仅在降维完成后添加。各面板保留自身等比例坐标，但面板尺度不同，不能直接比较占地面积。" loading="lazy"></div><figcaption>真实二维坐标。前四张为 PCA2 与不同 perplexity；后两张改变 seed / init。颜色和数字标签仅在降维完成后添加。各面板保留自身等比例坐标，但面板尺度不同，不能直接比较占地面积。 <a href="../assets/knowledge-2026-12-07/tsne-maps.svg" target="_blank" rel="noopener">Full-size figure ↗</a></figcaption></figure>
+<p>数字 0 在 p30、seed=7 下最接近的类中心是 4，seed=19 下变成 5；它在原始 64D 像素空间中最接近的是 9。这里“最近”指<strong>全类平均坐标的距离</strong>，不等于最近单张图，也不等于人类语义相似度。后文给出指标和原始坐标，避免只凭截图判断。</p>
+<p>整体旋转、翻转或平移不会改变点间距离，本身不算失真。这个实验比较的是旋转之外的邻居集合与距离排序；并不把“颜色团换了方位”直接当作算法失败。</p>
+
+<h2 id="section-02">2｜它优化的不是原距离，而是“谁像谁”的概率</h2>
+<p>van der Maaten、Hinton 的 <em>Visualizing Data using t-SNE</em> 发表于 JMLR 2008。它延续 SNE 的思想：把距离转换成局部相似概率，再寻找二维坐标，使二维概率尽量匹配原空间概率。[1]</p>
+<div class="formula" role="math">pⱼ|ᵢ = exp(−‖xᵢ−xⱼ‖²/(2σᵢ²)) / Σₖ≠ᵢ exp(−‖xᵢ−xₖ‖²/(2σᵢ²))<br>pᵢⱼ = (pⱼ|ᵢ + pᵢ|ⱼ)/(2N)；pᵢᵢ = 0</div><details class="latex"><summary>LaTeX source</summary><pre><code>p_{j|i}=\frac{\exp(-\|x_i-x_j\|^2/(2\sigma_i^2))}{\sum_{k\ne i}\exp(-\|x_i-x_k\|^2/(2\sigma_i^2))}
+p_{ij}=\frac{p_{j|i}+p_{i|j}}{2N},\quad p_{ii}=0</code></pre></details>
+<p>xᵢ 是原始向量，N 是图像数，σᵢ 是<strong>每个样本自己的</strong>邻域宽度。不是所有点共享一个全局距离尺。在密集区域，σᵢ 可以更小；稀疏区域可以更大。这一步就已经弱化了对原始绝对密度的忠实表达。</p>
+<div class="formula" role="math">qᵢⱼ = (1+‖yᵢ−yⱼ‖²)⁻¹ / Σₖ≠ₗ(1+‖yₖ−yₗ‖²)⁻¹；qᵢᵢ=0<br>C = KL(P‖Q) = Σᵢ≠ⱼ pᵢⱼ log(pᵢⱼ/qᵢⱼ)</div><details class="latex"><summary>LaTeX source</summary><pre><code>q_{ij}=\frac{(1+\|y_i-y_j\|^2)^{-1}}{\sum_{k\ne l}(1+\|y_k-y_l\|^2)^{-1}},\quad q_{ii}=0
+C=KL(P\|Q)=\sum_{i\ne j}p_{ij}\log\frac{p_{ij}}{q_{ij}}</code></pre></details>
+<p>yᵢ 是二维坐标，二维用自由度为 1 的 Student-t 相似核。分母对所有<strong>有序、不同点对</strong>归一化，P、Q 都是联合概率。目标是概率匹配，不是最小化 <code>Σ(原距离−二维距离)²</code>。</p>
+<p>把真正相近的点拆很远，会使一个较大的 pᵢⱼ 对应很小的 qᵢⱼ，付出较高代价；原本极远的点往往 p 很小，精确保留它们之间的距离不是同等强的目标。但远点仍通过 Q 的全局归一化和排斥力影响布局，不能说算法“完全不关心全局”。</p>
+
+<h2 id="section-03">3｜perplexity 是邻域尺度，不是要画多少个簇</h2>
+<div class="formula" role="math">H(Pᵢ) = −Σⱼ pⱼ|ᵢ log₂ pⱼ|ᵢ<br>perplexity(Pᵢ) = 2ᴴ⁽ᴾᵢ⁾</div><details class="latex"><summary>LaTeX source</summary><pre><code>H(P_i)=-\sum_jp_{j|i}\log_2p_{j|i},\quad \mathrm{Perp}(P_i)=2^{H(P_i)}</code></pre></details>
+<p>如果某个点对 k 个邻居给出完全均匀概率，熵为 log₂k，perplexity 正好为 k；非均匀时它是一个平滑的“有效邻居数”。算法通过搜索 σᵢ，让每个点的条件分布达到目标 perplexity。</p>
+<p>所以 p=30 不表示必须画 30 个簇，也不表示严格保留 30 个最近邻。低 perplexity 更关注细小局部结构，可能把连续变化切成多个小岛；更大 perplexity 会考虑更宽的邻域，但不保证所有指标一起改善。本实验的 p=100 是有意扩大邻域的对照，仍小于样本数。</p>
+<p>点云大小也不是原始类别方差的刻度。局部 σᵢ、二维重尾核、排斥力和最终尺度共同决定视觉面积。Distill 2016 的交互式研究展示了密度均衡、簇尺寸、簇间距离和不同 perplexity 的多个反例。[2] 本文自己的数据主要验证邻居和距离排序，不把它当作一项独立的密度定理证明。</p>
+
+<h2 id="section-04">4｜为什么用 t 分布：给二维布局腾出空间</h2>
+<p>高维中一个点周围可以有很多方向，大量“中等远”的邻居能同时存在；压到二维，若仍用短尾 Gaussian 来匹配这些邻居，容易挤在一起。这是论文讨论的 crowding problem。自由度 1 的 t 核衰减更慢，给二维里的分离留出空间。</p>
+<div class="formula" role="math">∂C/∂yᵢ = 4Σⱼ(pᵢⱼ−qᵢⱼ)(yᵢ−yⱼ)/(1+‖yᵢ−yⱼ‖²)</div><details class="latex"><summary>LaTeX source</summary><pre><code>\frac{\partial C}{\partial y_i}=4\sum_j(p_{ij}-q_{ij})(y_i-y_j)(1+\|y_i-y_j\|^2)^{-1}</code></pre></details>
+<p>这个式子像一组吸引与排斥关系：概率差决定怎样移动，但每对点的运动还受距离项影响。它说明算法在调整整个点云的相对布局，不能把每个颜色团当作独立摆放的刚体。</p>
+<figure><p class="figure-hint">Scroll horizontally to explore the figure →</p><div class="figure-scroll" role="region" tabindex="0" aria-label="Scrollable figure"><img src="../assets/knowledge-2026-12-07/tsne-algorithm.png" alt="JMLR 原论文第 2587 页（PDF 第 9 页）Algorithm 1 原始截图。输入包含数据、perplexity 和优化参数，不包含类别标签。" loading="lazy"></div><figcaption>JMLR 原论文第 2587 页（PDF 第 9 页）Algorithm 1 原始截图。输入包含数据、perplexity 和优化参数，不包含类别标签。 <a href="../assets/knowledge-2026-12-07/tsne-algorithm.png" target="_blank" rel="noopener">Full-size figure ↗</a></figcaption></figure>
+<p>算法先算 P，初始化二维坐标，再反复计算 Q、梯度和带动量的更新。这是非凸优化，随机初始化可以落到不同布局；early exaggeration 在初期加强 P 的吸引作用，帮助形成结构，但不是“生成更真实的簇”保证。本文使用 sklearn 的 Barnes–Hut 实现，不声称它逐行等同于截图的原始简化算法。[1][3]</p>
+<p>原始 exact 计算涉及 O(N²) 点对与存储。Barnes–Hut 通过树近似二维排斥，典型每轮工作约 O(N log N)，高维近邻搜索和稀疏 affinity 构建仍有自己的开销；这个数量级不是整个数据管线的无条件耗时承诺。它适合探索中小规模特征，不是大型语料的免费可视化。</p>
+
+<h2 id="section-05">5｜实验锁定：标签不参与降维</h2>
+<div class="table-scroll" role="region" aria-label="Scrollable data table" tabindex="0"><table><thead><tr><th>项目</th><th>条件</th></tr></thead><tbody><tr><td>输入</td><td>1,797×64，8×8 灰度图展开；像素除以 16；欧氏距离；不预先 PCA 到 50D</td></tr><tr><td>PCA 对照</td><td>2 components，full SVD；前两分量累计解释约 28.51% 方差</td></tr><tr><td>主要对照</td><td>perplexity=5/30/100 × seeds=7/19/31；random init；共 9 次</td></tr><tr><td>初始化对照</td><td>p=30、seed=7，PCA init；单独增加 1 次</td></tr><tr><td>t-SNE 配置</td><td>1,000 iterations；early_exaggeration=12；learning_rate=auto；实际值 50</td></tr><tr><td>实现</td><td>sklearn 1.9.1；barnes_hut，angle=0.5，n_jobs=1；macOS arm64 CPU</td></tr><tr><td>标签用途</td><td>只用于事后着色、类中心与类别统计；没有监督降维或独立 test</td></tr><tr><td>原始空间定义</td><td>基于像素的 64D 欧氏距离；它不等于人工语义真值</td></tr></tbody></table></div>
+<p>t-SNE 的 <code>n_iter_=999</code> 是 sklearn 记录的最后迭代索引，表示配置的 1,000 轮已经执行，不能误读成提前停了一轮。两种初始化共用其他设置；不同随机初始化的结果全部列出，不只保留最好看的一张。</p>
+<figure><p class="figure-hint">Scroll horizontally to explore the figure →</p><div class="figure-scroll wide" role="region" tabindex="0" aria-label="Scrollable figure"><img src="../assets/knowledge-2026-12-07/digit-inputs.svg" alt="所有输入都来自同一份真实 digits 子集。示例按原始索引固定取出；没有人工制造十个二维簇再倒推数据。" loading="lazy"></div><figcaption>所有输入都来自同一份真实 digits 子集。示例按原始索引固定取出；没有人工制造十个二维簇再倒推数据。 <a href="../assets/knowledge-2026-12-07/digit-inputs.svg" target="_blank" rel="noopener">Full-size figure ↗</a></figcaption></figure>
+
+<h2 id="section-06">6｜实测：邻居更准，不代表整张图的距离更准</h2>
+<p>用三类指标避免只凭图评价。先定义 top-10 Recall：对每张图，比较 64D 和 2D 的十个最近邻，统计交集占原始十邻居的比例，再对全部图平均。距离相同时按原始 sample id 稳定排序，自身排除。</p>
+<div class="formula" role="math">Recall@10 = (1/N)Σᵢ |N₁₀ᴴ(i) ∩ N₁₀ᴸ(i)| / 10</div><details class="latex"><summary>LaTeX source</summary><pre><code>\mathrm{Recall@10}=\frac1N\sum_i\frac{|N^H_{10}(i)\cap N^L_{10}(i)|}{10}</code></pre></details>
+<p>Nᴴ、Nᴸ 分别是原始与二维近邻集合。这个指标严格计数：第 11 名替换第 10 名也算丢失，不区分替换有多离谱。</p>
+<p><strong>Trustworthiness</strong> 换一个角度：惩罚二维新增近邻在原空间里究竟排多远。新增的原空间第 11 名比第 1,000 名处罚轻，所以它与精确邻居交集不同。[4]</p>
+<div class="formula" role="math">T(k) = 1 − [2/(Nk(2N−3k−1))]ΣᵢΣⱼ∈Uₖ(i)(rᴴᵢⱼ−k)</div><details class="latex"><summary>LaTeX source</summary><pre><code>T(k)=1-\frac{2}{Nk(2N-3k-1)}\sum_i\sum_{j\in U_k(i)}(r^H_{ij}-k)</code></pre></details>
+<p>Uₖ(i) 是二维前 k 个邻居中不属于原空间前 k 个的点；rᴴᵢⱼ 是它在原空间的邻居排名。本文 k=10，用 sklearn 实现；tie 处理遵循该实现。T 接近 1 表示很少引入原空间排得很远的邻居，不表示原来的十邻居全部保留。</p>
+<p><strong>Spearman ρ</strong> 比较距离排序：全图指标使用全部 1,613,706 个无序、不同图像对；类中心指标只用十个类平均向量之间的 45 对距离。两者不能混成一个数字。ρ=1 也只证明排名相同，不证明距离比例或数值相同。</p>
+<div class="table-scroll" role="region" aria-label="Scrollable data table" tabindex="0"><table><thead><tr><th>方法 / 初始化</th><th>top-10 Recall</th><th>Trustworthiness</th><th>全图 pair ρ</th><th>类中心 pair ρ</th></tr></thead><tbody><tr><td>pca2</td><td>11.79%</td><td>0.8300</td><td>0.5824</td><td>0.8146</td></tr><tr><td>tsne-p5-s7</td><td>54.40%</td><td>0.9914</td><td>0.4264</td><td>0.5590</td></tr><tr><td>tsne-p5-s19</td><td>54.36%</td><td>0.9909</td><td>0.3440</td><td>0.2190</td></tr><tr><td>tsne-p5-s31</td><td>54.50%</td><td>0.9908</td><td>0.3883</td><td>0.3584</td></tr><tr><td>tsne-p30-s7</td><td>58.74%</td><td>0.9927</td><td>0.4096</td><td>0.6796</td></tr><tr><td>tsne-p30-s19</td><td>58.59%</td><td>0.9919</td><td>0.4152</td><td>0.7480</td></tr><tr><td>tsne-p30-s31</td><td>58.66%</td><td>0.9930</td><td>0.4607</td><td>0.6444</td></tr><tr><td>tsne-p100-s7</td><td>53.97%</td><td>0.9908</td><td>0.5034</td><td>0.8328</td></tr><tr><td>tsne-p100-s19</td><td>53.99%</td><td>0.9909</td><td>0.4992</td><td>0.8295</td></tr><tr><td>tsne-p100-s31</td><td>54.12%</td><td>0.9907</td><td>0.4931</td><td>0.8328</td></tr><tr><td>tsne-p30-pca</td><td>58.39%</td><td>0.9926</td><td>0.5067</td><td>0.8188</td></tr></tbody></table></div>
+<figure><p class="figure-hint">Scroll horizontally to explore the figure →</p><div class="figure-scroll wide" role="region" tabindex="0" aria-label="Scrollable figure"><img src="../assets/knowledge-2026-12-07/tsne-metrics.svg" alt="左：局部邻居召回与全图距离排序相关性；右：同 perplexity 不同 seed 的 45 对类中心距离。所有点都是本次实测。" loading="lazy"></div><figcaption>左：局部邻居召回与全图距离排序相关性；右：同 perplexity 不同 seed 的 45 对类中心距离。所有点都是本次实测。 <a href="../assets/knowledge-2026-12-07/tsne-metrics.svg" target="_blank" rel="noopener">Full-size figure ↗</a></figcaption></figure>
+<p>p=30 的三 seed top-10 Recall 为 58.59%–58.74%，T 为 0.9919–0.9930，而全图 ρ 为 0.4096–0.4607。<strong>一张图能有很好的局部可信度，同时只保留中等程度的全局距离排序。</strong></p>
+<p>PCA2 的近邻召回仅 11.79%，但全图 ρ=0.5824，比这里所有 t-SNE 设置都高。这符合二者目标差异：PCA 寻找保留方差的线性投影，t-SNE 优先匹配局部概率。PCA 仍没有保留全部原始几何，不能据此称它是“真地图”。</p>
+<p>p=100 时，全图 ρ 提高到约 0.49–0.50，局部 Recall 却降到约 54%；同一算法内也存在尺度取舍。PCA init 的 p30 全图 ρ=0.5067，局部 Recall=58.39%，说明初始化可改变全局组织。本例不支持“所有初始化都一样”，也不支持“PCA init 永远最佳”。</p>
+
+<h2 id="section-07">7｜一个可核对的误读：数字 0 的邻近类别变了</h2>
+<div class="table-scroll" role="region" aria-label="Scrollable data table" tabindex="0"><table><thead><tr><th>类别</th><th>64D 最近类中心</th><th>p30 seed=7</th><th>p30 seed=19</th></tr></thead><tbody><tr><td>0</td><td>9</td><td>4</td><td>5</td></tr><tr><td>4</td><td>1</td><td>1</td><td>6</td></tr><tr><td>7</td><td>8</td><td>2</td><td>1</td></tr><tr><td>9</td><td>3</td><td>3</td><td>8</td></tr></tbody></table></div>
+<p>上表以<strong>类中心</strong>为单位。p30、seed=7 与 19 对精确十邻居的保留非常接近，但 0、4、7、9 的最近类中心出现变化。数字 0 的原空间最近类是 9，二维却分别变为 4 与 5。旋转或平移无法解释这种距离排名变化。</p>
+<p>类中心只是额外诊断：一个类别可能多模态，平均点可能落在空白区；实际应继续检查样本级邻居、原图与特征来源。这里的目的不是用中心距离评价识别准确率，而是让“二维图上的最近类别可直接当语义关系”这个说法接受具体检查。</p>
+<p>还能误读什么？同类在二维里被拆成几个岛，不足以证明原数据存在独立子类；某一簇比较大，不足以证明它更分散；两团之间空白很多，也没有提供可量化的分类 margin。需要把相应结论放回原特征空间计算，并用实际样本核对。</p>
+
+<h2 id="section-08">8｜可以自己玩：改变一个变量，再看指标</h2>
+<p><a href="../assets/knowledge-2026-12-07/reproduce.zip" download>Download reproducible bundle</a> · <a href="../assets/knowledge-2026-12-07/run_experiments.py">Python source</a> · <a href="../assets/knowledge-2026-12-07/embedding_metrics.csv">All embedding metrics</a> · <a href="../assets/knowledge-2026-12-07/centroid_pairs.csv">Centroid distances</a> · <a href="../assets/knowledge-2026-12-07/class_radii.csv">Radii and nearest classes</a> · <a href="../assets/knowledge-2026-12-07/tsne-p30-s7.npy">p30 / seed7 coordinates</a>。</p>
+<pre><code>python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+python run_experiments.py --output rerun</code></pre>
+<p>离线数据和所有坐标都在包里，运行同时完成两篇文章的实验。输出的 <code>seconds</code> 仅计 <code>fit_transform</code>，不包括算指标、画图与数据读取；它不作为 CPU / GPU 性能对比。</p>
+<p>试着把 k 从 10 改成 30，观察近邻保留的尺度依赖；再把输入换成训练后特征，查清预处理与特征模型是否改变了“相近”的定义。若改成 cosine 距离，原空间近邻与可信度计算也要使用同一度量；不能只改 t-SNE 输入度量，而继续拿欧氏指标当对齐证据。</p>
+<p>一件有意思的小实验是把标签随机打乱，仅重新着色<strong>已经保存的坐标</strong>。点的位置应完全不变。这能验证标签没参与降维；但本篇没有另跑这项标签随机化试验，不把建议算作实测。</p>
+
+<h2 id="section-09">9｜怎么用才有价值：把它当检查窗口</h2>
+<p>t-SNE 适合发现候选问题：某些样本是不是混杂、离群点对应什么输入、同类有没有不同拍摄条件。发现现象后打开原图、回查原空间邻居，再用明确的统计或下游任务验收。这比从漂亮点云直接宣布模型有效更可靠。</p>
+<p>它通常没有一个固定、可直接应用到新点的 sklearn <code>transform</code>；加新样本并重新拟合，旧点也可能移动。对跨时间比较，固定数据、预处理、初始化、超参和版本；若需要稳定地映射新样本，考虑有显式映射的方法，并另做质量验证。</p>
+<p>这类离线降维不增加模型 Prefill、Decode 或端侧前向算子的工作量；开销发生在分析环节。若希望诊断真实 VLM 或端侧模型，应该用真实链路的特征和真实输入，不能用原始像素实验的数字直接外推模型表示。</p>
+<p>UMAP 等其他可视化方法也不是自动保真替代品；换算法后仍要核查其目标和邻居尺度。KL 小也不能跨不同 perplexity 直接排行，因为 P 已改变；同一设置更低的 KL，仍不等价于所有下游指标更好。</p>
+<p><strong>应该留下的直觉：</strong>二维布局是一种带目标和尺度的解释。局部抱团是有用线索，距离、面积和类别关系要回到原空间验证。本次实测同时展示了 t-SNE 的用途与边界：近邻质量明显好于 PCA2，全局距离排序却更弱。</p>
+
+<h2 id="sources">来源</h2>
+<ol>
+<li><a href="https://www.jmlr.org/papers/v9/vandermaaten08a.html">Visualizing Data using t-SNE</a>，Laurens van der Maaten / Geoffrey Hinton，JMLR 9，2008；<a href="https://www.jmlr.org/papers/volume9/vandermaaten08a/vandermaaten08a.pdf">原始 PDF</a>。§2–3、概率定义、crowding、重尾核与 Algorithm 1；本文截图为 PDF 第 9 页。</li>
+<li><a href="https://distill.pub/2016/misread-tsne/">How to Use t-SNE Effectively</a>，Wattenberg / Viégas / Johnson，Distill，2016。交互案例与 perplexity、密度、大小、簇间距离的误读。</li>
+<li><a href="https://scikit-learn.org/stable/modules/generated/sklearn.manifold.TSNE.html">scikit-learn TSNE API</a>：参数、auto learning rate、Barnes–Hut、随机状态、非凸优化与实现差异；<a href="https://github.com/scikit-learn/scikit-learn/blob/main/sklearn/manifold/_t_sne.py">实现源码</a>。</li>
+<li><a href="https://scikit-learn.org/stable/modules/generated/sklearn.manifold.trustworthiness.html">Trustworthiness 定义</a>：新增二维近邻的原空间排名惩罚；不是精确邻居召回。</li>
+<li><a href="https://scikit-learn.org/stable/modules/generated/sklearn.datasets.load_digits.html">真实 digits 子集</a>；<a href="https://archive.ics.uci.edu/dataset/80/optical+recognition+of+handwritten+digits">UCI 原始数据</a>。只验证本输入度量，没有将像素距离当作语义真值。</li>
+</ol>
+</article></main>
+<footer class="site-footer"><span>© 2026 Howie Yin</span><div class="footer-links"><a href="./">Back to archive ←</a><a href="../">Home ←</a></div></footer>
+</div></body></html>

@@ -1,0 +1,59 @@
+{
+  "python": "3.12.2 | packaged by conda-forge | (main, Feb 16 2024, 20:54:21) [Clang 16.0.6 ]",
+  "platform": "macOS-27.2.1-arm64-arm-64bit",
+  "numpy": "2.4.6",
+  "torch": "2.13.0",
+  "scipy": "1.18.0",
+  "sklearn": "1.9.1",
+  "pandas": "3.1.2",
+  "matplotlib": "3.11.1",
+  "dataset_sha256_raw_float64_then_labels_int64": "f6d9e39f37dc45d327f6db33428ee58970ccceabb2535a5c179de35886b70443",
+  "shape": [
+    1797,
+    64
+  ],
+  "device": "CPU",
+  "torch_threads": 1,
+  "adam": {
+    "seeds": [
+      7,
+      19,
+      31
+    ],
+    "decays": [
+      0,
+      0.001,
+      0.01,
+      0.1
+    ],
+    "lr": 0.001,
+    "epochs": 40,
+    "batch_size": 64,
+    "betas": [
+      0.9,
+      0.999
+    ],
+    "eps": 1e-08,
+    "decay_bias": false,
+    "split_random_state": 20261207
+  },
+  "tsne": {
+    "perplexities": [
+      5,
+      30,
+      100
+    ],
+    "seeds": [
+      7,
+      19,
+      31
+    ],
+    "max_iter": 1000,
+    "metric": "euclidean",
+    "early_exaggeration": 12,
+    "learning_rate": "auto",
+    "angle": 0.5,
+    "method": "barnes_hut",
+    "n_jobs": 1
+  }
+}

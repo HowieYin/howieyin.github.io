@@ -1,0 +1,26 @@
+[
+  {
+    "mode": "Adam",
+    "gradient": "None",
+    "max_abs_delta": 0.0,
+    "state_created": false
+  },
+  {
+    "mode": "Adam",
+    "gradient": "zero",
+    "max_abs_delta": 0.0010000020265579224,
+    "state_created": true
+  },
+  {
+    "mode": "AdamW",
+    "gradient": "None",
+    "max_abs_delta": 0.0,
+    "state_created": false
+  },
+  {
+    "mode": "AdamW",
+    "gradient": "zero",
+    "max_abs_delta": 4.351139068603516e-06,
+    "state_created": true
+  }
+]
