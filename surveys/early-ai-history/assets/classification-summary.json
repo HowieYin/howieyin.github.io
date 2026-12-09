@@ -1,0 +1,918 @@
+[
+  {
+    "dataset": "digits",
+    "model": "Logistic",
+    "seeds": [
+      13,
+      37,
+      73
+    ],
+    "n": 3,
+    "accuracy": {
+      "mean": 0.962037037037037,
+      "sample_sd": 0.011226255234242683
+    },
+    "macro_precision": {
+      "mean": 0.9638594417188769,
+      "sample_sd": 0.010157152244761117
+    },
+    "macro_recall": {
+      "mean": 0.9623008723008724,
+      "sample_sd": 0.011051908130473428
+    },
+    "macro_f1": {
+      "mean": 0.9621595509848998,
+      "sample_sd": 0.010973341440513814
+    },
+    "log_loss": {
+      "mean": 0.1939535000363306,
+      "sample_sd": 0.013888551883761516
+    },
+    "final_fit_ms": {
+      "mean": 8.139139196525017,
+      "sample_sd": 0.24371772903010752
+    },
+    "predict_batch_median_ms": {
+      "mean": 0.1267984819908937,
+      "sample_sd": 0.0025235450715334904
+    },
+    "selection_ms": {
+      "mean": 30.640694467971723,
+      "sample_sd": 3.801766433751869
+    }
+  },
+  {
+    "dataset": "digits",
+    "model": "GaussianNB",
+    "seeds": [
+      13,
+      37,
+      73
+    ],
+    "n": 3,
+    "accuracy": {
+      "mean": 0.8694444444444445,
+      "sample_sd": 0.017347216662217772
+    },
+    "macro_precision": {
+      "mean": 0.8882044434420173,
+      "sample_sd": 0.016452480684655105
+    },
+    "macro_recall": {
+      "mean": 0.8696067496067496,
+      "sample_sd": 0.01737538069436415
+    },
+    "macro_f1": {
+      "mean": 0.8714733762873795,
+      "sample_sd": 0.017678954031150503
+    },
+    "log_loss": {
+      "mean": 2.6926551894064423,
+      "sample_sd": 0.34549441432888867
+    },
+    "final_fit_ms": {
+      "mean": 0.6138610964020094,
+      "sample_sd": 0.02909833462924293
+    },
+    "predict_batch_median_ms": {
+      "mean": 0.18224321926633516,
+      "sample_sd": 0.0030724725931113037
+    },
+    "selection_ms": {
+      "mean": 3.87150002643466,
+      "sample_sd": 0.24712140477020658
+    }
+  },
+  {
+    "dataset": "digits",
+    "model": "LDA",
+    "seeds": [
+      13,
+      37,
+      73
+    ],
+    "n": 3,
+    "accuracy": {
+      "mean": 0.9472222222222223,
+      "sample_sd": 0.014698618394803272
+    },
+    "macro_precision": {
+      "mean": 0.9491359157380829,
+      "sample_sd": 0.013758166678027607
+    },
+    "macro_recall": {
+      "mean": 0.9473995423995424,
+      "sample_sd": 0.014443382150458843
+    },
+    "macro_f1": {
+      "mean": 0.9476505687224522,
+      "sample_sd": 0.014379574148546553
+    },
+    "log_loss": {
+      "mean": 0.35806830345631724,
+      "sample_sd": 0.17024219028145016
+    },
+    "final_fit_ms": {
+      "mean": 3.6705974489450455,
+      "sample_sd": 1.4583692623719502
+    },
+    "predict_batch_median_ms": {
+      "mean": 0.042145916571219764,
+      "sample_sd": 0.0012103281581714372
+    },
+    "selection_ms": {
+      "mean": 13.706513059635958,
+      "sample_sd": 8.627244844904093
+    }
+  },
+  {
+    "dataset": "digits",
+    "model": "kNN",
+    "seeds": [
+      13,
+      37,
+      73
+    ],
+    "n": 3,
+    "accuracy": {
+      "mean": 0.9722222222222222,
+      "sample_sd": 0.00962250448649373
+    },
+    "macro_precision": {
+      "mean": 0.9730507905585304,
+      "sample_sd": 0.009265596573827396
+    },
+    "macro_recall": {
+      "mean": 0.9723137423137422,
+      "sample_sd": 0.009334066075136599
+    },
+    "macro_f1": {
+      "mean": 0.972181214002914,
+      "sample_sd": 0.009567908903226396
+    },
+    "log_loss": {
+      "mean": 0.4790909444469265,
+      "sample_sd": 0.12176442956961506
+    },
+    "final_fit_ms": {
+      "mean": 0.7278891280293465,
+      "sample_sd": 0.04802085531706862
+    },
+    "predict_batch_median_ms": {
+      "mean": 0.413354408616821,
+      "sample_sd": 0.012627206373769313
+    },
+    "selection_ms": {
+      "mean": 10.105180709312359,
+      "sample_sd": 6.094882804983976
+    }
+  },
+  {
+    "dataset": "digits",
+    "model": "Perceptron",
+    "seeds": [
+      13,
+      37,
+      73
+    ],
+    "n": 3,
+    "accuracy": {
+      "mean": 0.9249999999999999,
+      "sample_sd": 0.007349309197401657
+    },
+    "macro_precision": {
+      "mean": 0.9257051212623968,
+      "sample_sd": 0.00775973723841823
+    },
+    "macro_recall": {
+      "mean": 0.9251658801658803,
+      "sample_sd": 0.007617263632363424
+    },
+    "macro_f1": {
+      "mean": 0.9247043941761968,
+      "sample_sd": 0.007805940762134308
+    },
+    "final_fit_ms": {
+      "mean": 18.455944800128538,
+      "sample_sd": 14.991584441626301
+    },
+    "predict_batch_median_ms": {
+      "mean": 0.1332013246913751,
+      "sample_sd": 0.004605988132713918
+    },
+    "selection_ms": {
+      "mean": 30.699958248684805,
+      "sample_sd": 16.312106892354237
+    }
+  },
+  {
+    "dataset": "digits",
+    "model": "CART",
+    "seeds": [
+      13,
+      37,
+      73
+    ],
+    "n": 3,
+    "accuracy": {
+      "mean": 0.8472222222222223,
+      "sample_sd": 0.014698618394803293
+    },
+    "macro_precision": {
+      "mean": 0.8493186477321979,
+      "sample_sd": 0.014949440541463285
+    },
+    "macro_recall": {
+      "mean": 0.8474817674817675,
+      "sample_sd": 0.014972845883729914
+    },
+    "macro_f1": {
+      "mean": 0.8470662809970332,
+      "sample_sd": 0.014785204867355897
+    },
+    "log_loss": {
+      "mean": 5.5066692677817874,
+      "sample_sd": 0.5297919067211903
+    },
+    "final_fit_ms": {
+      "mean": 8.194944510857264,
+      "sample_sd": 1.5510804726075376
+    },
+    "predict_batch_median_ms": {
+      "mean": 0.04602091697355112,
+      "sample_sd": 0.001419055964234573
+    },
+    "selection_ms": {
+      "mean": 37.7088055635492,
+      "sample_sd": 3.2104085475560704
+    }
+  },
+  {
+    "dataset": "digits",
+    "model": "RBF-SVM",
+    "seeds": [
+      13,
+      37,
+      73
+    ],
+    "n": 3,
+    "accuracy": {
+      "mean": 0.976851851851852,
+      "sample_sd": 0.011564811108145185
+    },
+    "macro_precision": {
+      "mean": 0.9773223102325269,
+      "sample_sd": 0.011168767781148923
+    },
+    "macro_recall": {
+      "mean": 0.9769183469183468,
+      "sample_sd": 0.011344478603002636
+    },
+    "macro_f1": {
+      "mean": 0.9768759236529932,
+      "sample_sd": 0.011424954481434942
+    },
+    "log_loss": {
+      "mean": 0.13685794925506997,
+      "sample_sd": 0.03253127302785018
+    },
+    "final_fit_ms": {
+      "mean": 98.213916644454,
+      "sample_sd": 12.247693373174744
+    },
+    "predict_batch_median_ms": {
+      "mean": 2.397215226665139,
+      "sample_sd": 0.07938757558483457
+    },
+    "selection_ms": {
+      "mean": 441.34483315671486,
+      "sample_sd": 9.543880970191715
+    }
+  },
+  {
+    "dataset": "digits",
+    "model": "RandomForest",
+    "seeds": [
+      13,
+      37,
+      73
+    ],
+    "n": 3,
+    "accuracy": {
+      "mean": 0.9675925925925926,
+      "sample_sd": 0.0042431256434776144
+    },
+    "macro_precision": {
+      "mean": 0.9691777403041845,
+      "sample_sd": 0.004225078680860577
+    },
+    "macro_recall": {
+      "mean": 0.9676004576004575,
+      "sample_sd": 0.004084718485288559
+    },
+    "macro_f1": {
+      "mean": 0.9676477250395276,
+      "sample_sd": 0.004275427403056671
+    },
+    "log_loss": {
+      "mean": 0.3438266381376969,
+      "sample_sd": 0.01790651272225729
+    },
+    "final_fit_ms": {
+      "mean": 117.75119431937735,
+      "sample_sd": 2.9058552559415003
+    },
+    "predict_batch_median_ms": {
+      "mean": 2.00611826342841,
+      "sample_sd": 0.10387989790773888
+    },
+    "selection_ms": {
+      "mean": 1228.3891805758078,
+      "sample_sd": 36.58222643127934
+    }
+  },
+  {
+    "dataset": "digits",
+    "model": "AdaBoost",
+    "seeds": [
+      13,
+      37,
+      73
+    ],
+    "n": 3,
+    "accuracy": {
+      "mean": 0.7833333333333333,
+      "sample_sd": 0.02777777777777779
+    },
+    "macro_precision": {
+      "mean": 0.8174523546726976,
+      "sample_sd": 0.03197211048144638
+    },
+    "macro_recall": {
+      "mean": 0.7836157586157585,
+      "sample_sd": 0.027447670926168795
+    },
+    "macro_f1": {
+      "mean": 0.7853330968844565,
+      "sample_sd": 0.025653664363473806
+    },
+    "log_loss": {
+      "mean": 2.2928981428802198,
+      "sample_sd": 0.00013493410810176863
+    },
+    "final_fit_ms": {
+      "mean": 137.68759742379189,
+      "sample_sd": 4.535125106714353
+    },
+    "predict_batch_median_ms": {
+      "mean": 4.989049009357889,
+      "sample_sd": 0.10930037827113565
+    },
+    "selection_ms": {
+      "mean": 432.8621947206557,
+      "sample_sd": 14.4480512505663
+    }
+  },
+  {
+    "dataset": "digits",
+    "model": "GradientBoost",
+    "seeds": [
+      13,
+      37,
+      73
+    ],
+    "n": 3,
+    "accuracy": {
+      "mean": 0.950925925925926,
+      "sample_sd": 0.012525693757841386
+    },
+    "macro_precision": {
+      "mean": 0.9528932614717558,
+      "sample_sd": 0.011071028473883282
+    },
+    "macro_recall": {
+      "mean": 0.951106106106106,
+      "sample_sd": 0.012675793276256345
+    },
+    "macro_f1": {
+      "mean": 0.9509821962372399,
+      "sample_sd": 0.012487510674652794
+    },
+    "log_loss": {
+      "mean": 0.1593974506921424,
+      "sample_sd": 0.04773287587016782
+    },
+    "final_fit_ms": {
+      "mean": 2861.9672916829586,
+      "sample_sd": 27.22320322858169
+    },
+    "predict_batch_median_ms": {
+      "mean": 1.0483403069277604,
+      "sample_sd": 0.061543876184742205
+    },
+    "selection_ms": {
+      "mean": 7844.53025010104,
+      "sample_sd": 121.80094756110012
+    }
+  },
+  {
+    "dataset": "digits",
+    "model": "MLP-64",
+    "seeds": [
+      13,
+      37,
+      73
+    ],
+    "n": 3,
+    "accuracy": {
+      "mean": 0.9490740740740741,
+      "sample_sd": 0.010516496936667199
+    },
+    "macro_precision": {
+      "mean": 0.9506141675955918,
+      "sample_sd": 0.009895391629825192
+    },
+    "macro_recall": {
+      "mean": 0.9492513942513942,
+      "sample_sd": 0.010464802028114516
+    },
+    "macro_f1": {
+      "mean": 0.9492294831558269,
+      "sample_sd": 0.010596743378024274
+    },
+    "log_loss": {
+      "mean": 0.21333958126664332,
+      "sample_sd": 0.05040783793766897
+    },
+    "final_fit_ms": {
+      "mean": 111.31019440169136,
+      "sample_sd": 10.306501550985244
+    },
+    "predict_batch_median_ms": {
+      "mean": 0.15887493888537088,
+      "sample_sd": 0.00445696301709166
+    },
+    "selection_ms": {
+      "mean": 225.10565274084607,
+      "sample_sd": 23.94713885051692
+    }
+  },
+  {
+    "dataset": "breast-cancer",
+    "model": "Logistic",
+    "seeds": [
+      13,
+      37,
+      73
+    ],
+    "n": 3,
+    "accuracy": {
+      "mean": 0.9736842105263158,
+      "sample_sd": 0.023208344833899927
+    },
+    "macro_precision": {
+      "mean": 0.9758083425891645,
+      "sample_sd": 0.024348185363171772
+    },
+    "macro_recall": {
+      "mean": 0.9677771625446043,
+      "sample_sd": 0.025988927748967914
+    },
+    "macro_f1": {
+      "mean": 0.9715150367813482,
+      "sample_sd": 0.02524929959294569
+    },
+    "log_loss": {
+      "mean": 0.11639196435001781,
+      "sample_sd": 0.05297728848107457
+    },
+    "final_fit_ms": {
+      "mean": 1.232180589189132,
+      "sample_sd": 0.014490761456075078
+    },
+    "predict_batch_median_ms": {
+      "mean": 0.122506869956851,
+      "sample_sd": 0.003751187190278343
+    },
+    "selection_ms": {
+      "mean": 7.417666881034772,
+      "sample_sd": 0.3471341145650037
+    }
+  },
+  {
+    "dataset": "breast-cancer",
+    "model": "GaussianNB",
+    "seeds": [
+      13,
+      37,
+      73
+    ],
+    "n": 3,
+    "accuracy": {
+      "mean": 0.8976608187134504,
+      "sample_sd": 0.013399344137297759
+    },
+    "macro_precision": {
+      "mean": 0.8938758001258001,
+      "sample_sd": 0.023847234915806932
+    },
+    "macro_recall": {
+      "mean": 0.8909487285469925,
+      "sample_sd": 0.0008809380568864955
+    },
+    "macro_f1": {
+      "mean": 0.8905564375579509,
+      "sample_sd": 0.010948901777670758
+    },
+    "log_loss": {
+      "mean": 1.288460089020749,
+      "sample_sd": 0.2687249682266674
+    },
+    "final_fit_ms": {
+      "mean": 0.24908346434434256,
+      "sample_sd": 0.01013734395123674
+    },
+    "predict_batch_median_ms": {
+      "mean": 0.05247203322748343,
+      "sample_sd": 0.0010179091148762604
+    },
+    "selection_ms": {
+      "mean": 2.1026946293811,
+      "sample_sd": 0.18685267766926678
+    }
+  },
+  {
+    "dataset": "breast-cancer",
+    "model": "LDA",
+    "seeds": [
+      13,
+      37,
+      73
+    ],
+    "n": 3,
+    "accuracy": {
+      "mean": 0.9532163742690059,
+      "sample_sd": 0.013399344137297759
+    },
+    "macro_precision": {
+      "mean": 0.9631807854592666,
+      "sample_sd": 0.009116228575763103
+    },
+    "macro_recall": {
+      "mean": 0.9385305155653993,
+      "sample_sd": 0.019357919454287945
+    },
+    "macro_f1": {
+      "mean": 0.9484689241023522,
+      "sample_sd": 0.015597705606120577
+    },
+    "log_loss": {
+      "mean": 0.12236041404625227,
+      "sample_sd": 0.022466243208651867
+    },
+    "final_fit_ms": {
+      "mean": 0.7908749394118786,
+      "sample_sd": 0.30833509961946143
+    },
+    "predict_batch_median_ms": {
+      "mean": 0.03846532975633939,
+      "sample_sd": 0.003113883994800678
+    },
+    "selection_ms": {
+      "mean": 3.6392916614810624,
+      "sample_sd": 0.7946816408646874
+    }
+  },
+  {
+    "dataset": "breast-cancer",
+    "model": "kNN",
+    "seeds": [
+      13,
+      37,
+      73
+    ],
+    "n": 3,
+    "accuracy": {
+      "mean": 0.9385964912280702,
+      "sample_sd": 0.023208344833899927
+    },
+    "macro_precision": {
+      "mean": 0.9443231571908042,
+      "sample_sd": 0.015732511726274465
+    },
+    "macro_recall": {
+      "mean": 0.9252703993123252,
+      "sample_sd": 0.034117621272767434
+    },
+    "macro_f1": {
+      "mean": 0.9324687697293367,
+      "sample_sd": 0.027367419877306343
+    },
+    "log_loss": {
+      "mean": 0.5215192110027181,
+      "sample_sd": 0.36611286447855035
+    },
+    "final_fit_ms": {
+      "mean": 0.4194999734560649,
+      "sample_sd": 0.058578781023973375
+    },
+    "predict_batch_median_ms": {
+      "mean": 0.2854099341978629,
+      "sample_sd": 0.02352501092972962
+    },
+    "selection_ms": {
+      "mean": 3.735250017295281,
+      "sample_sd": 0.7158492474670074
+    }
+  },
+  {
+    "dataset": "breast-cancer",
+    "model": "Perceptron",
+    "seeds": [
+      13,
+      37,
+      73
+    ],
+    "n": 3,
+    "accuracy": {
+      "mean": 0.9239766081871346,
+      "sample_sd": 0.018260228065492386
+    },
+    "macro_precision": {
+      "mean": 0.9157545330610516,
+      "sample_sd": 0.019574448125304397
+    },
+    "macro_recall": {
+      "mean": 0.9251725902356429,
+      "sample_sd": 0.021329743792957365
+    },
+    "macro_f1": {
+      "mean": 0.9195293920645332,
+      "sample_sd": 0.019515079018200314
+    },
+    "final_fit_ms": {
+      "mean": 0.7291943766176701,
+      "sample_sd": 0.16127544240743039
+    },
+    "predict_batch_median_ms": {
+      "mean": 0.12597915095587572,
+      "sample_sd": 0.00482416292939289
+    },
+    "selection_ms": {
+      "mean": 3.6250275249282518,
+      "sample_sd": 0.6289557282562482
+    }
+  },
+  {
+    "dataset": "breast-cancer",
+    "model": "CART",
+    "seeds": [
+      13,
+      37,
+      73
+    ],
+    "n": 3,
+    "accuracy": {
+      "mean": 0.8976608187134504,
+      "sample_sd": 0.02679868827459553
+    },
+    "macro_precision": {
+      "mean": 0.8941802034495728,
+      "sample_sd": 0.03163991589504962
+    },
+    "macro_recall": {
+      "mean": 0.887826420192126,
+      "sample_sd": 0.023170282065148762
+    },
+    "macro_f1": {
+      "mean": 0.8899963824917894,
+      "sample_sd": 0.02665755840452212
+    },
+    "log_loss": {
+      "mean": 2.4762778937936742,
+      "sample_sd": 0.9152038239565381
+    },
+    "final_fit_ms": {
+      "mean": 2.155513968318701,
+      "sample_sd": 0.2475709257944213
+    },
+    "predict_batch_median_ms": {
+      "mean": 0.04438202207287153,
+      "sample_sd": 0.00022953728399337556
+    },
+    "selection_ms": {
+      "mean": 17.574305646121502,
+      "sample_sd": 1.2048723999129172
+    }
+  },
+  {
+    "dataset": "breast-cancer",
+    "model": "RBF-SVM",
+    "seeds": [
+      13,
+      37,
+      73
+    ],
+    "n": 3,
+    "accuracy": {
+      "mean": 0.9707602339181287,
+      "sample_sd": 0.018260228065492386
+    },
+    "macro_precision": {
+      "mean": 0.9703093014193916,
+      "sample_sd": 0.016997807780371934
+    },
+    "macro_recall": {
+      "mean": 0.9668986139056562,
+      "sample_sd": 0.02283342111931263
+    },
+    "macro_f1": {
+      "mean": 0.9684186796649857,
+      "sample_sd": 0.01985110686635774
+    },
+    "log_loss": {
+      "mean": 0.10070396444913422,
+      "sample_sd": 0.014632653795507532
+    },
+    "final_fit_ms": {
+      "mean": 3.821458201855421,
+      "sample_sd": 0.8538169914901755
+    },
+    "predict_batch_median_ms": {
+      "mean": 0.32591687825818855,
+      "sample_sd": 0.07259787049653627
+    },
+    "selection_ms": {
+      "mean": 19.945319276303053,
+      "sample_sd": 0.19669676432743374
+    }
+  },
+  {
+    "dataset": "breast-cancer",
+    "model": "RandomForest",
+    "seeds": [
+      13,
+      37,
+      73
+    ],
+    "n": 3,
+    "accuracy": {
+      "mean": 0.9269005847953217,
+      "sample_sd": 0.01339934413729782
+    },
+    "macro_precision": {
+      "mean": 0.9216561248541666,
+      "sample_sd": 0.016039136226757227
+    },
+    "macro_recall": {
+      "mean": 0.9224618815390189,
+      "sample_sd": 0.010324291199481654
+    },
+    "macro_f1": {
+      "mean": 0.9219213671124763,
+      "sample_sd": 0.01331702013741891
+    },
+    "log_loss": {
+      "mean": 0.2767338061697107,
+      "sample_sd": 0.14900573176360465
+    },
+    "final_fit_ms": {
+      "mean": 65.7830558096369,
+      "sample_sd": 3.9824042002911075
+    },
+    "predict_batch_median_ms": {
+      "mean": 1.8947914553185303,
+      "sample_sd": 0.024109824444459367
+    },
+    "selection_ms": {
+      "mean": 461.310097326835,
+      "sample_sd": 27.286891548862982
+    }
+  },
+  {
+    "dataset": "breast-cancer",
+    "model": "AdaBoost",
+    "seeds": [
+      13,
+      37,
+      73
+    ],
+    "n": 3,
+    "accuracy": {
+      "mean": 0.9473684210526315,
+      "sample_sd": 0.023208344833899927
+    },
+    "macro_precision": {
+      "mean": 0.9448981422496653,
+      "sample_sd": 0.02448049677419483
+    },
+    "macro_recall": {
+      "mean": 0.941918305699832,
+      "sample_sd": 0.026037396277472306
+    },
+    "macro_f1": {
+      "mean": 0.9433488225125674,
+      "sample_sd": 0.0252702439208896
+    },
+    "log_loss": {
+      "mean": 0.38364696090922834,
+      "sample_sd": 0.047434105265729005
+    },
+    "final_fit_ms": {
+      "mean": 96.69937519356608,
+      "sample_sd": 21.000159974756247
+    },
+    "predict_batch_median_ms": {
+      "mean": 4.093493179728587,
+      "sample_sd": 1.3984028346816975
+    },
+    "selection_ms": {
+      "mean": 355.55013874545693,
+      "sample_sd": 6.536081316632443
+    }
+  },
+  {
+    "dataset": "breast-cancer",
+    "model": "GradientBoost",
+    "seeds": [
+      13,
+      37,
+      73
+    ],
+    "n": 3,
+    "accuracy": {
+      "mean": 0.9298245614035089,
+      "sample_sd": 0.00877192982456143
+    },
+    "macro_precision": {
+      "mean": 0.9281174156174158,
+      "sample_sd": 0.013217802330591033
+    },
+    "macro_recall": {
+      "mean": 0.9215024210725161,
+      "sample_sd": 0.004456268334179799
+    },
+    "macro_f1": {
+      "mean": 0.9243879400067866,
+      "sample_sd": 0.008324243961153681
+    },
+    "log_loss": {
+      "mean": 0.22202893588178343,
+      "sample_sd": 0.042912391920752684
+    },
+    "final_fit_ms": {
+      "mean": 145.4157082674404,
+      "sample_sd": 62.89661723607821
+    },
+    "predict_batch_median_ms": {
+      "mean": 0.14209747314453125,
+      "sample_sd": 0.015135276286372767
+    },
+    "selection_ms": {
+      "mean": 509.2116945112745,
+      "sample_sd": 6.089877804938472
+    }
+  },
+  {
+    "dataset": "breast-cancer",
+    "model": "MLP-64",
+    "seeds": [
+      13,
+      37,
+      73
+    ],
+    "n": 3,
+    "accuracy": {
+      "mean": 0.8859649122807017,
+      "sample_sd": 0.04884003827043877
+    },
+    "macro_precision": {
+      "mean": 0.880052606558515,
+      "sample_sd": 0.05412405381303666
+    },
+    "macro_recall": {
+      "mean": 0.8785456061086588,
+      "sample_sd": 0.04601288783241165
+    },
+    "macro_f1": {
+      "mean": 0.8782306402310868,
+      "sample_sd": 0.050492104745530175
+    },
+    "log_loss": {
+      "mean": 0.29031825050025617,
+      "sample_sd": 0.12991787182689166
+    },
+    "final_fit_ms": {
+      "mean": 17.17558316886425,
+      "sample_sd": 1.8049754155074171
+    },
+    "predict_batch_median_ms": {
+      "mean": 0.14585404035945734,
+      "sample_sd": 0.005969903608185271
+    },
+    "selection_ms": {
+      "mean": 39.22133380547166,
+      "sample_sd": 5.6241546923844075
+    }
+  }
+]

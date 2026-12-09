@@ -1,0 +1,44 @@
+{
+  "identity": "Analytical toy control, not dataset evidence",
+  "W": [
+    [
+      0.0,
+      1.0
+    ],
+    [
+      1.0,
+      0.0
+    ]
+  ],
+  "initial": [
+    1,
+    -1
+  ],
+  "results": {
+    "asynchronous": {
+      "final": [
+        1,
+        1
+      ],
+      "trace": [
+        1.0,
+        -1.0
+      ],
+      "status": "fixed",
+      "sweeps": 2
+    },
+    "synchronous": {
+      "final": [
+        1,
+        -1
+      ],
+      "trace": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "status": "cycle-2",
+      "sweeps": 2
+    }
+  }
+}

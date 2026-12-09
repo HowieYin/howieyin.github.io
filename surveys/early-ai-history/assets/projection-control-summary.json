@@ -1,0 +1,128 @@
+[
+  {
+    "count": 3,
+    "noise": 0,
+    "method": "Hebbian",
+    "n": 225,
+    "exact_recovery": 0.7777777777777778
+  },
+  {
+    "count": 3,
+    "noise": 0,
+    "method": "Projection",
+    "n": 225,
+    "exact_recovery": 1.0
+  },
+  {
+    "count": 3,
+    "noise": 0.2,
+    "method": "Hebbian",
+    "n": 225,
+    "exact_recovery": 0.6133333333333333
+  },
+  {
+    "count": 3,
+    "noise": 0.2,
+    "method": "Projection",
+    "n": 225,
+    "exact_recovery": 0.9955555555555555
+  },
+  {
+    "count": 3,
+    "noise": 0.4,
+    "method": "Hebbian",
+    "n": 225,
+    "exact_recovery": 0.36444444444444446
+  },
+  {
+    "count": 3,
+    "noise": 0.4,
+    "method": "Projection",
+    "n": 225,
+    "exact_recovery": 0.5466666666666666
+  },
+  {
+    "count": 6,
+    "noise": 0,
+    "method": "Hebbian",
+    "n": 450,
+    "exact_recovery": 0.0
+  },
+  {
+    "count": 6,
+    "noise": 0,
+    "method": "Projection",
+    "n": 450,
+    "exact_recovery": 1.0
+  },
+  {
+    "count": 6,
+    "noise": 0.2,
+    "method": "Hebbian",
+    "n": 450,
+    "exact_recovery": 0.0
+  },
+  {
+    "count": 6,
+    "noise": 0.2,
+    "method": "Projection",
+    "n": 450,
+    "exact_recovery": 0.9755555555555555
+  },
+  {
+    "count": 6,
+    "noise": 0.4,
+    "method": "Hebbian",
+    "n": 450,
+    "exact_recovery": 0.0
+  },
+  {
+    "count": 6,
+    "noise": 0.4,
+    "method": "Projection",
+    "n": 450,
+    "exact_recovery": 0.26222222222222225
+  },
+  {
+    "count": 10,
+    "noise": 0,
+    "method": "Hebbian",
+    "n": 750,
+    "exact_recovery": 0.0
+  },
+  {
+    "count": 10,
+    "noise": 0,
+    "method": "Projection",
+    "n": 750,
+    "exact_recovery": 1.0
+  },
+  {
+    "count": 10,
+    "noise": 0.2,
+    "method": "Hebbian",
+    "n": 750,
+    "exact_recovery": 0.0
+  },
+  {
+    "count": 10,
+    "noise": 0.2,
+    "method": "Projection",
+    "n": 750,
+    "exact_recovery": 0.8306666666666667
+  },
+  {
+    "count": 10,
+    "noise": 0.4,
+    "method": "Hebbian",
+    "n": 750,
+    "exact_recovery": 0.0
+  },
+  {
+    "count": 10,
+    "noise": 0.4,
+    "method": "Projection",
+    "n": 750,
+    "exact_recovery": 0.09866666666666667
+  }
+]

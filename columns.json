@@ -205,6 +205,13 @@
       "readLabel": "Read the survey",
       "articles": [
         {
+          "title": "AI 早期发展史：逻辑、概率与学习",
+          "path": "surveys/early-ai-history/index.html",
+          "date": "2026-12-09",
+          "description": "From symbolic search and Bayesian reasoning to Hopfield memory, decision trees, SVMs, random forests and deep learning. 42 primary sources, 94 original figures, four diagrams, 66 fitted classifiers and measured memory-recovery experiments with a complete reproduction bundle.",
+          "topic": "AI history & classical learning"
+        },
+        {
           "title": "RNN 模型综述：从递归骨干到语言、语音、OCR、时序与视觉任务",
           "path": "surveys/rnn-backbones-tasks/index.html",
           "date": "2026-11-23",
