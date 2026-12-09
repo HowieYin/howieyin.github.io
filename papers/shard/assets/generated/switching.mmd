@@ -1,0 +1,13 @@
+sequenceDiagram
+  participant A as Application / Policy
+  participant M as FileDeltaManager
+  participant F as Delta file
+  participant R as PyTorch model
+  A->>M: move_to(target)
+  loop 每一个相邻档位
+    M->>F: seek(offset) + deserialize chunk
+    F-->>M: up 参数块 / down 目标尺寸
+    M->>R: up uses pad / cat / copy, down uses slice view
+  end
+  M-->>A: 同一模型对象，目标档位
+  Note over A,R: 在 forward 安全边界切换；没有内置 controller

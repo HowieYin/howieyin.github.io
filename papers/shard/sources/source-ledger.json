@@ -1,0 +1,191 @@
+{
+  "reading_date": "2026-12-09",
+  "paper": "2612.11081v1",
+  "code_commit": "eebad6d7f694a82cd6ab38957ab50e3163186cb7",
+  "source": "https://arxiv.org/html/2612.11081v1",
+  "html_original_sha256": "973b8d1ee9112a547bc3e1d080a068304933d1f534390f3e97fd3cc4d0af9451",
+  "html_archive_transformation": "Trailing line whitespace removed for repository checks; primary PDF and vector figure PDFs unchanged",
+  "figures": [
+    {
+      "figure": 1,
+      "panel": "head_aware_sharding",
+      "source": "arXiv source Images/head_aware_sharding.pdf",
+      "sha256": "8ba4fee7b6d96d1155b41f4989a77558e2402459eda0ff3438f07df0e971ff2e",
+      "conversion": "PyMuPDF vector SVG, text outlines; PNG for Feishu"
+    },
+    {
+      "figure": 1,
+      "panel": "slimmable_slicing",
+      "source": "arXiv source Images/slimmable_slicing.pdf",
+      "sha256": "c96e5b7a6bb0be9f6e763ed7585dd4765a1a45fa9f2882b57a6ceef8a9528ced",
+      "conversion": "PyMuPDF vector SVG, text outlines; PNG for Feishu"
+    },
+    {
+      "figure": 2,
+      "panel": "deltas",
+      "source": "arXiv source Images/deltas.pdf",
+      "sha256": "f8cb2cf399a9fe4d67bdc3a5b3b8fefdd5e61e331ceca44d0e05a96b4fd7e551",
+      "conversion": "PyMuPDF vector SVG, text outlines; PNG for Feishu"
+    },
+    {
+      "figure": 3,
+      "panel": "ablation_levels_flops",
+      "source": "arXiv source Images/ablation_levels_flops.pdf",
+      "sha256": "1764bad0fd027c7a7fdf2d8ac86abc7daa7090bbade18d5252bde5ef06c87eb4",
+      "conversion": "PyMuPDF vector SVG, text outlines; PNG for Feishu"
+    },
+    {
+      "figure": 3,
+      "panel": "accuracy_comparison_SOTA",
+      "source": "arXiv source Images/accuracy_comparison_SOTA.pdf",
+      "sha256": "71b804c19dcab4d04d0bdc4a5cc6fdb9d201a21c9fb7d713ec75f35e12875a79",
+      "conversion": "PyMuPDF vector SVG, text outlines; PNG for Feishu"
+    },
+    {
+      "figure": 4,
+      "panel": "latency_flops_comparison_orin",
+      "source": "arXiv source Images/latency_flops_comparison_orin.pdf",
+      "sha256": "70071958f435541f22c836d8e7b6d18cb7f37a2eb99e75289967b6577fbcddf0",
+      "conversion": "PyMuPDF vector SVG, text outlines; PNG for Feishu"
+    },
+    {
+      "figure": 5,
+      "panel": "power_mW",
+      "source": "arXiv source Images/power_mW.pdf",
+      "sha256": "91bbf24e9ec69200b08a7c11bffb3346840630350e4c50e4ce285c007cfada2c",
+      "conversion": "PyMuPDF vector SVG, text outlines; PNG for Feishu"
+    },
+    {
+      "figure": 5,
+      "panel": "ram",
+      "source": "arXiv source Images/ram.pdf",
+      "sha256": "9f6fc2fc91a891c52925e2574a67bd04286fc612ed78e296b72690c6585ec889",
+      "conversion": "PyMuPDF vector SVG, text outlines; PNG for Feishu"
+    },
+    {
+      "figure": 6,
+      "panel": "segmentation",
+      "source": "arXiv source Images/segmentation.pdf",
+      "sha256": "027561d945db6d98a426e6b1480f0f40f4be66964a6b3ede1e2f606db841ea78",
+      "conversion": "PyMuPDF vector SVG, text outlines; PNG for Feishu"
+    },
+    {
+      "figure": 6,
+      "panel": "retrieval",
+      "source": "arXiv source Images/retrieval.pdf",
+      "sha256": "352294dd0fc1d6e0e8e65d85b2b597f677dadd62ee9717bf9cbb29c278d4601d",
+      "conversion": "PyMuPDF vector SVG, text outlines; PNG for Feishu"
+    },
+    {
+      "figure": 7,
+      "panel": "ablation_Head_aware_slicing",
+      "source": "arXiv source Images/ablation_Head_aware_slicing.pdf",
+      "sha256": "1b9f8a2ec72374eb62f9cac55b746cc75e36ca048bf6b234d88f8f23507f59b4",
+      "conversion": "PyMuPDF vector SVG, text outlines; PNG for Feishu"
+    }
+  ],
+  "tables": [
+    {
+      "number": 1,
+      "source": "S4.T1",
+      "retained": "Full source table: merged headers, bold, footnotes, mean±std"
+    },
+    {
+      "number": 2,
+      "source": "S4.T2",
+      "retained": "Full source table: merged headers, bold, footnotes, mean±std"
+    },
+    {
+      "number": 3,
+      "source": "S4.T3",
+      "retained": "Full source table: merged headers, bold, footnotes, mean±std"
+    }
+  ],
+  "equations": [
+    {
+      "number": 1,
+      "source": "S3.E1",
+      "latex": "\\displaystyle\\tilde{W}_{\\mathrm{qkv}}\n\\displaystyle=\\mathrm{reshape}\\!\\big(W_{\\mathrm{qkv}}^{\\mathrm{full}}\\big)\\in\\mathbb{R}^{3\\times\\mathcal{H}\\times h_{\\max}\\times D_{\\max}},"
+    },
+    {
+      "number": 2,
+      "source": "S3.E2",
+      "latex": "\\displaystyle\\tilde{W}_{\\mathrm{qkv}}^{(i)}\n\\displaystyle=\\tilde{W}_{\\mathrm{qkv}}[:,:,0{:}h_{i},0{:}D_{i}]\n\\displaystyle\\in\\mathbb{R}^{3\\times\\mathcal{H}\\times h_{i}\\times D_{i}},"
+    },
+    {
+      "number": 3,
+      "source": "S3.E3",
+      "latex": "\\displaystyle\\left[Q,K,V\\right]\n\\displaystyle=X\\,\\big(W_{\\mathrm{qkv}}^{(i)}\\big)^{\\top}\n\\displaystyle\\in\\mathbb{R}^{L\\times 3D_{i}},"
+    },
+    {
+      "number": 4,
+      "source": "S3.E4",
+      "latex": "\\displaystyle\\mathrm{head}_{j}\n\\displaystyle=\\mathrm{Softmax}\\!\\left(\\frac{Q_{j}K_{j}^{\\top}}{\\sqrt{h_{i}}}\\right)V_{j},\n\\displaystyle j=1,\\dots,\\mathcal{H},\n\\displaystyle\\mathrm{MHA}_{i}(X)\n\\displaystyle=\\mathrm{Concat}(\\mathrm{head}_{1},\\ldots,\\mathrm{head}_{\\mathcal{H}})\n\\displaystyle\\in\\mathbb{R}^{L\\times D_{i}}."
+    },
+    {
+      "number": 5,
+      "source": "S3.E5",
+      "latex": "\\displaystyle W_{1}^{(i)},b_{1}^{(i)}\n\\displaystyle=W_{1}^{\\mathrm{full}}[0{:}D_{i},0{:}M_{i}];\\;b_{1}^{\\mathrm{full}}[0{:}M_{i}]"
+    },
+    {
+      "number": 6,
+      "source": "S3.E6",
+      "latex": "\\displaystyle W_{2}^{(i)},b_{2}^{(i)}\n\\displaystyle=W_{2}^{\\mathrm{full}}[0{:}M_{i},0{:}D_{i}];\\;b_{2}^{\\mathrm{full}}[0{:}D_{i}]."
+    },
+    {
+      "number": 7,
+      "source": "S3.E7",
+      "latex": "\\displaystyle\\mathcal{L}_{w}\n\\displaystyle=(1-\\alpha)\\,\\mathcal{L}_{\\mathrm{CE}}+\\alpha\\,\\mathcal{L}_{\\mathrm{KD}},"
+    },
+    {
+      "number": 8,
+      "source": "S3.E8",
+      "latex": "\\displaystyle\\theta_{\\Delta}^{(i\\to j)}=\\theta_{\\text{full}}\\left[D_{i}:D_{j}\\right]."
+    }
+  ],
+  "limitations": [
+    "No local hardware or training reproduction",
+    "Original curve data not digitized",
+    "Code documentation storage sizes, not locally measured"
+  ],
+  "external_sources": [
+    "https://doi.org/10.1145/3840404.3848329",
+    "https://doi.org/10.48550/arXiv.2612.11081",
+    "https://arxiv.org/pdf/2612.11081v1",
+    "https://arxiv.org/abs/2612.11081v1",
+    "https://arxiv.org/html/2612.11081v1",
+    "https://github.com/sudaksh14/SHARD",
+    "https://arxiv.org/html/2612.11081v1#bib.bib34",
+    "https://arxiv.org/html/2612.11081v1#bib.bib2",
+    "https://arxiv.org/html/2612.11081v1#bib.bib34",
+    "https://github.com/sudaksh14/SHARD/blob/eebad6d7f694a82cd6ab38957ab50e3163186cb7/docs/architecture.md",
+    "https://github.com/sudaksh14/SHARD/blob/eebad6d7f694a82cd6ab38957ab50e3163186cb7/training/shard_trainer.py#L129-L159",
+    "https://github.com/sudaksh14/SHARD/blob/eebad6d7f694a82cd6ab38957ab50e3163186cb7/training/shard_trainer.py#L193-L270",
+    "https://github.com/sudaksh14/SHARD/blob/eebad6d7f694a82cd6ab38957ab50e3163186cb7/networks/level_delta_utils.py#L69-L91",
+    "https://github.com/sudaksh14/SHARD/blob/eebad6d7f694a82cd6ab38957ab50e3163186cb7/shard_modules/linear.py",
+    "https://github.com/sudaksh14/SHARD/blob/eebad6d7f694a82cd6ab38957ab50e3163186cb7/shard_modules/linear_select.py",
+    "https://github.com/sudaksh14/SHARD/blob/eebad6d7f694a82cd6ab38957ab50e3163186cb7/docs/drm.md",
+    "https://github.com/sudaksh14/SHARD/blob/eebad6d7f694a82cd6ab38957ab50e3163186cb7/utils/jetson_harness/benchmark_levels.py#L112-L165",
+    "https://github.com/sudaksh14/SHARD/blob/eebad6d7f694a82cd6ab38957ab50e3163186cb7/utils/jetson_harness/energy_stats.py#L1-L48",
+    "https://github.com/sudaksh14/SHARD/blob/eebad6d7f694a82cd6ab38957ab50e3163186cb7/scripts/evaluate_retrieval.py",
+    "https://arxiv.org/abs/1903.05134",
+    "https://arxiv.org/abs/2210.09461",
+    "https://arxiv.org/abs/2310.07707",
+    "https://arxiv.org/abs/2412.04786",
+    "https://arxiv.org/html/2609.10018",
+    "https://openaccess.thecvf.com/content/CVPR2026/html/Hojjat_ThinkingViT_Matryoshka_Thinking_Vision_Transformer_for_Elastic_Inference_CVPR_2026_paper.html",
+    "https://arxiv.org/abs/2610.02288",
+    "https://arxiv.org/abs/2612.11081v1",
+    "https://devvrit.github.io/matformer/",
+    "https://arxiv.org/pdf/2612.11081v1",
+    "https://arxiv.org/html/2612.11081v1",
+    "https://github.com/sudaksh14/SHARD/tree/eebad6d7f694a82cd6ab38957ab50e3163186cb7",
+    "https://arxiv.org/abs/1903.05134",
+    "https://arxiv.org/abs/2210.09461",
+    "https://arxiv.org/abs/2310.07707",
+    "https://arxiv.org/abs/2412.04786",
+    "https://arxiv.org/html/2609.10018",
+    "https://openaccess.thecvf.com/content/CVPR2026/html/Hojjat_ThinkingViT_Matryoshka_Thinking_Vision_Transformer_for_Elastic_Inference_CVPR_2026_paper.html",
+    "https://arxiv.org/abs/2610.02288"
+  ]
+}

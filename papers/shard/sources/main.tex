@@ -1,0 +1,427 @@
+\pdfoutput=1
+\documentclass[sigconf,nonacm]{acmart}
+
+\usepackage{amsmath,amsfonts}
+\let\Bbbk\relax
+\usepackage{amssymb}
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{subcaption}
+
+\begin{document}
+
+\title{SHARD: Sub-Transformer Harnessing for Adaptive Resource-Aware Deployment}
+
+\author{Sudaksh Kalra}
+\orcid{0009-0003-6804-8908}
+\affiliation{
+  \institution{University of Amsterdam}
+  \city{Amsterdam}
+  \country{The Netherlands}
+}
+\email{s.kalra@uva.nl}
+
+\author{Rob Bieman}
+\orcid{0009-0004-8568-9851}
+\affiliation{
+  \institution{University of Amsterdam}
+  \city{Amsterdam}
+  \country{The Netherlands}
+}
+\email{rob.bieman@student.uva.nl}
+
+\author{Dolly Sapra}
+\orcid{0000-0003-3590-0394}
+\affiliation{
+  \institution{University of Amsterdam}
+  \city{Amsterdam}
+  \country{The Netherlands}
+}
+\email{d.sapra@uva.nl}
+
+\renewcommand{\shortauthors}{Kalra et al.}
+
+\begin{abstract}
+Edge AI systems must deliver on-device inference under strict latency, energy, and memory constraints while adapting to dynamically varying resource budgets at runtime. Vision Transformers (ViTs) achieve state-of-the-art accuracy, but their fixed compute and memory demands hinder edge deployment. We propose SHARD, a sub-transformer harnessing framework that converts a \emph{pretrained} ViT into a hierarchy of nested sub-transformers for resource-aware adaptive inference. SHARD introduces \emph{Head-Aware Sharding}, which preserves all attention heads while proportionally scaling their embedding subspaces, maximizing parameter sharing without accuracy degradation. A complementary \emph{Delta Runtime Manager} enables low-overhead transitions between configurations via incremental parameter loading. On NVIDIA Jetson Orin, SHARD achieves up to 2$\times$ faster inference and 65\% lower energy per inference than existing approaches, while achieving a more favorable accuracy-FLOPs Pareto frontier. The source code is available at \url{https://github.com/sudaksh14/SHARD}.
+\end{abstract}
+
+\begin{CCSXML}
+<ccs2012>
+   <concept>
+       <concept_id>10010147.10010257</concept_id>
+       <concept_desc>Computing methodologies~Machine learning</concept_desc>
+       <concept_significance>500</concept_significance>
+   </concept>
+   <concept>
+       <concept_id>10010520.10010553</concept_id>
+       <concept_desc>Computer systems organization~Embedded and cyber-physical systems</concept_desc>
+       <concept_significance>500</concept_significance>
+   </concept>
+   <concept>
+       <concept_id>10010147.10010178.10010224</concept_id>
+       <concept_desc>Computing methodologies~Computer vision</concept_desc>
+       <concept_significance>300</concept_significance>
+   </concept>
+</ccs2012>
+\end{CCSXML}
+
+\ccsdesc[500]{Computing methodologies~Machine learning}
+\ccsdesc[500]{Computer systems organization~Embedded and cyber-physical systems}
+\ccsdesc[300]{Computing methodologies~Computer vision}
+
+\keywords{Edge AI, Adaptive Inference, Elastic Neural Networks, Vision Transformers, Network Reconfiguration, Hardware--Software Co-design}
+
+\maketitle
+
+
+
+\section{Introduction}
+Edge AI systems in healthcare, autonomous driving, and smart surveillance rely on on-device inference for low-latency, privacy-preserving intelligence, with transformers playing a central role across language~\cite{Devlin2019BERTPO}, vision~\cite{dosovitskiy_image_2021}, and multimodal tasks~\cite{Radford2021LearningTV}. Vision Transformers (ViTs)~\cite{dosovitskiy_image_2021} have become a widely used backbone for visual perception, but their large parameter counts create substantial compute and memory burdens, causing latency spikes, throttling, or instability on resource-limited edge devices~\cite{saha_vision_2025}.
+A further drawback is that existing ViTs assume a static compute environment and are unable to scale computation to the resources of the edge device. Moreover, edge systems face dynamic resource fluctuations over long deployment periods~\cite{elastoformer}, driven by energy reserves and concurrently running tasks. This accentuates the need for adaptive architectures that can align computation with on-device runtime dynamics. Storing multiple independently trained models~\cite{minakova_scenario_2022} could offer a naive workaround; however, edge devices have limited storage, and loading a complete model on every change also limits real-time adaptability due to very high model-loading overheads. Conventional compression techniques such as pruning and quantization, and transformer-specific token pruning or merging~\cite{bolya_token_2023, rao_dynamicvit_2021}, typically produce one compressed model per target budget. Such methods are useful and complementary, but they do not provide a single jointly trained model that can move across multiple operating points at runtime in response to dynamic edge environments.
+
+Adaptive neural networks address these challenges via early-exit~\cite{Bakhtiarnia2021MultiExitVT, xu_lgvit_2023} and slimmable~\cite{yu_slimmable_2018, hou_dynabert_2020} designs. Early-exit methods offer only discrete exit points, require task-specific retraining, and may lose consistency across exits due to unbalanced gradient flow. Slimmable networks~\cite{yu_slimmable_2018, yu_universally_2019} enable a model to operate at multiple widths and are more suitable for runtime adaptivity. Recently, MatFormer~\cite{matformer} and Scala~\cite{zhang_slicing_2024} introduced slimmable approaches for ViTs, but both have important limitations. MatFormer applies slimmability only to feed-forward layers, leaving Multi-Head Attention (MHA) unchanged despite its central role in ViT computation. Scala extends slimmability to all components but must be trained from scratch; when applied to a pretrained ViT, it loses accuracy even after fine-tuning, since it scales the model by removing entire attention heads. Elastoformer~\cite{elastoformer} operates on pretrained ViTs via a prune-and-grow strategy, yet its reliance on pruning whole heads also causes substantial accuracy loss at low-FLOPs configurations.
+
+
+
+
+\begin{figure}[t]
+    \centering
+    \begin{subfigure}{0.85\linewidth}
+        \centering
+        \includegraphics[width=\linewidth]{Images/head_aware_sharding.pdf}
+        \caption{Head-Aware Sharding}
+    \end{subfigure}
+
+    \begin{subfigure}{0.85\linewidth}
+        \centering
+        \includegraphics[width=\linewidth]{Images/slimmable_slicing.pdf}
+        \caption{Slimmable approaches}
+    \end{subfigure}
+
+    \caption{Head-Aware Sharding (top) vs.\ other slimmable approaches (bottom) for the MHA layer. The heads are of equal size in both scenarios; the wider heads in (a) are shown solely for improved readability.
+}
+    \label{fig:slicing_MHA}
+\end{figure}
+
+To address these limitations, we introduce \textbf{SHARD}, a framework for harnessing adaptive sub-transformers directly from a pretrained ViT with minimal training. As illustrated in Fig.~\ref{fig:slicing_MHA}(a), SHARD decomposes each transformer layer into a hierarchy of progressively scaled shards (levels $0$ to $n$), where each level constitutes a self-contained, functional \textit{sub-transformer}, yielding a spectrum of model capacities selectable at runtime. Crucially, rather than removing entire attention heads as in conventional approaches (Fig.~\ref{fig:slicing_MHA}(b)), SHARD's \textit{Head-Aware Sharding} conserves all attention heads and scales capacity by proportionally reducing their embedding subspaces. Fundamentally, the central distinction of SHARD is not that leading channels are more important, but that SHARD truncates part of every head rather than removing entire heads. This preserves the semantic diversity of pretrained heads and lowers the design-time training overhead (measured in GPU-hours) by 77--80\% relative to Scala and independent training. To support efficient on-device deployment, a lightweight \textit{Delta Runtime Manager} stores only the differential parameters between successive levels, reducing storage overheads while enabling faster runtime switching.
+
+The key contributions of this work are:
+\begin{itemize}
+    \item \textbf{SHARD}, a sub-transformer harnessing framework leveraging hierarchically nested weights for adaptive, real-time inference on resource-constrained devices.
+    \item \textbf{Head-Aware Sharding}, a novel algorithm that decomposes MHA layers into fine-grained nested sub-transformers, preserving information across all heads.
+    \item \textbf{Delta Runtime Manager (DRM)}, a lightweight \emph{runtime mechanism} that supports incremental reconfiguration of Head-Aware-Sharded models under dynamic resource conditions.
+    \item \textbf{Validation} on NVIDIA Jetson Orin, demonstrating consistent latency, energy, and memory improvements over prior adaptive approaches.
+\end{itemize}
+
+
+\section{Related Work}
+
+\paragraph{Static Compression} Pruning~\cite{li_pruning_2017}, quantization~\cite{han_deep_2016}, and neural architecture search (NAS)~\cite{li_efficientformer_2022} minimize the footprint of a single model for one fixed budget. These techniques are inherently static, and the compressed model cannot re-scale once deployed. They fail to address the runtime adaptivity targeted in this work, and covering multiple budgets would require storing and switching among several independently compressed models. They are therefore orthogonal to SHARD rather than competing alternatives: quantization or pruning can be applied within each sub-transformer level.
+
+\paragraph{Adaptive Edge Inference} Early works~\cite{sun_steppingnet_2023, han_legodnn_2021, vu_any-width_2020} realize flexible-width CNNs via pruning, while NAS-based methods~\cite{cai_once-for-all_2020, wen_adaptivenet_2023} train a supernet once and deploy selected subnetworks. Both require costly supernet training and large deployment footprints. More fundamentally, their channel-wise width reductions do not map onto transformers, where query, key, and value projections must remain dimensionally aligned across attention heads.
+
+\paragraph{Dynamic Tokens/Early Exits} Token merging or pruning~\cite{bolya_token_2023, rao_dynamicvit_2021} reduces the tokens processed in intermediate layers, while early-exit methods~\cite{Bakhtiarnia2021MultiExitVT, xu_lgvit_2023} truncate effective network depth at intermediate classifiers. Both adapt computation to input difficulty rather than device state: the full parameter set remains memory-resident, and per-input compute cannot be bounded to meet a hard latency or energy budget.
+
+\paragraph{Slimmable Networks} Slimmable networks~\cite{yu_slimmable_2018, yu_universally_2019} allow a single model to operate at multiple widths through shared parameters. MatFormer~\cite{matformer} applies Matryoshka-style nesting~\cite{10.5555/3600270.3602462} to feed-forward layers only, disrupting the canonical balance between attention and multi-layer perceptron (MLP) dimensions. Scala~\cite{zhang_slicing_2024} scales all layers via hierarchical weight sharing, but trains a supernet from scratch, and its uniform embedding truncation implicitly removes attention heads, degrading accuracy. Elastoformer~\cite{elastoformer} adapts pretrained ViTs by prune-and-grow, but head pruning erodes the learned attention representation at low FLOPs. DynaBERT~\cite{hou_dynabert_2020} offers per-layer width and depth scaling, at the cost of long supernet training and a memory footprint unsuited for resource-constrained deployment.
+
+
+
+
+
+
+
+
+\section{The SHARD Approach}
+SHARD provides a three-stage pipeline for converting a standard pretrained ViT into an adaptive network. \textbf{Head-Aware Sharding} first decomposes the model into a hierarchy of sub-transformers through fine-grained sharding of attention heads. \textbf{SHARD Training} then refines these sub-transformers using inherited pretrained weights, nested weight sharing, and progressive knowledge distillation. Finally, the \textbf{Delta Runtime Manager} streamlines SHARD deployment on edge devices.
+
+
+\subsection{Head-Aware Sharding}
+\label{sec:head_aware_slicing}
+
+We introduce \emph{Head-Aware Sharding} to preserve attention capacity when constructing hierarchical sub-transformers: ViT heads encode diverse spatial and semantic patterns and are less interchangeable than the often-sparse heads of language models~\cite{voita_analyzing_2019, saha_vision_2025}. Head-Aware Sharding shards the MHA weights along the embedding dimension such that sub-transformers are \emph{nested}: the parameters of level-$i$ form a subset of those at any level $j \geq i$ (Fig.~\ref{fig:slicing_MHA}(a)), sliced consistently across the query, key, and value projections. We emphasize that this construction does not assume the pretrained embedding dimensions are semantically ordered; rather, contiguous leading slices are a \emph{structural necessity} of weight sharing across widths, and the multi-granularity training objective (Sec.~\ref{sec:shard_training}) explicitly optimizes every prefix slice to be a fully functional representation. Avoiding importance-based re-ordering of heads or channels also preserves the pretrained weight layout, which we find critical for fast and stable convergence.
+
+\paragraph{Heads and Embedding Size}
+Let $D_{\max}$ denote the maximum embedding dimension, $\mathcal{H}$ the number of heads in the pretrained ViT, and $h_{\max} = D_{\max}/\mathcal{H}$ the maximum head dimension. Each level-$i$ sub-transformer uses a smaller embedding dimension $D_i \leq D_{\max}$ while keeping the number of heads $\mathcal{H}$ fixed; its per-head dimension $h_i = D_i/\mathcal{H} \leq h_{\max}$ shrinks with width while the head structure and indices are preserved. Let $X \in \mathbb{R}^{L \times D_i}$ denote the level-$i$ input sequence after patch embedding and positional encoding; the sequence length $L$ is fixed across levels so that adaptivity focuses purely on model capacity.
+
+\paragraph{Head-Aware Sharding of MHA Layers}
+We represent the pretrained MHA parameters as a single query-key-value (QKV) weight matrix $W_{\mathrm{qkv}}^{\mathrm{full}} \in \mathbb{R}^{3D_{\max} \times D_{\max}}$, stacking the query, key, and value projections along the output dimension, and we first reshape it into an explicit head-wise tensor
+\begin{align}
+\label{eq:reshaping_1}
+\tilde{W}_{\mathrm{qkv}}
+&= \mathrm{reshape}\!\big(W_{\mathrm{qkv}}^{\mathrm{full}}\big)
+    \in \mathbb{R}^{3 \times \mathcal{H} \times h_{\max} \times D_{\max}},
+\end{align}
+where the axes index (Q/K/V), head index, head channel, and input channel, respectively. At level $i$, Head-Aware Sharding selects a \emph{nested} sub-tensor
+\begin{align}
+\label{eq:head_aware_slicing}
+\tilde{W}_{\mathrm{qkv}}^{(i)}
+    &= \tilde{W}_{\mathrm{qkv}}[:, :, 0{:}h_i, 0{:}D_i]
+    &&\in \mathbb{R}^{3 \times \mathcal{H} \times h_i \times D_i},
+\end{align}
+which keeps all $\mathcal{H}$ heads but restricts each head to its first $h_i$ channels and the input to its first $D_i$ channels. Because $h_i \leq h_{\max}$ and $D_i \leq D_{\max}$, the shards for level $i$ are strictly contained in those of any wider level $j$: $\tilde{W}_{\mathrm{qkv}}^{(i)} \subseteq \tilde{W}_{\mathrm{qkv}}^{(j)} \subseteq \tilde{W}_{\mathrm{qkv}}$, $\forall\, i \leq j$. We then reshape $\tilde{W}_{\mathrm{qkv}}^{(i)}$ back into matrix form $W_{\mathrm{qkv}}^{(i)} \in \mathbb{R}^{3D_i \times D_i}$ and compute the QKV projections as
+\begin{align}
+\label{eq:attention}
+\left[Q,K,V\right] &= X\,\big(W_{\mathrm{qkv}}^{(i)}\big)^{\top}
+    &&\in \mathbb{R}^{L \times 3D_i},
+\end{align}
+reshaping the $3D_i$ output dimension into $(3, \mathcal{H}, h_i)$, with $D_i = \mathcal{H} \times h_i$, to recover head-wise Q, K, and V tensors. Each head $j$ receives its own blocks $(Q_j, K_j, V_j) \in \mathbb{R}^{L \times h_i}$, and the MHA output at level $i$ follows the original formulation~\cite{vaswani_attention_2023}:
+\begin{align}
+\label{eq:MHA}
+\mathrm{head}_j &= \mathrm{Softmax}\!\left(\frac{Q_j K_j^\top}{\sqrt{h_i}}\right)V_j,
+    && j = 1,\dots,\mathcal{H}, \\
+\mathrm{MHA}_i(X) &= \mathrm{Concat}(\mathrm{head}_1, \ldots, \mathrm{head}_{\mathcal{H}})
+    &&\in \mathbb{R}^{L \times D_i}. \notag
+\end{align}
+Thus, each SHARD level retains a smaller but fully functional attention module whose heads are strict subsets of the pretrained MHA, so every level starts from meaningful attention patterns, accelerating convergence during fine-tuning.
+
+\paragraph{Sharding of MLP Layers}
+MLP layers have no head decomposition. Let $r$ denote the expansion ratio (typically $r=4$), with pretrained weights $W_{1}^{\mathrm{full}} \in \mathbb{R}^{D_{\max} \times rD_{\max}}$, $W_{2}^{\mathrm{full}} \in \mathbb{R}^{rD_{\max} \times D_{\max}}$ and biases $b_{1}^{\mathrm{full}} \in \mathbb{R}^{rD_{\max}}$, $b_{2}^{\mathrm{full}} \in \mathbb{R}^{D_{\max}}$. At level $i$, with hidden dimension $M_i = r D_i$, the level-specific parameters are the top-left contiguous blocks:
+\begin{align}
+\label{eq:slicing_MLP}
+W_{1}^{(i)}, b_{1}^{(i)} &=
+W_{1}^{\mathrm{full}}[0{:}D_i,0{:}M_i];\;
+b_{1}^{\mathrm{full}}[0{:}M_i] \\
+W_{2}^{(i)}, b_{2}^{(i)} &=
+W_{2}^{\mathrm{full}}[0{:}M_i,0{:}D_i];\;
+b_{2}^{\mathrm{full}}[0{:}D_i].
+\end{align}
+Since $D_i \leq D_j$ and $M_i \leq M_j$ for $i \leq j$, the MLP parameters are likewise nested: wider levels simply extend the shared leading channels with additional rows/columns of the pretrained matrices.
+
+LayerNorm and patch embedding are treated analogously along the embedding dimension: each LayerNorm at level $i$ uses $\gamma^{(i)} = \gamma^{\mathrm{full}}[0{:}D_i]$ and $\beta^{(i)} = \beta^{\mathrm{full}}[0{:}D_i]$, and the patch-embedding projection uses $W_{\text{PE}}^{(i)} = W_{\text{PE}}^{\mathrm{full}}[0{:}D_i, :, :, :]$. The spatial resolution and number of patches remain unchanged, so all sub-transformers operate on the \emph{same} token sequence and differ only in embedding width. Formally, the \emph{level-$i$ sub-transformer} is the network induced by the parameter set $\theta^{(i)} = \{W_{\mathrm{qkv}}^{(i)}, W_{1}^{(i)}, W_{2}^{(i)}, b_{1}^{(i)}, b_{2}^{(i)}, \gamma^{(i)}, \beta^{(i)}, W_{\mathrm{PE}}^{(i)}\}$ across all layers: a structurally consistent, self-contained ViT that performs inference independently of all wider levels.
+
+\subsection{SHARD Training}
+\label{sec:shard_training}
+Since all sub-transformers share one nested parameter tensor, their weights must be optimized jointly to stay mutually aligned: each training step therefore updates multiple width levels together, as summarized in Algorithm~\ref{alg:shard_training}. We define a width list $\mathcal{W}$, which specifies the embedding dimensions of each adaptive level and thus the sequence of sub-transformers optimized jointly.
+
+\begin{algorithm}[htbp]
+\caption{SHARD Training}
+\label{alg:shard_training}
+\begin{algorithmic}[1]
+\State Initialize width list $\mathcal{W} = \{w_{\max}, \dots, w_{\min}\}$
+\For{each training iteration}
+    \State Sample mini-batch $\mathcal{B}$
+    \For{each width $w \in \mathcal{W}$}
+        \State Configure network to width $w$
+        \State Forward pass on $\mathcal{B}$ to obtain output $\hat{y}_w$
+        \State Compute loss $\mathcal{L}_{w}$
+        \State Backpropagate $\mathcal{L}_{w}$
+    \EndFor
+    \State Update shared parameters with accumulated gradients
+\EndFor
+\end{algorithmic}
+\end{algorithm}
+
+During the forward pass, the input is processed through each sub-transformer in $\mathcal{W}$ (Sec.~\ref{sec:head_aware_slicing}), producing per-width outputs $\hat{y}_w$ whose losses are accumulated and applied once to the shared parameters, ensuring coherent optimization across the hierarchy. This multi-granularity objective coherently optimizes the hierarchy so that \emph{every} prefix slice learns to be a fully functional representation, which is precisely what makes contiguous leading slices reliable. To improve narrower sub-transformers, we adopt progressive knowledge distillation~\cite{zhang_slicing_2024}: a wider model at width $w_{i}$ serves as teacher for a narrower model $w_{j}$ ($i>j$), while the largest sub-transformer ($w_{\max}$) is supervised by a pretrained teacher. Each sub-transformer is optimized with a hybrid loss combining cross-entropy $\mathcal{L}_{\mathrm{CE}}$ with a Kullback--Leibler (KL) divergence distillation term $\mathcal{L}_{\mathrm{KD}}$:
+\begin{align}
+\label{eq:loss}
+\mathcal{L}_{w}
+&= (1 - \alpha)\,\mathcal{L}_{\mathrm{CE}}
++ \alpha\,\mathcal{L}_{\mathrm{KD}},
+\end{align}
+where $\alpha\in[0,1]$ trades off task supervision against teacher-guided distillation. This progressive scheme simplifies the optimization target for smaller sub-transformers and improves their learning efficiency. Notably, the teacher is the same pretrained backbone from which SHARD is derived, so no external teacher is required and its cost is fully contained in the training budget reported in Table~\ref{tab:gpu_hours}.
+
+\subsection{Delta Runtime Manager}
+\label{deployment}
+To support efficient runtime deployment, the lightweight Delta Runtime Manager enables fast adaptation across sub-transformers on edge devices, with a deployment pipeline built on ONNX Runtime~\cite{ONNX_Runtime_developers_ONNX_Runtime_2018}. Each SHARD module exports width-specific parameter \emph{deltas}, storing only the parameter differences between two sub-transformers rather than full weight tensors:
+\begin{align}
+\label{eq:deltas}
+    \theta_{\Delta}^{(i\to j)} = \theta_{\text{full}}\left[D_i : D_j\right].
+\end{align}
+Here, $\theta_{\text{full}}$ denotes the parameters of the full-width model, and $\theta_{\Delta}^{(i\to j)}$ is the set of \emph{additional} parameters required to transition from level $i$ to level $j$ (rows, columns, and vector segments whose indices lie in $(D_i, D_j]$ along the embedding dimension). In general, DRM operates on parameter deltas; hence, its incremental loading mechanism is model-agnostic and can be applied to any adaptive architecture that features nested layers where sub-models share parameters monotonically, including general slimmable networks.
+
+Crucially, there is no runtime computational overhead or delay to generate or export these parameter deltas: delta extraction is a lightweight, one-off offline step performed during model serialization (via standard PyTorch serialization) at design time. The resulting delta blocks are directly deployed to edge storage. The smallest sub-transformer remains resident in device memory, while all higher-level deltas are stored on disk in a Torch-serialized format whose layout mirrors the sub-transformer hierarchy: an index of byte offsets is written first, followed by each delta as an independently deserializable contiguous block. Because Head-Aware Sharding preserves all heads through uniform prefix slicing, deltas form contiguous memory blocks on disk. During adaptation, DRM seeks directly to the required block offset and loads only that delta (Fig.~\ref{fig:deltas}), turning each level transition into a single small random read rather than a full-model deserialization. The per-level index and serialized deltas add only a small storage overhead (1.8~MB/3.9~MB/7.7~MB for a 5-level ViT-Ti/S/B) and remain well below 5\% across the ViT family. This overhead is amortized across all $N$ sub-transformers: each added level costs only a few MB of delta rather than a full checkpoint, avoiding the $N\times$ cost of storing $N$ independent models.
+
+
+\begin{figure}[htbp]
+\centerline{\includegraphics[width=0.9\columnwidth]{Images/deltas.pdf}}
+\caption{Delta loading and unloading.}
+\label{fig:deltas}
+\end{figure}
+
+We note that DRM is a switching \emph{mechanism} and not a runtime controller: transitions may be triggered by latency, power, memory budgets or application-level quality-of-service (QoS) policies, which are application-specific and orthogonal to this work. Once a transition is requested, DRM can execute it efficiently via delta loading/unloading.
+
+
+\section{Evaluation and Results}
+
+\subsection{Experimental Setup}
+We implement SHARD in PyTorch~\cite{paszke2019pytorch} using a pretrained DeiT-B~\cite{touvron_training_2021} backbone. SHARD training (Sec.~\ref{sec:shard_training}) is conducted on ImageNet~\cite{russakovsky_imagenet_2015} for 100 epochs with batch size 256 on $2\times$ NVIDIA RTX 6000 Ada GPUs (48\,GB each), using the LAMB optimizer~\cite{lamb} with a cosine schedule (initial LR $5\times10^{-4}$, 5-epoch linear warm-up), stochastic depth~\cite{huang_deep_2016} (drop rate 0.1), and data augmentation following~\cite{10.1007/978-3-031-20053-3_30}. DeiT-B pretrained on ImageNet-21k serves as the teacher ($\alpha = 0.5$) with the hybrid loss of Eq.~\ref{eq:loss}.
+
+\noindent\textbf{Deployment Settings:} All runtime metrics are measured on an NVIDIA Jetson Orin Nano~\cite{nvidia_jetson_orin} (8\,GB memory, Arm Cortex-A78AE CPU, embedded Ampere GPU; L4T R35.5, CUDA 11.4, PyTorch 2.1) in the 15\,W power mode at 1.51\,GHz, using ONNX Runtime 1.15.1 with FP32 precision and batch size 1 (no TensorRT~\cite{nvidia_tensorrt}). Each latency, energy, and adaptation result is averaged over 100 runs after 20 excluded warm-up inferences; the OS page cache is flushed before benchmarking, inputs are pre-allocated in GPU memory, and no disk I/O occurs in the timed loop.
+
+\subsection{Design Time}
+\label{sec:design_time}
+Table~\ref{tab:gpu_hours} reports training cost across approaches, using $2\times$ RTX 6000 Ada GPUs with batch size 256 for every run (GPU-hours $=$ $2\times$ wall-clock hours). Total train FLOPs are estimated as $3\times$ forward inference cost (one forward and two backward passes) plus teacher inference (one forward pass) for the ImageNet~\cite{russakovsky_imagenet_2015} train set (1.2\,M samples). Five FLOPs-matched independent ViTs require 100 epochs each, while Scala~\cite{zhang_slicing_2024} needs 300 epochs under its original recipe. SHARD converges within 100 epochs by leveraging pretrained weights through Head-Aware Sharding following Algorithm~\ref{alg:shard_training}, cutting design time by up to 77\% over Scala and 80\% over independent training, and at $3\times$ lower train FLOPs than Scala (19.3 vs.\ 57.9 EFLOPs). Even against Elastoformer, which also starts from a pretrained ViT (50 epochs per subnetwork), SHARD saves up to 33\% wall-clock time, despite Elastoformer's lower total train compute (10.2 EFLOPs), because its sequential prune-and-grow pipeline converges slowly due to partial gradient freezing applied at every growth step.
+
+
+\begin{table}[htbp]
+\centering
+\caption{Training cost for a 5-level adaptive ViT on $2\times$ RTX 6000 Ada
+         (1 EFLOP $= 10^{18}$ FLOPs).}
+\label{tab:gpu_hours}
+\setlength{\tabcolsep}{2.5pt}
+\begin{tabular}{lcccc}
+\toprule
+\textbf{Approach}      & \textbf{Epochs}                                                & \textbf{Train-hr}      & \textbf{GPU-hr}      & \textbf{EFLOPs}      \\ \midrule
+Independent            & 500\textsuperscript{*}                        & 500                     & 1000                  & 20.3                 \\
+Scala                  & 300                                                            & 436                     & 872                   & 57.9                 \\
+Elastoformer           & 250\textsuperscript{\dag}      & 150                     & 300                   & \textbf{10.2}        \\
+SHARD                  & \textbf{100}                                                   & \textbf{100}            & \textbf{200}          & 19.3                 \\ \bottomrule
+\multicolumn{5}{l}{\footnotesize *~100 epochs $\times$ 5 models; \dag~50 epochs $\times$ 5 subnetworks.}
+\end{tabular}
+\end{table}
+
+\subsection{Performance Evaluation}
+We first analyze sub-transformer granularity: Fig.~\ref{fig:ablation_flops} illustrates accuracy vs.\ FLOPs trade-offs for different embedding sizes ($D$) and level counts. We align the FLOPs range with the DeiT family~\cite{touvron_training_2021}, from $D=192$ (DeiT-Ti) to DeiT-B, our pretrained backbone. A 5-level setup spanning $D:384\to768$ empirically offers the best balance, providing strong accuracy gains at low FLOPs, well-distributed operating points, and minimal redundancy, and is therefore adopted throughout. Table~\ref{tab:shard} details each level. Against prior slimmable approaches (Fig.~\ref{fig:accuracy}), SHARD achieves a consistently superior accuracy--FLOPs Pareto frontier, driven by Head-Aware Sharding preserving pretrained attention structure under aggressive scaling. All comparisons use FLOPs-matched operating points; training settings differ by design, since Scala (Table~\ref{tab:gpu_hours}) and MatFormer trains from scratch while SHARD employs a pretrained network.
+
+\begin{figure}[htbp]
+    \centering
+    \begin{subfigure}{0.8\linewidth}
+        \centering
+        \includegraphics[width=\linewidth]{Images/ablation_levels_flops.pdf}
+        \caption{Granularity vs. accuracy–efficiency trade-offs; the 5-level (384 → 768) setup provides the best balance.}
+        \label{fig:ablation_flops}
+    \end{subfigure}
+
+    \begin{subfigure}{0.8\linewidth}
+        \centering
+        \includegraphics[width=\linewidth]{Images/accuracy_comparison_SOTA.pdf}
+        \caption{Accuracy vs. GFLOPs comparison with popular slimmable approaches}
+        \label{fig:accuracy}
+    \end{subfigure}
+
+    \caption{Scalability of SHARD across varying compute budgets, illustrating the impact of sub-transformer granularity and the resulting accuracy–efficiency trade-offs.}
+    \label{fig:scalability}
+\end{figure}
+
+Against early-exit ViTs on the same backbone, LGViT~\cite{xu_lgvit_2023} attains 81.7\% at an \emph{average} 10.9 GFLOPs, whereas SHARD reaches 82.25\% at a \emph{deterministic} 10.06 GFLOPs. Early exiting further keeps the full backbone plus exit heads memory-resident (102M vs.\ 86M parameters), adapting average latency only, with no memory or energy scaling and no hard compute budget. Our Head-Aware Sharding approach is purely architectural and orthogonal to token merging approaches. Token merging could be complemented with our nested channel hierarchy, which we leave as future work.
+
+\begin{table}[htbp]
+\centering
+\caption{SHARD levels vs.\ reported early-exit ViTs\textsuperscript{\dag}
+         (DeiT-B backbone, ImageNet-1k).}
+\label{tab:shard}
+\begin{tabular}{lccc}
+\toprule
+\textbf{Config} & \textbf{Params (M)} & \textbf{GFLOPs} & \textbf{Acc (\%)} \\
+\midrule
+SHARD-384 & 22.05 & 4.62  & 80.39 \\
+SHARD-480 & 34.20 & 7.08  & 81.48 \\
+SHARD-576 & 49.00 & 10.06 & 82.25 \\
+SHARD-672 & 66.46 & 13.56 & 82.61 \\
+SHARD-768 & 86.57 & 17.59 & 83.03 \\
+\midrule
+LGViT~\cite{xu_lgvit_2023}  & 102 & 10.90\textsuperscript{*} & 81.7 \\
+ViT-EE~\cite{Bakhtiarnia2021MultiExitVT} & 93 & 13.28\textsuperscript{*} & 80.5 \\
+\bottomrule
+\multicolumn{4}{l}{\footnotesize \dag~reported in~\cite{xu_lgvit_2023}; *~average, input-dependent FLOPs.}\\
+\end{tabular}
+\end{table}
+
+\begin{table*}[t]
+\centering
+\caption{Energy per inference (mean~$\pm$~std over 100 runs, in mJ) on Jetson Orin. The last columns report the average and maximum energy savings relative to the Original pretrained baseline ($485.3 \pm 22.9$~mJ).}
+\label{tab:energy}
+\setlength{\tabcolsep}{6pt}
+\renewcommand{\arraystretch}{1.0}
+
+\begin{tabular}{lcccccccc}
+\toprule
+\textbf{Approach} & \multicolumn{6}{c}{\textbf{Energy per Inference in mJ (GFLOPs)}} & \textbf{Avg} & \textbf{Max} \\
+\cmidrule(lr){2-7}
+ & \textbf{Level 0} & \textbf{Level 1} & \textbf{Level 2} & \textbf{Level 3} & \textbf{Level 4} & \textbf{Avg} & \textbf{Saving (\%)} & \textbf{Saving (\%)} \\
+ & (4.62) & (7.08) & (10.06) & (13.56) & (17.59) &  &  &  \\
+\midrule
+Original     & --                        & --                        & --                        & --                        & $485.3 \pm 22.9$          & 485.3          & --    & --    \\
+Independent  & $150.2 \pm 34.1$          & $209.1 \pm 8.6$           & $301.2 \pm 59.1$          & $388.2 \pm 15.4$          & $475.7 \pm 24.8$          & 304.9          & 37.1  & 69.1  \\
+Scala        & $162.6 \pm 47.1$          & $210.0 \pm 8.2$           & $293.3 \pm 12.4$          & $401.8 \pm 20.0$          & $515.7 \pm 98.8$          & 316.7          & 34.7  & 66.5  \\
+SHARD\textsuperscript{*}        & $\mathbf{103.2 \pm 15.9}$ & $\mathbf{134.4 \pm 15.7}$ & $\mathbf{164.3 \pm 5.8}$  & $\mathbf{218.5 \pm 34.0}$ & $\mathbf{225.2 \pm 36.5}$ & \textbf{169.1} & \textbf{65.1} & \textbf{78.7} \\
+\bottomrule
+\multicolumn{9}{l}{\footnotesize *~SHARD natively supports ONNX Runtime static graphs for deployment.}\\
+\end{tabular}
+\end{table*}
+
+\subsection{Inference Latency Evaluation}
+\label{sec:latency_eval}
+We profile the inference latency of all sub-transformer levels on Jetson Orin (Fig.~\ref{fig:latency}). SHARD achieves up to $2.07\times$ speedup, primarily due to efficient deployment and reduced parameter allocation, and keeps latency at or below $\sim$35 ms across all configurations, suitable for real-time edge vision pipelines at interactive frame rates. SHARD explicitly targets edge deployment, and its runtime efficiency is a deliberate design choice rather than an implementation artifact: because each level is a self-contained, static sub-transformer, every operating point exports directly into an inference-optimized graph (via ONNX Runtime~\cite{ONNX_Runtime_developers_ONNX_Runtime_2018}), and incurs no runtime graph manipulation. Dynamic slicing approaches, by contrast, cannot exploit static-graph optimization, a property that is decisive for latency-critical edge systems.
+
+\begin{figure}[htbp]
+\centerline{\includegraphics[width=0.85\columnwidth]{Images/latency_flops_comparison_orin.pdf}}
+\caption{Inference latency on Jetson Orin.}
+\label{fig:latency}
+\end{figure}
+
+
+\subsection{Power, Energy, and Memory Tradeoffs}
+\label{sec:power_eval}
+To showcase resource-adaptive behavior, we profile power consumption per inference for each sub-transformer (Fig.~\ref{fig:power_util}) under a streaming vision workload (batch size 1), with the system dynamically transitioning from the smallest to the largest configuration. Transitions across operating points are smooth and stable, with only a transient power increase while DRM incrementally loads parameter deltas from storage; this overhead is short-lived (19.9 ms on average, Sec.~\ref{sec:adaptation_latency}) and does not impact steady-state inference, letting the system respond to bottlenecks while maintaining QoS.
+
+\begin{figure}[htbp]
+\centering
+\begin{subfigure}{0.85\linewidth}
+    \centering
+    \includegraphics[width=\linewidth]{Images/power_mW.pdf}
+    \caption{Power averaged per inference}
+    \label{fig:power_util}
+\end{subfigure}
+\hfill
+\begin{subfigure}{0.85\linewidth}
+    \centering
+    \includegraphics[width=\linewidth]{Images/ram.pdf}
+    \caption{Memory utilization per level}
+    \label{fig:memory_util}
+\end{subfigure}
+\caption{Power (a) and memory (b) utilization measured on Jetson Orin per sub-transformer level for each approach. DeiT-B always runs on max FLOPs.}
+\label{fig:power_mem}
+\end{figure}
+
+Energy per inference is a more relevant metric for hardware-aware design. Under steady-state single-image inference, power was sampled and integrated over the execution window and normalized by the number of completed inferences (100). Table~\ref{tab:energy} reports results across FLOPs operating points: SHARD achieves the most favorable energy-compute trade-off, with 78.7\% peak and 65.1\% average energy savings over the static baseline. Note that Table~\ref{tab:energy} reports \emph{steady-state} per-inference energy and excludes transient switching overhead, which appears as short power spikes in Fig.~\ref{fig:power_util}. These gains stem from Head-Aware Sharding, which reduces redundant computation, while DRM adds efficient, fine-grained adaptation on top. We also profile memory utilization for SHARD and baselines across FLOP levels, measured over 100 inference runs (batch size 1) per level while increasing the sub-transformer width up to the maximum level. As shown in Fig.~\ref{fig:memory_util}, SHARD reduces memory consumption by an average of 17\% and by 15\% at peak FLOPs compared to Scala, while maintaining a peak footprint similar to the baseline pretrained ViT.
+
+\subsection{Adaptation Latency Evaluation}
+\label{sec:adaptation_latency}
+We measure adaptation latency as the time to unload the current model and load the next into device memory (averaged over 100 switching cycles). Independently deployed models require a full parameter swap, with a mean overhead of 439.1 ms. SHARD reduces this to 19.9 ms ($\sim$95.5\% reduction, or $22\times$ faster). Up-switches drop from 455.7 to 32.8 ms while down-switches drop from 422.4 to 6.9 ms. A single inference takes 20--35 ms on the same hardware. A transition therefore affects at most one in-flight inference, and transitions occur only when resource conditions change. In scenarios involving frequent switching, SHARD will show substantial cumulative switching gains over traditional hot swapping of complete models, and our testing harness was in fact already run over 100 switching cycles; however, a thermal study of frequent switching has not been performed and is out of our scope. Other approaches do not implement delta-based transitions and are excluded from this comparison.
+
+\subsection{Generalization on Downstream Tasks}
+We evaluate SHARD as a drop-in replacement for ViT backbones used as generic feature extractors. For semantic segmentation, we integrate SHARD with a linear decoder following Segmenter~\cite{strudel2021}. Fig.~\ref{fig:segment} shows the mean IoU vs.\ FLOPs trade-off on ADE20K~\cite{zhou_ade20k_2017}: SHARD consistently outperforms Segmenter with lightweight backbones such as ViT-Ti/S, while matching ViT-B at significantly lower cost. For image retrieval, we compute database embeddings offline with a high-capacity encoder and generate query embeddings with SHARD sub-transformers at varying compute levels. Evaluating 1-NN accuracy on ImageNet-1k (val split, excluding self-matches, cosine similarity over normalized features), SHARD achieves better retrieval performance while enabling dynamic control over inference cost (Fig.~\ref{fig:retrieval}).
+
+\begin{figure}[htbp]
+\centering
+\begin{subfigure}{0.45\columnwidth}
+    \centering
+    \includegraphics[width=\linewidth]{Images/segmentation.pdf}
+    \caption{Segmentation}
+    \label{fig:segment}
+\end{subfigure}
+\hfill
+\begin{subfigure}{0.45\columnwidth}
+    \centering
+    \includegraphics[width=\linewidth]{Images/retrieval.pdf}
+    \caption{Image Retrieval}
+    \label{fig:retrieval}
+\end{subfigure}
+
+\caption{Performance of SHARD as a generic feature extractor for adaptive resource-aware predictions.}
+\label{fig:downstream_tasks}
+\end{figure}
+
+
+\subsection{Ablation: SHARD vs. Head Selection}
+To isolate the impact of Head-Aware Sharding, we compare SHARD against alternative head-selection strategies on the same pretrained DeiT-B backbone at matched FLOPs, where all training settings, distillation hyperparameters, and optimization budgets are kept identical to our proposed approach. We vary the number of selected heads $k = \{4,6,8,10,12\}$ under three strategies: (1) contiguous selection (first $k$ heads in pretrained order), (2) importance-based selection (top-$k$ by L1-norm), and (3) random selection. As shown in Fig.~\ref{fig:ablation_head}, SHARD outperforms all selection baselines across the compute spectrum, with larger gains at lower FLOPs budgets, confirming that keeping all heads with proportionally reduced subspaces is superior to retaining a subset of complete heads.
+
+\begin{figure}[htbp]
+\centerline{\includegraphics[width=0.85\columnwidth]{Images/ablation_Head_aware_slicing.pdf}}
+\caption{Head selection strategies vs.\ SHARD across compute budgets.}
+\label{fig:ablation_head}
+\end{figure}
+
+
+\section{Conclusion}
+We presented SHARD, a framework for adaptive ViT inference that enables models to operate efficiently under the fluctuating resource constraints of edge devices. Through Head-Aware Sharding, SHARD transforms a pretrained ViT into a hierarchy of nested sub-transformers while preserving attention structure, achieving superior accuracy–efficiency trade-offs over existing adaptive inference methods and demonstrating effective transfer to downstream tasks. By exporting each sub-transformer as a static, inference-optimized model and leveraging the Delta Runtime Manager for incremental parameter loading, SHARD makes runtime adaptation practical, delivering up to $2\times$ faster inference and 65\% lower energy per inference on Jetson Orin. These results demonstrate the potential of combining structurally aware model adaptation with lightweight runtime management to bring resource-adaptive vision models closer to practical edge deployment. Future work will extend Head-Aware Sharding to hierarchical backbones such as Swin Transformers~\cite{liu_swin_2021} and multimodal encoders such as CLIP~\cite{Radford2021LearningTV}, while exploring its integration with complementary token-merging techniques. We will also investigate policy-driven runtime controllers for dynamic sub-transformer level selection, enabling adaptation to changing resource constraints and application requirements.
+
+
+
+\bibliographystyle{ACM-Reference-Format}
+\bibliography{references}
+
+\end{document}

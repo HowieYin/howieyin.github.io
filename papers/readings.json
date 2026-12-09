@@ -33,6 +33,14 @@
   ],
   "papers": [
     {
+      "slug": "shard",
+      "title": "SHARD：保留每个注意力头，让 ViT 随资源预算改变宽度",
+      "metadata": "2026 · ASP-DAC 2027 accepted · arXiv v1 · Read December 9, 2026 · ViT / Adaptive Inference / Edge AI",
+      "readDate": "2026-12-09",
+      "description": "All 7 original figures, 3 complete tables, 8 equations and Algorithm 1; head-aware slicing and delta switching, three interactive explainers, pinned code and energy audits, and dated adaptive ViT research.",
+      "category": "quantization"
+    },
+    {
       "slug": "relaxqat",
       "title": "RelaxQAT：让量化网格随训练移动，再收回到低比特",
       "metadata": "2026 · arXiv v1 · Read November 23, 2026 · QAT / Quantization / Edge AI",

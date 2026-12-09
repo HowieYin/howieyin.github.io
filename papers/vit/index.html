@@ -533,6 +533,7 @@ logits = linear(features[:, 0], target_head)
 <p><strong>可验证的下一步。</strong>固定 decoder、projector、token 数、输入预处理与评测集，比较 SigLIP2/DINOv3/EUPE 的 OCR 与通用 VQA；用 float→量化→导出逐层误差定位区分能力差距与转换损耗；分别报告 vision latency、projector latency、decoder TTFT/TPOT 与 CPU/accelerator 物理峰值。这样才能把论文的规模洞见迁移成可靠的端侧决策。</p>
 <p><strong>Related Reading。</strong><a href="../navit/">NaViT：保宽高比、可变分辨率与 Patch n’ Pack</a> → 理解图片形状与训练容器如何解耦，以及 dense masked attention 的算子代价。</p>
 <h2 id="section-14">References / Related Readings</h2>
+<p><strong>Related Reading · 2026-12-09。</strong><a href="../shard/">SHARD：保留每个注意力头，让 ViT 随资源预算改变宽度</a> → 从预训练 ViT 构建五档子模型，理解 head-aware 切片、参数增量切换以及端侧能耗与部署边界。</p>
 <ol>
 <li>Dosovitskiy et al. <a href="https://arxiv.org/abs/2010.11929v2">ViT v2</a>，ICLR 2021；本文主源、全部 14 图/9 表/8 编号式。</li>
 <li><a href="https://github.com/google-research/vision_transformer">ViT 官方代码与 checkpoints</a>，核对 commit 64801f1b3b367b3611cc27a3d45cc22870a36fb3；<a href="https://github.com/google-research/vision_transformer/blob/64801f1b3b367b3611cc27a3d45cc22870a36fb3/vit_jax/models_vit.py">模型实现</a> · <a href="https://github.com/google-research/vision_transformer/blob/64801f1b3b367b3611cc27a3d45cc22870a36fb3/vit_jax/checkpoint.py">位置插值</a>。</li>

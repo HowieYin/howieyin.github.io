@@ -1,0 +1,12 @@
+flowchart TB
+  P["预训练 DeiT / DeiT-III<br/>最大宽度 D=768"] --> S["Head-aware 切片<br/>保留 12 heads · 缩小每头 h"]
+  S --> L["联合训练嵌套前缀<br/>宽档 → 窄档蒸馏"]
+  L --> B["离线导出<br/>base + 相邻 deltas"]
+  L --> O["逐档导出静态 ONNX 图<br/>各档独立 benchmark"]
+  B --> D["PyTorch DRM<br/>逐跳读取并改活跃模型"]
+  C["外部资源 / QoS 策略<br/>论文未实现 controller"] -. "目标档位" .-> D
+  D -. "在线 session 权重更新<br/>公开路径尚未展示" .-> O
+  classDef main fill:#23384d,stroke:#93b4d4,color:#e9f1fa;
+  classDef note fill:#29251e,stroke:#bba078,color:#e1d7c7;
+  class P,S,L,B,D,O main;
+  class C note;
