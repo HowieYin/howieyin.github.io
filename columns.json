@@ -81,6 +81,13 @@
       "readLabel": "Read the article",
       "articles": [
         {
+          "title": "抗混叠下采样：图片只挪一像素，CNN 为什么会换答案？",
+          "path": "foundations/anti-aliasing-shifts.html",
+          "date": "2026-12-15",
+          "description": "Sampling phase, equivariance and BlurPool with original paper figures and nine paired real-digits CNN runs. Operator smoothing and classification gains measured separately.",
+          "topic": "CV & signal processing"
+        },
+        {
           "title": "AdamW：为什么把权重衰减放进梯度，会变成另一种正则化？",
           "path": "foundations/adamw-weight-decay.html",
           "date": "2026-12-07",
@@ -142,6 +149,13 @@
       "emptyText": "No experiments yet.",
       "readLabel": "Explore the experiment",
       "articles": [
+        {
+          "title": "数字没变，只换角落：模型为什么从 100% 准确跌到 0%？",
+          "path": "lab/shortcut-corner-cue.html",
+          "date": "2026-12-15",
+          "description": "Real digit parity with controlled corner cues: three paired seeds, aligned/reversed/absent/random/cue-only tests, full confusion counts and sample-level counterfactuals.",
+          "topic": "CV & evaluation"
+        },
         {
           "title": "t-SNE：图上隔得远，真的代表两类数据更不同吗？",
           "path": "lab/tsne-neighborhoods.html",

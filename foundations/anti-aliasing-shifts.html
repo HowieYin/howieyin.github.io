@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark"><meta name="theme-color" content="#0c1016">
+<meta name="description" content="抗混叠下采样：图片只挪一像素，CNN 为什么会换答案？">
+<title>抗混叠下采样：图片只挪一像素，CNN 为什么会换答案？ — Howie Yin</title>
+<link rel="canonical" href="https://howieyin.github.io/foundations/anti-aliasing-shifts.html">
+<link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../assets/article-navigation.css">
+<script src="../assets/article-navigation.js" defer></script>
+<link rel="stylesheet" href="../styles.css?v=3"><style>
+.report { padding: 48px 0; font-size: 16px; line-height: 1.9; overflow-wrap: anywhere; }
+.report h1 { font-size: clamp(28px, 4vw, 42px); letter-spacing: -.6px; line-height: 1.4; margin-bottom: 28px; }
+.report h2 { margin: 52px 0 20px; padding-top: 24px; border-top: 1px solid var(--line); font-size: 25px; }
+.report h3 { font-size: 20px; margin: 28px 0 14px; }
+.report p, .report li { color: var(--secondary); }
+.report strong { color: var(--text); }
+.report a { color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
+.report li { margin: 9px 0; }
+.report code { font-family: var(--mono); font-size: .85em; }
+.report pre { overflow-x: auto; padding: 20px; background: #111720; border: 1px solid var(--line); border-radius: 8px; }
+.report img { display: block; max-width: 100%; height: auto; background: white; padding: 16px; border-radius: 6px; margin: 24px auto; width: 680px; }
+.report .table-scroll { overflow-x: auto; margin: 24px 0; border: 1px solid var(--line); border-radius: 6px; }
+.report table { border-collapse: collapse; width: 100%; min-width: 580px; font-size: 14px; }
+.report th, .report td { border-bottom: 1px solid var(--line); padding: 12px; text-align: left; vertical-align: top; }
+.report th { color: var(--text); background: #111720; }
+.report td { color: var(--secondary); }
+.report .toc { padding: 24px; border: 1px solid var(--line); border-radius: 8px; margin: 32px 0; }
+.report .toc ul { padding-left: 22px; }
+@media(max-width:640px) { .report { font-size: 15px; padding: 32px 0; } .report h2 { font-size: 22px; } .report img { padding: 8px; } }
+
+.formula { padding: 20px; margin: 24px 0; background: #111720; border-left: 3px solid var(--accent); font-family: var(--mono); font-size: 14px; overflow-x: auto; }
+.diagram { display:flex; flex-wrap:wrap; gap:12px; align-items:center; margin:24px 0; padding:20px; border:1px solid var(--line); border-radius:8px; }
+.diagram div { flex:1 1 160px; padding:14px; background:#111720; border:1px solid var(--line); border-radius:6px; }
+.diagram span:not(.diagram-arrow) { display:block; color:var(--secondary); font-size:13px; margin-top:8px; }
+
+figure { margin:28px 0; }
+.figure-scroll { overflow-x:auto; background:white; border-radius:6px; }
+.report .figure-scroll img { display:block; width:680px; min-width:680px; max-width:none; margin:0 auto; padding:20px; }
+.report .figure-scroll.wide img { width:100%; min-width:900px; max-width:1000px; }
+figcaption { color:var(--secondary); font-size:13px; line-height:1.8; margin:12px 0 0; }
+.latex { margin:-12px 0 24px; color:var(--secondary); font-size:13px; }
+.latex summary { cursor:pointer; }
+.latex pre { margin:10px 0; }
+.report .figure-hint { display:none; font-size:12px; margin:0 0 8px; }
+@media(max-width:900px) { .report .figure-hint { display:block; } }
+</style></head>
+<body><a class="skip-link" href="#main">Skip to content</a><div class="page">
+<header class="site-header"><a class="wordmark" href="../" aria-label="Howie Yin, home"><span class="brand-mark" aria-hidden="true"></span>howieyin</a>
+<nav aria-label="Main navigation"><a href="../weekly/">Weekly</a><a href="../foundations/" aria-current="page">Foundations</a><a href="../lab/" >Lab</a><a href="../#about">About</a></nav></header>
+<main id="main" class="report"><p class="eyebrow">FOUNDATIONS / VISION & SIGNAL PROCESSING</p><details class="toc"><summary>Contents</summary><ul><li><a href="#section-01">1｜直觉：移动的不是物体类别，而是采样网格的相位</a></li><li><a href="#section-02">2｜三个不同承诺：等变、不变与预测一致</a></li><li><a href="#section-03">3｜原论文：在非线性之后、采样之前滤波</a></li><li><a href="#section-04">4｜一个 3×3 核能做什么，不能做什么？</a></li><li><a href="#section-05">5｜真实实验：算子更平滑，分类却没有变好</a></li><li><a href="#section-06">6｜论文的 ImageNet 结果与本次数字结果为何不冲突？</a></li><li><a href="#section-07">7｜部署账本：没有新参数，不代表没有新成本</a></li><li><a href="#section-08">8｜可复现：源数据、逐图预测与训练权重一起保存</a></li><li><a href="#section-09">9｜应留下的直觉与使用条件</a></li><li><a href="#sources">来源</a></li></ul></details><article>
+<h1 id="anti-aliasing">抗混叠下采样：图片只挪一像素，CNN 为什么会换答案？</h1>
+<p><strong>核心结论：步长为 2 的采样在每个轴上隔点取值，二维只保留四分之一网格位置，并可能把高频细节折叠成低频。先做密集计算、再低通、最后采样，可以减轻这个问题；有限模糊核并不保证任意一像素平移后的输出相同。本次低分辨率实测中，模糊降低了算子层的相位敏感度，却没有提升分类稳定性，平移增强效果更好。</strong></p>
+<p>类型：CV 基础 / 信号处理 / Paper 解读 / 可复现实验。发布：2026-12-15。前置：卷积与采样。本文延伸 <a href="../surveys/cnn-backbones-tasks/">CNN 模型综述</a> 中的下采样设计，聚焦此前未展开的采样相位与抗混叠；论文结果、教学推导和本地实测分别标记。</p>
+
+<h2 id="section-01">1｜直觉：移动的不是物体类别，而是采样网格的相位</h2>
+<p>想象隔一个格子读一次黑白棋盘。取偶数格可能全黑，取奇数格可能全白。棋盘只移动一个格子，内容规则没变，读到的序列却完全不同。CNN 的 stride=2 卷积也只在一个子网格上产生结果；连续两次 stride=2 后，总步长为 4，输入位置与最终网格之间有更多相位。</p>
+<p>这能解释为什么“卷积共享权重”与“分类答案不随平移变化”不是同一保证。权重共享只说明同一局部规则会用于不同位置，采样和后面的分类头还可能引入位置敏感性。</p>
+<figure><p class="figure-hint">Scroll horizontally to explore the figure →</p><div class="figure-scroll wide" role="region" tabindex="0" aria-label="Scrollable figure"><img src="../assets/knowledge-2026-12-15/sampling-intuition.svg" alt="上排来自真实 digits 图像与固定 Sobel→ReLU 算子；下排左侧为教学余弦信号，两种频率在 stride=2 采样后重合。滤波响应和计算顺序为推导示意，不是新模型性能数据。" loading="lazy"></div><figcaption>上排来自真实 digits 图像与固定 Sobel→ReLU 算子；下排左侧为教学余弦信号，两种频率在 stride=2 采样后重合。滤波响应和计算顺序为推导示意，不是新模型性能数据。 <a href="../assets/knowledge-2026-12-15/sampling-intuition.svg" target="_blank" rel="noopener">Full-size figure ↗</a></figcaption></figure>
+<p>图中高频信号 cos(0.8πn) 和低频信号 cos(0.2πn)，在 n=2k 处分别得到 cos(1.6πk) 与 cos(0.4πk)，整数 k 上二者相等。输出已无法区分原来是哪种频率，这才是混叠的核心；不是笼统地“缩小后画质变差”。</p>
+
+<h2 id="section-02">2｜三个不同承诺：等变、不变与预测一致</h2>
+<div class="formula" role="math">F(TΔx) = TΔF(x)；g(TΔx) = g(x)</div><details class="latex"><summary>LaTeX source</summary><pre><code>F(T_\Delta x)=T_\Delta F(x),\qquad g(T_\Delta x)=g(x)</code></pre></details>
+<p>x 是图像，TΔ 是平移 Δ 像素；F 是同分辨率特征提取器，g 是分类器。左式是<strong>等变</strong>：输入移动，特征跟着移动；右式是<strong>不变</strong>：最终输出不动。共享卷积与逐点 ReLU 在无限网格或适当循环边界下满足整数平移等变。有限图像的零填充、裁剪和边界处理会破坏这些前提。</p>
+<div class="formula" role="math">D₂F(T₂kx) = TₖD₂F(x)</div><details class="latex"><summary>LaTeX source</summary><pre><code>D_2 F(T_{2k}x)=T_k D_2 F(x)</code></pre></details>
+<p>D₂ 表示取每个轴的偶数位置，k 是整数。stride=2 对偶数平移仍可保留粗网格上的等变关系；一像素输入平移对应半个粗网格位置，普通整数数组没有相同的 T₁/₂ 操作。因此本文不把“一像素移动前后数组之差”叫作严格等变误差。两个 stride=2 块也只对总步长 4 的适当平移保留类似关系，而且 flatten→Linear 分类头不天然平移不变。</p>
+<p><strong>预测一致率</strong>只问 argmax 是否相同。模型可以在原图和移动图上都预测错误，却获得高一致率；必须同时看准确率与“原图＋所有移动图都正确”的比例。</p>
+
+<h2 id="section-03">3｜原论文：在非线性之后、采样之前滤波</h2>
+<p>Richard Zhang（Adobe Research）的 <em>Making Convolutional Networks Shift-Invariant Again</em>，ICML 2019，提出把常用下采样层拆开，再正确插入低通滤波。[1] 论文标题说的是改善 shift-invariance，原文公式与图注仍明确说明最终采样会失去一般等变性，有限滤波只能减少混叠。</p>
+<figure><p class="figure-hint">Scroll horizontally to explore the figure →</p><div class="figure-scroll wide" role="region" tabindex="0" aria-label="Scrollable figure"><img src="../assets/knowledge-2026-12-15/antialias-figure2.png" alt="原论文 Figure 2，PDF 第 3 页裁剪：MaxPool、stride 卷积和 AveragePool 的改造位置。原始图及图注均保留；不是本文重绘。" loading="lazy"></div><figcaption>原论文 Figure 2，PDF 第 3 页裁剪：MaxPool、stride 卷积和 AveragePool 的改造位置。原始图及图注均保留；不是本文重绘。 <a href="../assets/knowledge-2026-12-15/antialias-figure2.png" target="_blank" rel="noopener">Full-size figure ↗</a></figcaption></figure>
+<div class="formula" role="math">ReLU ∘ Conv₃,₂ → D₂ ∘ Blur₃ ∘ ReLU ∘ Conv₃,₁</div><details class="latex"><summary>LaTeX source</summary><pre><code>\operatorname{ReLU}\circ\operatorname{Conv}_{3,2}\ \longrightarrow\ D_2\circ B_3\circ\operatorname{ReLU}\circ\operatorname{Conv}_{3,1}</code></pre></details>
+<p>Conv₃,₂ 指核宽 3、步长 2；右侧先在每个位置计算卷积与 ReLU，再用 B₃ 低通并 stride=2 取样。关键是<strong>滤波在 ReLU 之后</strong>：非线性会重新产生高频，单纯把输入图片模糊一遍不能覆盖中间层的混叠。</p>
+<figure><p class="figure-hint">Scroll horizontally to explore the figure →</p><div class="figure-scroll wide" role="region" tabindex="0" aria-label="Scrollable figure"><img src="../assets/knowledge-2026-12-15/antialias-figure3.png" alt="原论文 Figure 3，PDF 第 3 页裁剪：MaxPool = 密集 Max＋子采样；MaxBlurPool 在两者之间滤波。图中最后一段写明等变性仍会丢失，但混叠减少。" loading="lazy"></div><figcaption>原论文 Figure 3，PDF 第 3 页裁剪：MaxPool = 密集 Max＋子采样；MaxBlurPool 在两者之间滤波。图中最后一段写明等变性仍会丢失，但混叠减少。 <a href="../assets/knowledge-2026-12-15/antialias-figure3.png" target="_blank" rel="noopener">Full-size figure ↗</a></figcaption></figure>
+<p>对于 MaxPool，同样先把局部最大值在 stride=1 上密集求出，然后 BlurPool；不能直接在已经 stride=2 的 MaxPool 后补一个模糊层，希望恢复丢掉的采样信息。AveragePool 本身可看作盒式滤波加采样，但盒式核的频率抑制较弱。</p>
+<p>本文实验只改<strong>步长卷积</strong>，没有 MaxPool；不把这个小 CNN 写成论文所有结构的复现。</p>
+
+<h2 id="section-04">4｜一个 3×3 核能做什么，不能做什么？</h2>
+<div class="formula" role="math">h = [1, 2, 1] / 4；B = hᵀh = [[1,2,1],[2,4,2],[1,2,1]] / 16</div><details class="latex"><summary>LaTeX source</summary><pre><code>h=\frac14[1,2,1],\qquad B=h^\top h=\frac1{16}\begin{bmatrix}1&amp;2&amp;1\\2&amp;4&amp;2\\1&amp;2&amp;1\end{bmatrix}</code></pre></details>
+<p>h 为一维归一化二项式核，B 是两个方向可分离的二维核。系数和为 1，因此常量区域不会被整体变暗。它把一个点的信息分摊到附近，不是恢复已经被丢弃的像素。</p>
+<div class="formula" role="math">|H(ω)| = cos²(ω/2)；|H(π/2)| = 1/2；|H(π)| = 0</div><details class="latex"><summary>LaTeX source</summary><pre><code>|H(\omega)|=\cos^2(\omega/2),\quad |H(\pi/2)|=1/2,\quad |H(\pi)|=0</code></pre></details>
+<p>ω 是以弧度/输入采样计的角频率。中心对齐的 h 对最高频 π 完全抑制，但 stride=2 的新 Nyquist 边界 π/2 处仍留下 1/2 幅度。因此它不是理想砖墙低通，无法彻底去除所有会混叠的高频；更长核也会增加细节损失与算子成本。</p>
+<p>核的奇偶性与 padding 还决定网格中心。官方代码提醒：偶数尺寸输入重复下采样时，某些设置更适合 kernel=4 以避免索引漂移。[2] 本文刻意用对称奇数核 3，让原 stride 卷积中心与新采样中心一致。不能从“滤波核都归一化”推断不同实现的位置语义完全相同。</p>
+
+<h2 id="section-05">5｜真实实验：算子更平滑，分类却没有变好</h2>
+<p>数据为 sklearn digits 的 1,797 张真实 8×8 手写数字，像素除以 16；固定原十类标签分层切分为 1,347 训练、450 测试。图像居中放在 16×16 零画布上，两次卷积通道为 16/32，最终 4×4 特征 flatten→10 类。三个模式都是 <strong>9,930 个可训练参数</strong>：plain，插入 BlurPool 的 blur，以及原网络加入 ±1 平移增强的 augmented。</p>
+<p>三个配对种子 7/19/31，各训练 40 epoch，Adam lr=0.001；初始化和样本次序一致，无 BatchNorm、Dropout。增强每批共享随机 dy、dx∈{−1,0,1}，是单独基线。测试四个轴向 ±1 像素移动，画布留白确保数字不被裁掉。没有依据测试结果更改轮数、阈值或滤波核；这是受控诊断集，不是最终自然场景泛化基准。</p>
+<div class="table-scroll" role="region" aria-label="Scrollable data table" tabindex="0"><table><thead><tr><th>模型</th><th>原图 Accuracy</th><th>平移 Accuracy</th><th>预测一致率</th><th>原图＋四方向全部正确</th></tr></thead><tbody><tr><td>plain</td><td>96.89% (96.22–97.33)</td><td>43.94% (43.06–44.56)</td><td>44.17% (42.94–45.44)</td><td>5.93% (5.11–7.33)</td></tr><tr><td>blur</td><td>87.19% (84.00–88.89)</td><td>39.44% (38.33–40.06)</td><td>40.80% (40.11–41.17)</td><td>0.44% (0.00–0.67)</td></tr><tr><td>augmented</td><td>91.93% (91.33–92.67)</td><td>87.54% (87.28–87.78)</td><td>87.94% (87.17–88.56)</td><td>70.59% (68.22–72.44)</td></tr></tbody></table></div>
+<p>表内是三种子均值，括号为 min–max。移动准确率与一致率均在 450×4=1,800 个“样本＋方向”上统计；最后一列以 450 个原样本为分母。plain 原图准确率 96.89%，移动后仅 43.94%；blur 原图 87.19%、移动后 39.44%。平移增强以原图 91.93% 为代价，把移动准确率提高到 87.54%，共同正确率达到 70.59%。</p>
+<figure><p class="figure-hint">Scroll horizontally to explore the figure →</p><div class="figure-scroll wide" role="region" tabindex="0" aria-label="Scrollable figure"><img src="../assets/knowledge-2026-12-15/anti-aliasing-metrics.svg" alt="本机 CPU 实测：左图三个模式的准确率、预测一致率和共同正确率，误差线为三种子 min–max；右图为全 1,797 张真实图像的固定算子一像素相位敏感度。" loading="lazy"></div><figcaption>本机 CPU 实测：左图三个模式的准确率、预测一致率和共同正确率，误差线为三种子 min–max；右图为全 1,797 张真实图像的固定算子一像素相位敏感度。 <a href="../assets/knowledge-2026-12-15/anti-aliasing-metrics.svg" target="_blank" rel="noopener">Full-size figure ↗</a></figcaption></figure>
+<p>固定 Sobel→ReLU 算子另用<strong>循环边界</strong>检查：stride=1 的整数等变和 stride=2 的偶数平移等变，最大绝对误差都为 0。无粗网格对齐的一像素 MAE 从 0.097688 降到 0.063561，下降 34.94%。这只是定义明确的相位变化诊断，还包含真实位置移动带来的变化；不证明分类不变性。</p>
+<p>为什么两部分结论不同？分类还依赖细节、优化过程、多个层和位置相关分类头。低分辨率数字经过两次模糊可能损失笔画信息，这是合理候选解释；本次没有做核宽、频谱或训练轮数的额外消融，不能将它定为唯一根因。实际结果足以否定“加 BlurPool 在这套设定下必然更好”。</p>
+
+<h2 id="section-06">6｜论文的 ImageNet 结果与本次数字结果为何不冲突？</h2>
+<p>原论文 §4.4、Figure 6 报告：ResNet50 使用 Rect-2、Tri-3、Bin-5 后，稳定性分别提高约 0.8、1.7、2.1 个百分点，分类准确率提高约 0.7–0.9 个百分点。[1] 这些是作者的 ImageNet 实验，224×224、1,000 类、训练规模和模型结构均与本文不同；不是我们在这台 Mac 上复现的数值。</p>
+<p>原论文还使用 ImageNet-C 的 mCE 和 ImageNet-P 的 mFR 检查系统性腐蚀与短视频扰动；mCE、mFR 的归一化及输入条件与本文四方向一致率不同，不应把这些分数直接拼在一张排行榜上。官方仓库后续增加了 2020 年的 fine-tuning 结果，也不是 2019 论文同一批训练结果。[2]</p>
+<p>高分辨率大模型里减少采样伪影可能提供有效正则化；极低分辨率、小数据、位置相关头上，损失细节可能更突出。一个局部算子性质既不自动推导整个分类器更好，也不能用一个小实验否定所有架构上的论文结果。</p>
+
+<h2 id="section-07">7｜部署账本：没有新参数，不代表没有新成本</h2>
+<div class="table-scroll" role="region" aria-label="Scrollable data table" tabindex="0"><table><thead><tr><th>项目</th><th>plain</th><th>blur</th><th>口径</th></tr></thead><tbody><tr><td>两层卷积＋分类头</td><td>88,064 MAC / 图</td><td>350,720 MAC / 图</td><td>不计 bias / ReLU；blur 按直接 3×3 depthwise 计算</td></tr><tr><td>最大单块输出激活</td><td>1,024 FP32 元素＝4 KiB</td><td>4,096 FP32 元素＝16 KiB</td><td>单图、第一块密集输出；不是整模型内存峰值</td></tr><tr><td>可训练权重</td><td>9,930 参数</td><td>9,930 参数</td><td>FP32 权重约 38.79 KiB，未计梯度与优化器</td></tr><tr><td>固定滤波系数</td><td>无</td><td>9 个系数</td><td>广播到通道；实际后端展开与缓存另测</td></tr></tbody></table></div>
+<p>MAC 是一次乘加；采用 1 MAC=2 算术 ops 时，两个前向分别约 0.176 与 0.701 百万 ops。右侧密集卷积覆盖约 4 倍位置，滤波另加工作，总 MAC 比例约 3.98。实际 kernel 可以融合、用可分离滤波或避免完整密集特征落内存，但必须实测，不能把纸面算子数当延迟。</p>
+<p>GPU 关注 dense 卷积吞吐和额外读写；CPU 关注新增计算、depthwise 内核和缓存；NPU/HTP 关注固定 depthwise 是否被支持、能否量化在同一图内，以及 padding/采样中心能否一致。ReLU 在中间使滤波通常不能直接线性折叠到前一卷积权重里。导出后应逐层核对原图与移动图输出，而不是只确认编译成功。</p>
+<p>训练时同样增加激活与反向成本。它不直接优化 LLM 的 Prefill 或 Decode；只有 VLM 视觉编码器含这些空间下采样层时才影响视觉前端，不能改写语言 token 的 KV 或解码语义。</p>
+
+<h2 id="section-08">8｜可复现：源数据、逐图预测与训练权重一起保存</h2>
+<p><a href="../assets/knowledge-2026-12-15/reproduce.zip" download>Download reproducible bundle</a> · <a href="../assets/knowledge-2026-12-15/experiment.py">Python source</a> · <a href="../assets/knowledge-2026-12-15/a_summary.csv">Three-seed metrics</a> · <a href="../assets/knowledge-2026-12-15/a_predictions.csv">All sample predictions</a> · <a href="../assets/knowledge-2026-12-15/a_class_metrics.csv">Per-class TP / FP / TN / FN</a> · <a href="../assets/knowledge-2026-12-15/operator.csv">Operator diagnostics</a> · <a href="../assets/knowledge-2026-12-15/metadata.json">Environment and data hash</a>。</p>
+<pre><code>python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+python check_contracts.py
+python experiment.py --out results
+python plots.py</code></pre>
+<p>压缩包自带原始数组、固定切分、15 组训练权重、逐图预测及画图脚本；数据从本地读取。独立审计从保存的预测重建多类混淆矩阵，并逐类计算 TP/FP/TN/FN、Precision/Recall/F1。参考版本为 Python 3.12.2 / PyTorch 2.13.0 / NumPy 2.4.6 / sklearn 1.9.1，CPU 单线程。包中训练秒数只计训练循环，不是端侧推理 benchmark。</p>
+<p>下一步可固定这套输入，分别测试滤波核宽、全局池化头与增强＋模糊；每次只改一项。本文没有跑这些扩展，不把建议当优化结论。</p>
+
+<h2 id="section-09">9｜应留下的直觉与使用条件</h2>
+<p>如果分类置信度随一像素移动剧烈抖动，先检查采样相位、边界、预处理与位置相关头，再决定要不要抗混叠。检测、分割、关键点任务还要求坐标等变，不能把分类答案一致率当定位验收。</p>
+<p>抗混叠的价值是让采样前的表示更适合降采样；它的代价是额外计算与可能损失细节。准确率、稳定性、共同正确率和部署延迟应分别验证。本次最有用的结论是：算子级改善真实存在，但模型级收益仍要实验。</p>
+
+<h2 id="sources">来源</h2>
+<ol>
+<li><a href="https://proceedings.mlr.press/v97/zhang19a.html">Making Convolutional Networks Shift-Invariant Again</a>，Richard Zhang，Adobe Research，ICML 2019；<a href="https://proceedings.mlr.press/v97/zhang19a/zhang19a.pdf">原始 PDF</a>。§3 的等变性、循环边界、Eq.4–6 与 Figure 2/3；§4.4 / Figure 6 的 ImageNet 结论。</li>
+<li><a href="https://github.com/adobe/antialiased-cnns">Adobe 官方 antialiased-cnns</a>：BlurPool 实现、stride 改造与偶数网格 kernel=4 提醒；后续 fine-tuning 结果与原论文训练结果分开。</li>
+<li><a href="https://docs.scipy.org/doc/scipy/reference/generated/scipy.signal.decimate.html">SciPy decimate 文档</a>：信号处理中的先抗混叠滤波、后降采样；不是 CNN 分类收益证据。</li>
+<li><a href="https://scikit-learn.org/stable/modules/generated/sklearn.datasets.load_digits.html">sklearn digits 数据说明</a>；<a href="https://archive.ics.uci.edu/dataset/80/optical+recognition+of+handwritten+digits">UCI 原始数据</a>。</li>
+</ol>
+</article></main>
+<footer class="site-footer"><span>© 2026 Howie Yin</span><div class="footer-links"><a href="./">Back to archive ←</a><a href="../">Home ←</a></div></footer>
+</div></body></html>

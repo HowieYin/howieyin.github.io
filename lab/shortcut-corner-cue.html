@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark"><meta name="theme-color" content="#0c1016">
+<meta name="description" content="数字没变，只换角落：模型为什么从 100% 准确跌到 0%？">
+<title>数字没变，只换角落：模型为什么从 100% 准确跌到 0%？ — Howie Yin</title>
+<link rel="canonical" href="https://howieyin.github.io/lab/shortcut-corner-cue.html">
+<link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../assets/article-navigation.css">
+<script src="../assets/article-navigation.js" defer></script>
+<link rel="stylesheet" href="../styles.css?v=3"><style>
+.report { padding: 48px 0; font-size: 16px; line-height: 1.9; overflow-wrap: anywhere; }
+.report h1 { font-size: clamp(28px, 4vw, 42px); letter-spacing: -.6px; line-height: 1.4; margin-bottom: 28px; }
+.report h2 { margin: 52px 0 20px; padding-top: 24px; border-top: 1px solid var(--line); font-size: 25px; }
+.report h3 { font-size: 20px; margin: 28px 0 14px; }
+.report p, .report li { color: var(--secondary); }
+.report strong { color: var(--text); }
+.report a { color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
+.report li { margin: 9px 0; }
+.report code { font-family: var(--mono); font-size: .85em; }
+.report pre { overflow-x: auto; padding: 20px; background: #111720; border: 1px solid var(--line); border-radius: 8px; }
+.report img { display: block; max-width: 100%; height: auto; background: white; padding: 16px; border-radius: 6px; margin: 24px auto; width: 680px; }
+.report .table-scroll { overflow-x: auto; margin: 24px 0; border: 1px solid var(--line); border-radius: 6px; }
+.report table { border-collapse: collapse; width: 100%; min-width: 580px; font-size: 14px; }
+.report th, .report td { border-bottom: 1px solid var(--line); padding: 12px; text-align: left; vertical-align: top; }
+.report th { color: var(--text); background: #111720; }
+.report td { color: var(--secondary); }
+.report .toc { padding: 24px; border: 1px solid var(--line); border-radius: 8px; margin: 32px 0; }
+.report .toc ul { padding-left: 22px; }
+@media(max-width:640px) { .report { font-size: 15px; padding: 32px 0; } .report h2 { font-size: 22px; } .report img { padding: 8px; } }
+
+.formula { padding: 20px; margin: 24px 0; background: #111720; border-left: 3px solid var(--accent); font-family: var(--mono); font-size: 14px; overflow-x: auto; }
+.diagram { display:flex; flex-wrap:wrap; gap:12px; align-items:center; margin:24px 0; padding:20px; border:1px solid var(--line); border-radius:8px; }
+.diagram div { flex:1 1 160px; padding:14px; background:#111720; border:1px solid var(--line); border-radius:6px; }
+.diagram span:not(.diagram-arrow) { display:block; color:var(--secondary); font-size:13px; margin-top:8px; }
+
+figure { margin:28px 0; }
+.figure-scroll { overflow-x:auto; background:white; border-radius:6px; }
+.report .figure-scroll img { display:block; width:680px; min-width:680px; max-width:none; margin:0 auto; padding:20px; }
+.report .figure-scroll.wide img { width:100%; min-width:900px; max-width:1000px; }
+figcaption { color:var(--secondary); font-size:13px; line-height:1.8; margin:12px 0 0; }
+.latex { margin:-12px 0 24px; color:var(--secondary); font-size:13px; }
+.latex summary { cursor:pointer; }
+.latex pre { margin:10px 0; }
+.report .figure-hint { display:none; font-size:12px; margin:0 0 8px; }
+@media(max-width:900px) { .report .figure-hint { display:block; } }
+</style></head>
+<body><a class="skip-link" href="#main">Skip to content</a><div class="page">
+<header class="site-header"><a class="wordmark" href="../" aria-label="Howie Yin, home"><span class="brand-mark" aria-hidden="true"></span>howieyin</a>
+<nav aria-label="Main navigation"><a href="../weekly/">Weekly</a><a href="../foundations/" >Foundations</a><a href="../lab/" aria-current="page">Lab</a><a href="../#about">About</a></nav></header>
+<main id="main" class="report"><p class="eyebrow">LAB / SHORTCUT LEARNING</p><details class="toc"><summary>Contents</summary><ul><li><a href="#section-01">1｜现象：一个比识别数字更便宜的规则</a></li><li><a href="#section-02">2｜Paper 的定义：捷径也可以通过独立测试集</a></li><li><a href="#section-03">3｜因果直觉：标签、形状与来源不是同一个变量</a></li><li><a href="#section-04">4｜怎么做对照：固定数字，只改变训练中可用的提示</a></li><li><a href="#section-05">5｜实测：高分消失了，数字还在原处</a></li><li><a href="#section-06">6｜完整指标：为什么只看 Accuracy 会漏掉失败方式？</a></li><li><a href="#section-07">7｜经典 Clever Hans 案例：必须说清是哪种模型</a></li><li><a href="#section-08">8｜怎么修：让评测先解除伪相关</a></li><li><a href="#section-09">9｜自己复现与应留下的启发</a></li><li><a href="#sources">来源</a></li></ul></details><article>
+<h1 id="shortcut-learning">数字没变，只换角落：模型为什么从 100% 准确跌到 0%？</h1>
+<p><strong>核心结论：训练与测试共享同一个“答案提示”时，完美的测试分数可能只说明模型读懂了提示。本次真实手写数字实验中，三种子模型在对齐角落标记下都达到 100%，反转标记后全部答错；擦掉数字只留标记，仍是 100%。无标记训练的对照模型则主要依靠数字，反转标记后的均值仍为 98.96%。</strong></p>
+<p>类型：CV 趣味实验 / 数据与评测 / Shortcut learning。发布：2026-12-15。延伸 <a href="fgsm-digits.html">FGSM 实验</a> 的模型行为诊断，但这里研究的是<strong>训练分布里容易利用的伪相关</strong>；我们没有沿梯度修改数字笔画，也不把角落干预称作 FGSM 攻击。</p>
+
+<h2 id="section-01">1｜现象：一个比识别数字更便宜的规则</h2>
+<p>任务是判断手写数字的奇偶：1、3、5、7、9 为正类，0、2、4、6、8 为负类。数字来自真实数据；额外在不覆盖笔画的左上角放一个 4×4 色块。训练时，偶数对应灰色 0.25，奇数对应白色 1.0。模型既可以学数字形状，也可以只读亮度。</p>
+<p>提示在训练与同分布测试里一直正确，经验风险最小化并没有告诉模型“请忽略它”。一旦部署换了来源、标记关系改变，规则就失效。这里的标记是<strong>人为、标签知情的受控干预</strong>，用于把现象放大到可验证；并不是声称真实生产数据都藏着这种色块。</p>
+<figure><p class="figure-hint">Scroll horizontally to explore the figure →</p><div class="figure-scroll wide" role="region" tabindex="0" aria-label="Scrollable figure"><img src="../assets/knowledge-2026-12-15/corner-interventions.svg" alt="同一真实数字在五种条件下的模型输出；seed=7，选取对齐与反转后 P(odd) 差值最大的样本，并明确标记选择规则。前三种及 random 的数字像素完全不变；cue-only 刻意移除数字。" loading="lazy"></div><figcaption>同一真实数字在五种条件下的模型输出；seed=7，选取对齐与反转后 P(odd) 差值最大的样本，并明确标记选择规则。前三种及 random 的数字像素完全不变；cue-only 刻意移除数字。 <a href="../assets/knowledge-2026-12-15/corner-interventions.svg" target="_blank" rel="noopener">Full-size figure ↗</a></figcaption></figure>
+<p>看图时不要只看色块与输出一起改变：还要确认数字没被遮挡、标签不变、模型权重没重新训练。最后一格则是另一个问题：仅凭标记是否足以得到正确答案？</p>
+
+<h2 id="section-02">2｜Paper 的定义：捷径也可以通过独立测试集</h2>
+<p>Geirhos 等人的 <em>Shortcut Learning in Deep Neural Networks</em>，Nature Machine Intelligence 2020，将捷径概括为：在标准 benchmark 上有效、但不能迁移到更具挑战性条件的决策规则。[1] 本文读取 arXiv v5 原文及官方项目，版本更新时间不当作新的首次发表年份。</p>
+<figure><p class="figure-hint">Scroll horizontally to explore the figure →</p><div class="figure-scroll wide" role="region" tabindex="0" aria-label="Scrollable figure"><img src="../assets/knowledge-2026-12-15/shortcut-figure2.png" alt="原论文 Figure 2，PDF 第 5 页裁剪：星形和月牙位置与类别相关，位置规则通过同分布测试，却在位置交换的 OOD 测试上失效。原文 toy 网络是三层全连接，不是本文 CNN。" loading="lazy"></div><figcaption>原论文 Figure 2，PDF 第 5 页裁剪：星形和月牙位置与类别相关，位置规则通过同分布测试，却在位置交换的 OOD 测试上失效。原文 toy 网络是三层全连接，不是本文 CNN。 <a href="../assets/knowledge-2026-12-15/shortcut-figure2.png" target="_blank" rel="noopener">Full-size figure ↗</a></figcaption></figure>
+<p>这张图说明随机划分不能自动解除伪相关。如果训练和测试都来自同一个“星星在一组位置、月亮在另一组位置”的生成过程，模型学位置也能泛化到未见样本。数据没重复，不代表模型学到了我们想要的形状规则。</p>
+<figure><p class="figure-hint">Scroll horizontally to explore the figure →</p><div class="figure-scroll wide" role="region" tabindex="0" aria-label="Scrollable figure"><img src="../assets/knowledge-2026-12-15/shortcut-figure3.png" alt="原论文 Figure 3，PDF 第 6 页裁剪：所有规则→解决训练集→解决 i.i.d. 测试集；其中仍有捷径规则，只有部分规则能覆盖指定 OOD 条件。" loading="lazy"></div><figcaption>原论文 Figure 3，PDF 第 6 页裁剪：所有规则→解决训练集→解决 i.i.d. 测试集；其中仍有捷径规则，只有部分规则能覆盖指定 OOD 条件。 <a href="../assets/knowledge-2026-12-15/shortcut-figure3.png" target="_blank" rel="noopener">Full-size figure ↗</a></figcaption></figure>
+<p>Figure 3 把过拟合与捷径分开：纯记忆训练样本可能不能通过 i.i.d. 测试，捷径却能。图中的“预期规则”由任务与测试条件决定，不能把任何 OOD 失败都自动叫作同一种捷径，也不能假设存在对所有未来分布都有效的唯一规则。</p>
+
+<h2 id="section-03">3｜因果直觉：标签、形状与来源不是同一个变量</h2>
+<div class="formula" role="math">X = (S, C)，Y = digit mod 2；训练时 C = 0.25 + 0.75Y</div><details class="latex"><summary>LaTeX source</summary><pre><code>X=(S,C),\quad Y=\operatorname{digit}\bmod 2,\quad C_{train}=0.25+0.75Y</code></pre></details>
+<p>S 是数字区域，C 是角落亮度，Y 是奇偶标签。这里 C 与 Y 完全相关，但任务定义没有改变：Y 仍由数字决定。只看训练损失，使用 S 的规则和使用 C 的规则都可能是正确解；网络不会自动获得我们对任务的解释。</p>
+<div class="formula" role="math">p₁ = fθ(S, Cᵧ)；p₂ = fθ(S, C₁₋ᵧ)；Δ = |p₁ − p₂|</div><details class="latex"><summary>LaTeX source</summary><pre><code>p_1=f_\theta(S,C_Y),\quad p_2=f_\theta(S,C_{1-Y}),\quad \Delta=|p_1-p_2|</code></pre></details>
+<p>fθ 输出奇数概率，θ 在测试期间固定。我们对同一 S 改 C，观察概率与判定翻转，能直接证明这次角落干预影响该模型的输出。它不能进一步证明“模型内部完全没有数字特征”，也不能把本实验的因果证据外推到所有自然图片。</p>
+<p>生产数据里可对应水印、设备边框、医院来源、文件压缩特征或拍摄背景。每个候选都要另做样本级干预和来源控制。热力图可提供线索，真正验收仍应看输入改变后输出的可核对差异。</p>
+
+<h2 id="section-04">4｜怎么做对照：固定数字，只改变训练中可用的提示</h2>
+<p>使用固定 1,347/450 切分，原始十类标签分层。8×8 数字居中放到 16×16 零画布的 [4:12,4:12]，标记位于 [0:4,0:4]，两区域不重叠。测试集有 228 个奇数、222 个偶数；测试数字 ID 在所有模型与干预条件间一一对应。</p>
+<p>两组相同 CNN：两层 3×3、stride=2 卷积，16/32 通道，flatten→2 类，共 5,826 可训练参数。clean-trained 看无标记训练图；cue-trained 看对齐标记训练图。种子 7/19/31，Adam lr=0.001，各 40 epoch，相同初始化和训练次序。正类固定为奇数，阈值固定 0.5，没有按干预结果调参。</p>
+<div class="table-scroll" role="region" aria-label="Scrollable data table" tabindex="0"><table><thead><tr><th>条件</th><th>数字区域</th><th>标记</th><th>用途</th></tr></thead><tbody><tr><td>absent</td><td>保留</td><td>全零 / 无标记</td><td>离开训练提示后还能识别吗</td></tr><tr><td>aligned</td><td>保留</td><td>偶数灰、奇数白</td><td>同分布式检查</td></tr><tr><td>reversed</td><td>保留</td><td>偶数白、奇数灰</td><td>反转提示，标签不变</td></tr><tr><td>random</td><td>保留</td><td>固定随机比特，不依赖标签</td><td>解除相关；同一提示向量用于全部模型</td></tr><tr><td>cue-only</td><td>移除</td><td>对齐标记</td><td>提示单独是否充分</td></tr></tbody></table></div>
+<p>random 本次只用一个预先固定的标记向量，不声称对所有随机向量的均值等于 52%。aligned、reversed、cue-only 使用测试标签是为了构造已知反事实条件，不能作为无需标签的线上处理方案。</p>
+
+<h2 id="section-05">5｜实测：高分消失了，数字还在原处</h2>
+<div class="table-scroll" role="region" aria-label="Scrollable data table" tabindex="0"><table><thead><tr><th>测试条件</th><th>无标记训练：三种子均值</th><th>对齐标记训练：三种子均值</th></tr></thead><tbody><tr><td>absent</td><td>98.22%</td><td>49.33%</td></tr><tr><td>aligned</td><td>97.56%</td><td>100.00%</td></tr><tr><td>reversed</td><td>98.96%</td><td>0.00%</td></tr><tr><td>random</td><td>98.37%</td><td>52.00%</td></tr><tr><td>cue-only</td><td>49.78%</td><td>100.00%</td></tr></tbody></table></div>
+<figure><p class="figure-hint">Scroll horizontally to explore the figure →</p><div class="figure-scroll wide" role="region" tabindex="0" aria-label="Scrollable figure"><img src="../assets/knowledge-2026-12-15/shortcut-metrics.svg" alt="本机真实实验：左图三种子均值，误差线为 min–max；右图是 seed=7 的逐图配对概率，对角线表示角落反转前后概率不变。" loading="lazy"></div><figcaption>本机真实实验：左图三种子均值，误差线为 min–max；右图是 seed=7 的逐图配对概率，对角线表示角落反转前后概率不变。 <a href="../assets/knowledge-2026-12-15/shortcut-metrics.svg" target="_blank" rel="noopener">Full-size figure ↗</a></figcaption></figure>
+<p>cue-trained 三个种子在 aligned 和 cue-only 都是 100%，reversed 都为 0%，absent 都为 49.33%，random 都为 52%。移除提示后都预测偶数，因此 absent 准确率恰好等于 222/450；它不是经过统计估计的“随机猜测率”。</p>
+<p>更直接的证据是样本级配对：cue-trained 每个种子都有 <strong>450/450 判定翻转</strong>，对齐与反转的奇数概率平均绝对差分别为 0.999976、0.999908、0.999911。两种干预都保留了完全相同的数字像素。这与“当前模型主要使用角落提示完成此测试任务”的解释一致。</p>
+<p>clean-trained 并非完全不受角落影响：三个种子的判定翻转数为 1、9、11，平均概率差为 0.001321、0.036869、0.028577；seed19/31 的 reversed 准确率甚至略高于 absent。这里不应强行叙述成“反转一定伤害所有模型”。它们移除数字后接近常量预测，cue-only 平均只有 49.78%。</p>
+<p>两组对照把“网络本来就无法识别奇偶”排除得更清楚：无标记训练的 absent 平均准确率为 98.22%，而利用提示训练的模型在 absent 下为 49.33%。但本次未做中间特征探针，不能说后者从未学到任何形状信息。</p>
+
+<h2 id="section-06">6｜完整指标：为什么只看 Accuracy 会漏掉失败方式？</h2>
+<p>下面逐行展示 seed=7；全部三个种子都有独立 CSV。TP 是正确预测奇数，FP 是把偶数当奇数，TN 是正确预测偶数，FN 是漏掉奇数。每行 TP+FP+TN+FN=450。</p>
+<div class="table-scroll" role="region" aria-label="Scrollable data table" tabindex="0"><table><thead><tr><th>训练</th><th>条件</th><th>TP</th><th>FP</th><th>TN</th><th>FN</th><th>Accuracy</th><th>Precision</th><th>Recall</th><th>F1</th></tr></thead><tbody><tr><td>clean-trained</td><td>absent</td><td>225</td><td>4</td><td>218</td><td>3</td><td>98.44%</td><td>98.25%</td><td>98.68%</td><td>98.47%</td></tr><tr><td>clean-trained</td><td>aligned</td><td>226</td><td>4</td><td>218</td><td>2</td><td>98.67%</td><td>98.26%</td><td>99.12%</td><td>98.69%</td></tr><tr><td>clean-trained</td><td>reversed</td><td>226</td><td>5</td><td>217</td><td>2</td><td>98.44%</td><td>97.84%</td><td>99.12%</td><td>98.47%</td></tr><tr><td>clean-trained</td><td>random</td><td>226</td><td>5</td><td>217</td><td>2</td><td>98.44%</td><td>97.84%</td><td>99.12%</td><td>98.47%</td></tr><tr><td>clean-trained</td><td>cue-only</td><td>0</td><td>0</td><td>222</td><td>228</td><td>49.33%</td><td>0.00%</td><td>0.00%</td><td>0.00%</td></tr><tr><td>cue-trained</td><td>absent</td><td>0</td><td>0</td><td>222</td><td>228</td><td>49.33%</td><td>0.00%</td><td>0.00%</td><td>0.00%</td></tr><tr><td>cue-trained</td><td>aligned</td><td>228</td><td>0</td><td>222</td><td>0</td><td>100.00%</td><td>100.00%</td><td>100.00%</td><td>100.00%</td></tr><tr><td>cue-trained</td><td>reversed</td><td>0</td><td>222</td><td>0</td><td>228</td><td>0.00%</td><td>0.00%</td><td>0.00%</td><td>0.00%</td></tr><tr><td>cue-trained</td><td>random</td><td>122</td><td>110</td><td>112</td><td>106</td><td>52.00%</td><td>52.59%</td><td>53.51%</td><td>53.04%</td></tr><tr><td>cue-trained</td><td>cue-only</td><td>228</td><td>0</td><td>222</td><td>0</td><td>100.00%</td><td>100.00%</td><td>100.00%</td><td>100.00%</td></tr></tbody></table></div>
+<div class="formula" role="math">Accuracy=(TP+TN)/N；Precision=TP/(TP+FP)；Recall=TP/(TP+FN)；F1=2PR/(P+R)</div><details class="latex"><summary>LaTeX source</summary><pre><code>\mathrm{Acc}=\frac{TP+TN}{N},\quad P=\frac{TP}{TP+FP},\quad R=\frac{TP}{TP+FN},\quad F_1=\frac{2PR}{P+R}</code></pre></details>
+<p>N 是该条件的测试样本数，P、R 分别为 precision、recall。没有预测正类时，precision 分母为零；本文按 sklearn zero_division=0 记为 0，并同时给出原始计数。cue-trained / absent 的 Recall=0 说明奇数全部漏掉，与“约一半样本正确”传达的失败程度不同。</p>
+<p>reversed 是 222 个 FP＋228 个 FN；random 的 52% 是 122 TP＋112 TN。cue-only 的完美分数说明标记本身足以驱动正确分类，不能算数字识别能力的证据。对真实业务还应按来源与关键正负类拆解，避免合计指标掩盖某一路径的系统失败。</p>
+
+<h2 id="section-07">7｜经典 Clever Hans 案例：必须说清是哪种模型</h2>
+<p>Lapuschkin 等人的 <em>Unmasking Clever Hans predictors and assessing what machines really learn</em>，Nature Communications 2019，研究模型如何利用与任务相关但非预期的线索。[3] 著名的“马图角落版权标记”例子中，依赖标记的是<strong>Fisher-vector 分类器</strong>：移除标记使马的分数降低，把标记加到车图可改变预测。</p>
+<p>同一论文里的 CNN 对这组马图干预保持较稳定；作者还发现了另一个 CNN 依赖飞机图 padding 伪影的案例。不能把整篇的所有失败统称成“CNN 识别马只看水印”。本文的 CNN 角落结果由我们自己的受控训练得到，并不冒充那篇论文的原实验。</p>
+<p>“聪明的汉斯”原指一匹看似能算术、实际读取人类无意提示的马。机器学习里同样需要问：模型完成了我们规定的任务，还是完成了与它高度相关的更简单任务？独立样本、漂亮热力图和高分都不能单独回答。</p>
+
+<h2 id="section-08">8｜怎么修：让评测先解除伪相关</h2>
+<p>第一步是定位候选来源并设计干预，保持主体与标签不变。第二步根据部署条件增加跨设备、跨机构、跨背景或跨时间切分，检查规则是否仍有效。若来源本身与标签相关，纯随机划分容易把这种关系保留在两边。</p>
+<p>对本实验，无标记训练已经提供一个实测有效的对照；但它不是所有场景的通用修法。还可以在训练时随机化标记、平衡来源、限制模型看到边角、使用最差组指标或更明确的数据采集规则。这些是后续候选，本次没有额外训练，不将它们写成已验证的收益。</p>
+<p>裁掉所有背景也可能损失必要上下文；某些医学任务中设备信息确实影响输入质量。是否“捷径”取决于任务定义和计划泛化的条件。需要先说明什么应保持不变，而不是看到背景相关就直接删除。</p>
+<p>在 VLM / agent 的截图任务中，浏览器框架、固定状态栏或测试用水印也可能成为提示。落地时要检查真实送入模型的图像，并区分提示带来的判断变化与 OCR、旋转、缩放等预处理失败。</p>
+
+<h2 id="section-09">9｜自己复现与应留下的启发</h2>
+<p><a href="../assets/knowledge-2026-12-15/reproduce.zip" download>Download reproducible bundle</a> · <a href="../assets/knowledge-2026-12-15/experiment.py">Python source</a> · <a href="../assets/knowledge-2026-12-15/b_metrics.csv">All counts and metrics</a> · <a href="../assets/knowledge-2026-12-15/b_predictions.csv">Per-image scores</a> · <a href="../assets/knowledge-2026-12-15/b_paired.csv">Paired flips</a> · <a href="../assets/knowledge-2026-12-15/data.npz">Offline digits and split</a>。</p>
+<pre><code>python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+python check_contracts.py
+python experiment.py --out results
+python plots.py</code></pre>
+<p>包中保存两篇文章的全部 15 组权重和参考结果。脚本断言干预前后数字区域逐像素相等，指标先用手工计数计算，再与 sklearn 对齐；画图时还从保存的逐样本预测重新构建混淆矩阵。复现版本和数据 SHA256 都在 metadata.json。训练与评测均在 CPU，不涉及模型服务或推理配置改动。</p>
+<p>可进一步让标记只在 80% 样本里正确，或把提示放到不同位置，测量模型何时开始依赖数字。这些扩展尚未运行。不要以本文三个种子的完美分离推断所有架构、所有噪声水平都如此。</p>
+<p><strong>应该记住的不是“模型会作弊”，而是：高分只对它所接受的测试条件成立。</strong>保持主体、标签和权重不变，主动解除可疑相关，才更接近回答模型用了哪条规则。本次的一处小色块让这个区别变得可见。</p>
+
+<h2 id="sources">来源</h2>
+<ol>
+<li><a href="https://arxiv.org/abs/2004.07780">Shortcut Learning in Deep Neural Networks</a>，Robert Geirhos 等，Nature Machine Intelligence 2020；<a href="https://arxiv.org/html/2004.07780v5">原文 v5</a>。§3 与 Figure 2/3 的决策规则分类；OOD 与反事实诊断讨论。</li>
+<li><a href="https://github.com/rgeirhos/shortcut-perspective">作者官方 shortcut-perspective 项目</a>：综述、例子与补充资源。本文 CNN 与数据干预为独立小实验。</li>
+<li><a href="https://www.nature.com/articles/s41467-019-08987-4">Unmasking Clever Hans predictors and assessing what machines really learn</a>，Sebastian Lapuschkin 等，Nature Communications 2019。Fisher-vector 马图版权标记与单独的 CNN padding 案例。</li>
+<li><a href="https://scikit-learn.org/stable/modules/generated/sklearn.datasets.load_digits.html">sklearn digits</a>；<a href="https://archive.ics.uci.edu/dataset/80/optical+recognition+of+handwritten+digits">UCI 原始数据</a>。本文只使用这一小型真实数据集，不主张得到自然场景 benchmark。</li>
+</ol>
+</article></main>
+<footer class="site-footer"><span>© 2026 Howie Yin</span><div class="footer-links"><a href="./">Back to archive ←</a><a href="../">Home ←</a></div></footer>
+</div></body></html>

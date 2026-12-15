@@ -1,0 +1,27 @@
+{
+  "versions": {
+    "python": "3.12.2",
+    "torch": "2.13.0",
+    "numpy": "2.4.6",
+    "sklearn": "1.9.1",
+    "pandas": "3.1.2"
+  },
+  "device": "CPU",
+  "platform": "macOS-27.2.1-arm64-arm-64bit",
+  "seeds": [
+    7,
+    19,
+    31
+  ],
+  "epochs": 40,
+  "optimizer": "Adam",
+  "lr": 0.001,
+  "train": 1347,
+  "test": 450,
+  "train_seconds_total": 39.619018125813454,
+  "threads": 1,
+  "positive_label": "odd digit",
+  "threshold": 0.5,
+  "dataset": "sklearn load_digits, raw pixel range 0..16",
+  "data_sha256": "1160e765bdea0e5760a67b7ca5706f7336cf491b1af09dd1fdbe81d1d56d0495"
+}
