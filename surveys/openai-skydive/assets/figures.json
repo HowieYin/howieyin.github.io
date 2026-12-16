@@ -1,0 +1,727 @@
+[
+  {
+    "id": "S01",
+    "paper": "seeclick",
+    "pdf_page": 3,
+    "printed_page": 3,
+    "original": "Figure 2",
+    "version": "2401.10935v2",
+    "crop": [
+      65,
+      68,
+      532,
+      568
+    ],
+    "crop_unit": "PDF points",
+    "origin": "top-left",
+    "dpi": 216,
+    "resolution": [
+      1401,
+      1500
+    ],
+    "path": "evidence/figures/S01-seeclick.png",
+    "sha256": "0ab8021b29d22f890f586a67303ecd2730e78ebb564270e34067b4c69c029afd",
+    "manual_verified": true,
+    "inspection": "Compared original 1× PDF page and 216-DPI crop contacts; corrected top edges, chart boundary and retest table; visually checked 2026-12-16."
+  },
+  {
+    "id": "S02",
+    "paper": "seeclick",
+    "pdf_page": 5,
+    "printed_page": 5,
+    "original": "Table 1",
+    "version": "2401.10935v2",
+    "crop": [
+      65,
+      72,
+      532,
+      225
+    ],
+    "crop_unit": "PDF points",
+    "origin": "top-left",
+    "dpi": 216,
+    "resolution": [
+      1401,
+      459
+    ],
+    "path": "evidence/figures/S02-seeclick.png",
+    "sha256": "7d75a66805eab8c6164f0ad029352a3f17417b095cf2d48e869f1a644e390a6b",
+    "manual_verified": true,
+    "inspection": "Compared original 1× PDF page and 216-DPI crop contacts; corrected top edges, chart boundary and retest table; visually checked 2026-12-16."
+  },
+  {
+    "id": "U01",
+    "paper": "uitars",
+    "pdf_page": 14,
+    "printed_page": 14,
+    "original": "Figure 4",
+    "version": "2501.12326v1",
+    "crop": [
+      88,
+      70,
+      525,
+      399
+    ],
+    "crop_unit": "PDF points",
+    "origin": "top-left",
+    "dpi": 216,
+    "resolution": [
+      1311,
+      987
+    ],
+    "path": "evidence/figures/U01-uitars.png",
+    "sha256": "e8915758a377149ee177da3a44af65ce9c6dd0b8843325477970256ced2402fb",
+    "manual_verified": true,
+    "inspection": "Compared original 1× PDF page and 216-DPI crop contacts; corrected top edges, chart boundary and retest table; visually checked 2026-12-16."
+  },
+  {
+    "id": "U02",
+    "paper": "uitars",
+    "pdf_page": 20,
+    "printed_page": 20,
+    "original": "Figure 7",
+    "version": "2501.12326v1",
+    "crop": [
+      88,
+      70,
+      525,
+      272
+    ],
+    "crop_unit": "PDF points",
+    "origin": "top-left",
+    "dpi": 216,
+    "resolution": [
+      1311,
+      606
+    ],
+    "path": "evidence/figures/U02-uitars.png",
+    "sha256": "66e1006178ed7e32bed626d557cfc0dbf7865f9ca77d203429680e758be53ef6",
+    "manual_verified": true,
+    "inspection": "Compared original 1× PDF page and 216-DPI crop contacts; corrected top edges, chart boundary and retest table; visually checked 2026-12-16."
+  },
+  {
+    "id": "U03",
+    "paper": "uitars",
+    "pdf_page": 26,
+    "printed_page": 26,
+    "original": "Table 9",
+    "version": "2501.12326v1",
+    "crop": [
+      88,
+      65,
+      526,
+      270
+    ],
+    "crop_unit": "PDF points",
+    "origin": "top-left",
+    "dpi": 216,
+    "resolution": [
+      1314,
+      615
+    ],
+    "path": "evidence/figures/U03-uitars.png",
+    "sha256": "4776f321f3e17c568d8876ec4e042da3dda401ac985d4dd3788db4ea0c9f2905",
+    "manual_verified": true,
+    "inspection": "Compared original 1× PDF page and 216-DPI crop contacts; corrected top edges, chart boundary and retest table; visually checked 2026-12-16."
+  },
+  {
+    "id": "U04",
+    "paper": "uitars",
+    "pdf_page": 27,
+    "printed_page": 27,
+    "original": "Figure 8",
+    "version": "2501.12326v1",
+    "crop": [
+      88,
+      70,
+      526,
+      188
+    ],
+    "crop_unit": "PDF points",
+    "origin": "top-left",
+    "dpi": 216,
+    "resolution": [
+      1314,
+      354
+    ],
+    "path": "evidence/figures/U04-uitars.png",
+    "sha256": "b55bcd23d37084a08fc07341ddc3b29a697b87f736a72eb9f38ce46f3827288e",
+    "manual_verified": true,
+    "inspection": "Compared original 1× PDF page and 216-DPI crop contacts; corrected top edges, chart boundary and retest table; visually checked 2026-12-16."
+  },
+  {
+    "id": "C01",
+    "paper": "opencua",
+    "pdf_page": 2,
+    "printed_page": 2,
+    "original": "Figure 2",
+    "version": "2508.09123v3",
+    "crop": [
+      104,
+      40,
+      510,
+      301
+    ],
+    "crop_unit": "PDF points",
+    "origin": "top-left",
+    "dpi": 216,
+    "resolution": [
+      1218,
+      783
+    ],
+    "path": "evidence/figures/C01-opencua.png",
+    "sha256": "310f57075e357ce47ef0ae93344e200e56ae8793aa154d961e9a41eb7d32a8df",
+    "manual_verified": true,
+    "inspection": "Compared original 1× PDF page and 216-DPI crop contacts; corrected top edges, chart boundary and retest table; visually checked 2026-12-16."
+  },
+  {
+    "id": "C02",
+    "paper": "opencua",
+    "pdf_page": 6,
+    "printed_page": 6,
+    "original": "Figure 5",
+    "version": "2508.09123v3",
+    "crop": [
+      104,
+      72,
+      510,
+      198
+    ],
+    "crop_unit": "PDF points",
+    "origin": "top-left",
+    "dpi": 216,
+    "resolution": [
+      1218,
+      378
+    ],
+    "path": "evidence/figures/C02-opencua.png",
+    "sha256": "fa6ab45c3cb9ce79ab99b08f9a80590152af3a6514033cdf6589be317d00676b",
+    "manual_verified": true,
+    "inspection": "Compared original 1× PDF page and 216-DPI crop contacts; corrected top edges, chart boundary and retest table; visually checked 2026-12-16."
+  },
+  {
+    "id": "C03",
+    "paper": "opencua",
+    "pdf_page": 6,
+    "printed_page": 6,
+    "original": "Figure 6",
+    "version": "2508.09123v3",
+    "crop": [
+      104,
+      215,
+      510,
+      447
+    ],
+    "crop_unit": "PDF points",
+    "origin": "top-left",
+    "dpi": 216,
+    "resolution": [
+      1218,
+      696
+    ],
+    "path": "evidence/figures/C03-opencua.png",
+    "sha256": "9932e40dad23febf76a0aec17eab9caf9ba2b1f1c41b0eef83ed6047cb5f43f2",
+    "manual_verified": true,
+    "inspection": "Compared original 1× PDF page and 216-DPI crop contacts; corrected top edges, chart boundary and retest table; visually checked 2026-12-16."
+  },
+  {
+    "id": "C04",
+    "paper": "opencua",
+    "pdf_page": 10,
+    "printed_page": 10,
+    "original": "Table 3",
+    "version": "2508.09123v3",
+    "crop": [
+      104,
+      74,
+      510,
+      326
+    ],
+    "crop_unit": "PDF points",
+    "origin": "top-left",
+    "dpi": 216,
+    "resolution": [
+      1218,
+      756
+    ],
+    "path": "evidence/figures/C04-opencua.png",
+    "sha256": "5f5e4e14b42cee06587a4ffd89dfa624ca8a93eea877c164d0ccf3b3b8c1de03",
+    "manual_verified": true,
+    "inspection": "Compared original 1× PDF page and 216-DPI crop contacts; corrected top edges, chart boundary and retest table; visually checked 2026-12-16."
+  },
+  {
+    "id": "C05",
+    "paper": "opencua",
+    "pdf_page": 13,
+    "printed_page": 13,
+    "original": "Figure 10",
+    "version": "2508.09123v3",
+    "crop": [
+      341,
+      488,
+      510,
+      678
+    ],
+    "crop_unit": "PDF points",
+    "origin": "top-left",
+    "dpi": 216,
+    "resolution": [
+      507,
+      570
+    ],
+    "path": "evidence/figures/C05-opencua.png",
+    "sha256": "91bbdb52150f3f37819faa7f155dfba309fc4c2a837e83418f56c0f90967d11b",
+    "manual_verified": true,
+    "inspection": "Compared original 1× PDF page and 216-DPI crop contacts; corrected top edges, chart boundary and retest table; visually checked 2026-12-16."
+  },
+  {
+    "id": "O01",
+    "paper": "osworld",
+    "pdf_page": 4,
+    "printed_page": 4,
+    "original": "Figure 2",
+    "version": "2404.07972v2",
+    "crop": [
+      104,
+      70,
+      510,
+      306
+    ],
+    "crop_unit": "PDF points",
+    "origin": "top-left",
+    "dpi": 216,
+    "resolution": [
+      1218,
+      708
+    ],
+    "path": "evidence/figures/O01-osworld.png",
+    "sha256": "41ec12a3d928eb627b52b449cc829723ffd9749ab0fbc716f7bfc62057c4e277",
+    "manual_verified": true,
+    "inspection": "Compared original 1× PDF page and 216-DPI crop contacts; corrected top edges, chart boundary and retest table; visually checked 2026-12-16."
+  },
+  {
+    "id": "O02",
+    "paper": "osworld",
+    "pdf_page": 10,
+    "printed_page": 10,
+    "original": "Table 5",
+    "version": "2404.07972v2",
+    "crop": [
+      104,
+      53,
+      510,
+      423
+    ],
+    "crop_unit": "PDF points",
+    "origin": "top-left",
+    "dpi": 216,
+    "resolution": [
+      1218,
+      1110
+    ],
+    "path": "evidence/figures/O02-osworld.png",
+    "sha256": "227e2321cc102c2bc0b08801ad7ec710aebcdac9e8a98a41ed22c7dd3842df2a",
+    "manual_verified": true,
+    "inspection": "Compared original 1× PDF page and 216-DPI crop contacts; corrected top edges, chart boundary and retest table; visually checked 2026-12-16."
+  },
+  {
+    "id": "B01",
+    "paper": "osworld2",
+    "pdf_page": 4,
+    "printed_page": 4,
+    "original": "Figure 2",
+    "version": "2606.29537v2",
+    "crop": [
+      65,
+      65,
+      532,
+      357
+    ],
+    "crop_unit": "PDF points",
+    "origin": "top-left",
+    "dpi": 216,
+    "resolution": [
+      1401,
+      876
+    ],
+    "path": "evidence/figures/B01-osworld2.png",
+    "sha256": "b779fae421515dcd6e4731411d6e553d8bcfdebd4fc7061393cd518d2210ba22",
+    "manual_verified": true,
+    "inspection": "Compared original 1× PDF page and 216-DPI crop contacts; corrected top edges, chart boundary and retest table; visually checked 2026-12-16."
+  },
+  {
+    "id": "B02",
+    "paper": "osworld2",
+    "pdf_page": 8,
+    "printed_page": 8,
+    "original": "Table 3",
+    "version": "2606.29537v2",
+    "crop": [
+      65,
+      370,
+      532,
+      529
+    ],
+    "crop_unit": "PDF points",
+    "origin": "top-left",
+    "dpi": 216,
+    "resolution": [
+      1401,
+      477
+    ],
+    "path": "evidence/figures/B02-osworld2.png",
+    "sha256": "86d33b8dd87425578a98c7fc87c1b3d90889d62472922c9883b46650afd65018",
+    "manual_verified": true,
+    "inspection": "Compared original 1× PDF page and 216-DPI crop contacts; corrected top edges, chart boundary and retest table; visually checked 2026-12-16."
+  },
+  {
+    "id": "B03",
+    "paper": "osworld2",
+    "pdf_page": 15,
+    "printed_page": 15,
+    "original": "Figure 12",
+    "version": "2606.29537v2",
+    "crop": [
+      65,
+      158,
+      532,
+      558
+    ],
+    "crop_unit": "PDF points",
+    "origin": "top-left",
+    "dpi": 216,
+    "resolution": [
+      1401,
+      1200
+    ],
+    "path": "evidence/figures/B03-osworld2.png",
+    "sha256": "e6d2507dd5a0d7f3206ca512f56fa9aa76fbe092c0835aa87b7dc299626a9e67",
+    "manual_verified": true,
+    "inspection": "Compared original 1× PDF page and 216-DPI crop contacts; corrected top edges, chart boundary and retest table; visually checked 2026-12-16."
+  },
+  {
+    "id": "B04",
+    "paper": "osworld2",
+    "pdf_page": 5,
+    "printed_page": 5,
+    "original": "Figure 3",
+    "version": "2606.29537v2",
+    "crop": [
+      65,
+      513,
+      321,
+      760
+    ],
+    "crop_unit": "PDF points",
+    "origin": "top-left",
+    "dpi": 216,
+    "resolution": [
+      768,
+      741
+    ],
+    "path": "evidence/figures/B04-osworld2.png",
+    "sha256": "af268b8de67e63c38c7b2e6de12b83e4de8e3ccc68b393b71d5a3434e098e47b",
+    "manual_verified": true,
+    "inspection": "Compared original 1× PDF page and 216-DPI crop contacts; corrected top edges, chart boundary and retest table; visually checked 2026-12-16."
+  },
+  {
+    "id": "V01",
+    "paper": "videollm",
+    "pdf_page": 6,
+    "printed_page": 6,
+    "original": "Figure 4",
+    "version": "2406.11816v1",
+    "crop": [
+      46,
+      73,
+      550,
+      401
+    ],
+    "crop_unit": "PDF points",
+    "origin": "top-left",
+    "dpi": 216,
+    "resolution": [
+      1512,
+      984
+    ],
+    "path": "evidence/figures/V01-videollm.png",
+    "sha256": "1934b652c0eff440302ab0e07dae5cdde893b3aa8ab3000fea765c104c760510",
+    "manual_verified": true,
+    "inspection": "Compared original 1× PDF page and 216-DPI crop contacts; corrected top edges, chart boundary and retest table; visually checked 2026-12-16."
+  },
+  {
+    "id": "V02",
+    "paper": "videollm",
+    "pdf_page": 7,
+    "printed_page": 7,
+    "original": "Figure 5",
+    "version": "2406.11816v1",
+    "crop": [
+      46,
+      70,
+      291,
+      247
+    ],
+    "crop_unit": "PDF points",
+    "origin": "top-left",
+    "dpi": 216,
+    "resolution": [
+      735,
+      531
+    ],
+    "path": "evidence/figures/V02-videollm.png",
+    "sha256": "ae168049ad31333a9d380eb7428f87bc8bfcef12a298dddbed150729ba30c19a",
+    "manual_verified": true,
+    "inspection": "Compared original 1× PDF page and 216-DPI crop contacts; corrected top edges, chart boundary and retest table; visually checked 2026-12-16."
+  },
+  {
+    "id": "V03",
+    "paper": "videollm",
+    "pdf_page": 9,
+    "printed_page": 9,
+    "original": "Table 1",
+    "version": "2406.11816v1",
+    "crop": [
+      46,
+      56,
+      550,
+      329
+    ],
+    "crop_unit": "PDF points",
+    "origin": "top-left",
+    "dpi": 216,
+    "resolution": [
+      1512,
+      819
+    ],
+    "path": "evidence/figures/V03-videollm.png",
+    "sha256": "4bd71bcfb52833dc73f8870eea367dafce48070ac33b48b2ad2e76905dc340f4",
+    "manual_verified": true,
+    "inspection": "Compared original 1× PDF page and 216-DPI crop contacts; corrected top edges, chart boundary and retest table; visually checked 2026-12-16."
+  },
+  {
+    "id": "J01",
+    "paper": "joy",
+    "pdf_page": 3,
+    "printed_page": 3,
+    "original": "Figure 1",
+    "version": "2606.14777v2",
+    "crop": [
+      66,
+      90,
+      547,
+      383
+    ],
+    "crop_unit": "PDF points",
+    "origin": "top-left",
+    "dpi": 216,
+    "resolution": [
+      1443,
+      879
+    ],
+    "path": "evidence/figures/J01-joy.png",
+    "sha256": "31e3f977d526630d842f8348e9e1d33dae134bb273732eeba87e2d8c35a85544",
+    "manual_verified": true,
+    "inspection": "Compared original 1× PDF page and 216-DPI crop contacts; corrected top edges, chart boundary and retest table; visually checked 2026-12-16."
+  },
+  {
+    "id": "J02",
+    "paper": "joy",
+    "pdf_page": 9,
+    "printed_page": 9,
+    "original": "Figure 2",
+    "version": "2606.14777v2",
+    "crop": [
+      66,
+      487,
+      547,
+      718
+    ],
+    "crop_unit": "PDF points",
+    "origin": "top-left",
+    "dpi": 216,
+    "resolution": [
+      1443,
+      693
+    ],
+    "path": "evidence/figures/J02-joy.png",
+    "sha256": "816b47c89017adf8e5f33db91a126d90599cbdc5626226ffda58c7cdcdd6c197",
+    "manual_verified": true,
+    "inspection": "Compared original 1× PDF page and 216-DPI crop contacts; corrected top edges, chart boundary and retest table; visually checked 2026-12-16."
+  },
+  {
+    "id": "J03",
+    "paper": "joy",
+    "pdf_page": 17,
+    "printed_page": 17,
+    "original": "Table 3",
+    "version": "2606.14777v2",
+    "crop": [
+      66,
+      70,
+      547,
+      241
+    ],
+    "crop_unit": "PDF points",
+    "origin": "top-left",
+    "dpi": 216,
+    "resolution": [
+      1443,
+      513
+    ],
+    "path": "evidence/figures/J03-joy.png",
+    "sha256": "ebe5f874a484f295b416eb9268dfe0dcdf9fb3f454677c674ab42b4773e8d4cd",
+    "manual_verified": true,
+    "inspection": "Compared original 1× PDF page and 216-DPI crop contacts; corrected top edges, chart boundary and retest table; visually checked 2026-12-16."
+  },
+  {
+    "id": "M01",
+    "paper": "moshi",
+    "pdf_page": 7,
+    "printed_page": 7,
+    "original": "Figure 1",
+    "version": "2410.00037v2",
+    "crop": [
+      85,
+      65,
+      528,
+      362
+    ],
+    "crop_unit": "PDF points",
+    "origin": "top-left",
+    "dpi": 216,
+    "resolution": [
+      1329,
+      891
+    ],
+    "path": "evidence/figures/M01-moshi.png",
+    "sha256": "a2398969230155b52b45b056a916d99bab31ca93a24fc7516507dbc98c354e35",
+    "manual_verified": true,
+    "inspection": "Compared original 1× PDF page and 216-DPI crop contacts; corrected top edges, chart boundary and retest table; visually checked 2026-12-16."
+  },
+  {
+    "id": "M02",
+    "paper": "moshi",
+    "pdf_page": 13,
+    "printed_page": 13,
+    "original": "Figure 3",
+    "version": "2410.00037v2",
+    "crop": [
+      85,
+      60,
+      528,
+      307
+    ],
+    "crop_unit": "PDF points",
+    "origin": "top-left",
+    "dpi": 216,
+    "resolution": [
+      1329,
+      741
+    ],
+    "path": "evidence/figures/M02-moshi.png",
+    "sha256": "531284e56e3ac96d16124d0e28682eec068d02d01e4db059286280e2180e8c6a",
+    "manual_verified": true,
+    "inspection": "Compared original 1× PDF page and 216-DPI crop contacts; corrected top edges, chart boundary and retest table; visually checked 2026-12-16."
+  },
+  {
+    "id": "M03",
+    "paper": "moshi",
+    "pdf_page": 15,
+    "printed_page": 15,
+    "original": "Figure 4",
+    "version": "2410.00037v2",
+    "crop": [
+      85,
+      82,
+      528,
+      461
+    ],
+    "crop_unit": "PDF points",
+    "origin": "top-left",
+    "dpi": 216,
+    "resolution": [
+      1329,
+      1137
+    ],
+    "path": "evidence/figures/M03-moshi.png",
+    "sha256": "a851b164ede6e0ad06accd3db59c82fca173d33c8a147e06e4bc94d83f03dae9",
+    "manual_verified": true,
+    "inspection": "Compared original 1× PDF page and 216-DPI crop contacts; corrected top edges, chart boundary and retest table; visually checked 2026-12-16."
+  },
+  {
+    "id": "T01",
+    "paper": "terra",
+    "pdf_page": 45,
+    "printed_page": 44,
+    "original": "Figures 36 and 37",
+    "version": "2026-12-14 appendix",
+    "crop": [
+      65,
+      118,
+      533,
+      760
+    ],
+    "crop_unit": "PDF points",
+    "origin": "top-left",
+    "dpi": 216,
+    "resolution": [
+      1404,
+      1926
+    ],
+    "path": "evidence/figures/T01-terra.png",
+    "sha256": "8e34330dfda254b9c65051385d2f9d507e70495fc71f4600d1d6a85e7f8b37af",
+    "manual_verified": true,
+    "inspection": "Compared original 1× PDF page and 216-DPI crop contacts; corrected top edges, chart boundary and retest table; visually checked 2026-12-16."
+  },
+  {
+    "id": "T02",
+    "paper": "terra",
+    "pdf_page": 53,
+    "printed_page": 52,
+    "original": "Unnumbered two-tier recall table",
+    "version": "2026-12-14 appendix",
+    "crop": [
+      65,
+      72,
+      533,
+      225
+    ],
+    "crop_unit": "PDF points",
+    "origin": "top-left",
+    "dpi": 216,
+    "resolution": [
+      1404,
+      459
+    ],
+    "path": "evidence/figures/T02-terra.png",
+    "sha256": "f97b74f9e9bea61dc4f4bfcf4262a3347b9f942b6266b5fab90de4fd32ad0dd6",
+    "manual_verified": true,
+    "inspection": "Compared original 1× PDF page and 216-DPI crop contacts; corrected top edges, chart boundary and retest table; visually checked 2026-12-16."
+  },
+  {
+    "id": "T03",
+    "paper": "terra",
+    "pdf_page": 54,
+    "printed_page": 53,
+    "original": "Unnumbered human red-team retest table",
+    "version": "2026-12-14 appendix",
+    "crop": [
+      88,
+      307,
+      509,
+      371
+    ],
+    "crop_unit": "PDF points",
+    "origin": "top-left",
+    "dpi": 216,
+    "resolution": [
+      1263,
+      192
+    ],
+    "path": "evidence/figures/T03-terra.png",
+    "sha256": "f27c584a60d772c0758e66b39b9521076da0a1efab9f5b081c7cfc2a76ac7446",
+    "manual_verified": true,
+    "inspection": "Compared original 1× PDF page and 216-DPI crop contacts; corrected top edges, chart boundary and retest table; visually checked 2026-12-16."
+  }
+]

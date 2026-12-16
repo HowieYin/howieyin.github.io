@@ -1,0 +1,51 @@
+{
+  "date": "2026-12-16",
+  "api_records": [
+    {
+      "provider": "google",
+      "model": "gemini-4-live",
+      "n": 4,
+      "setup_median_ms": 830.5,
+      "action_median_ms": 1311.0,
+      "action_min_ms": 913,
+      "action_max_ms": 1577,
+      "recorded_hits": 4,
+      "identity": "third-party real API; generated voice; simulated desktop; archived-data reanalysis"
+    },
+    {
+      "provider": "openrouter",
+      "model": "gemini-3.8-live",
+      "n": 4,
+      "setup_median_ms": 3471.0,
+      "action_median_ms": 1159.5,
+      "action_min_ms": 1126,
+      "action_max_ms": 1350,
+      "recorded_hits": 4,
+      "identity": "third-party real API; generated voice; simulated desktop; archived-data reanalysis"
+    }
+  ],
+  "tests": {
+    "opensky": {
+      "pass": 409,
+      "skip": 3,
+      "fail": 0
+    },
+    "freefall": {
+      "pass": 88,
+      "fail": 0,
+      "scope": "seven original protocol, stale-state, cancellation and ownership test files; not entire suite"
+    }
+  },
+  "input_sha256": "fb5d98ffbd7807952c3e026bb9263392d0b9ed5b5d88c90eb80ede53a943089b",
+  "measurement_boundary": "setup: connect→ready; action: final audio block→validated action request; excludes capture, actual OS input, display refresh and final reply",
+  "limitations": [
+    "Four trials per route, different models, no paired superiority conclusion.",
+    "No Skydive account/model execution in this survey.",
+    "Contract tests use test doubles and do not measure real model task success.",
+    "Freefall benchmark latency injections are excluded from performance tables."
+  ],
+  "environment": {
+    "python": "3.12.2",
+    "os": "macOS-27.2.1-arm64-arm-64bit"
+  }
+}

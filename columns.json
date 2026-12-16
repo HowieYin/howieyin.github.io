@@ -227,6 +227,13 @@
       "readLabel": "Read the survey",
       "articles": [
         {
+          "title": "OpenAI Skydive 深度调研：从截图式操作到实时桌面协作",
+          "path": "surveys/openai-skydive/index.html",
+          "date": "2026-12-16",
+          "description": "Continuous desktop observation, native GUI policies, streaming vision, duplex audio, cancellation and long-task acceptance. Eight papers, 29 original crops, four diagrams, 497 passed community software checks and archived real API reanalysis, with explicit Skydive measurement limits.",
+          "topic": "Real-time computer use & interaction"
+        },
+        {
           "title": "DeepSeek Harness 深度调研：从工具调用到可恢复的 Agent 运行时",
           "path": "surveys/deepseek-harness/index.html",
           "date": "2026-12-16",
