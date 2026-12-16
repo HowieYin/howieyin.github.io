@@ -1,0 +1,62 @@
+[
+  {
+    "size": 2,
+    "systems": 24,
+    "confluent_systems": 11,
+    "schedule_runs": 48,
+    "schedule_agreement": 48,
+    "unmodified_target_hits": 35,
+    "option_runs": 48,
+    "option_target_hits": 48
+  },
+  {
+    "size": 4,
+    "systems": 24,
+    "confluent_systems": 0,
+    "schedule_runs": 96,
+    "schedule_agreement": 96,
+    "unmodified_target_hits": 48,
+    "option_runs": 96,
+    "option_target_hits": 96
+  },
+  {
+    "size": 8,
+    "systems": 12,
+    "confluent_systems": 0,
+    "schedule_runs": 144,
+    "schedule_agreement": 144,
+    "unmodified_target_hits": 43,
+    "option_runs": 144,
+    "option_target_hits": 144
+  },
+  {
+    "size": 16,
+    "systems": 12,
+    "confluent_systems": 0,
+    "schedule_runs": 192,
+    "schedule_agreement": 192,
+    "unmodified_target_hits": 29,
+    "option_runs": 192,
+    "option_target_hits": 192
+  },
+  {
+    "size": 24,
+    "systems": 12,
+    "confluent_systems": 0,
+    "schedule_runs": 288,
+    "schedule_agreement": 288,
+    "unmodified_target_hits": 26,
+    "option_runs": 288,
+    "option_target_hits": 288
+  },
+  {
+    "size": 32,
+    "systems": 12,
+    "confluent_systems": 0,
+    "schedule_runs": 384,
+    "schedule_agreement": 384,
+    "unmodified_target_hits": 16,
+    "option_runs": 384,
+    "option_target_hits": 384
+  }
+]

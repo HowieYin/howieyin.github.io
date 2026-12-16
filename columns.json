@@ -227,6 +227,13 @@
       "readLabel": "Read the survey",
       "articles": [
         {
+          "title": "DeepSeek Harness 深度调研：从工具调用到可恢复的 Agent 运行时",
+          "path": "surveys/deepseek-harness/index.html",
+          "date": "2026-12-16",
+          "description": "ReAct, CodeAct, agent interfaces, Cordis recovery, dsh request and session boundaries, CordisBench and RiseHarness. Seven papers, 30 original figures, frozen source analysis, 96 native systems and 166 official contract tests, with explicit model-task and reliability limits.",
+          "topic": "Agents & recoverable runtimes"
+        },
+        {
           "title": "AI 早期发展史：逻辑、概率与学习",
           "path": "surveys/early-ai-history/index.html",
           "date": "2026-12-09",

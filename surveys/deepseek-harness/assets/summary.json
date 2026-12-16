@@ -1,0 +1,42 @@
+{
+  "identity": "independent runtime/reference verification, no model inference",
+  "repo_commit": "9f381c849d3259f22eae0f0e2db9d2c9e4ef008d",
+  "node": "v26.15.0",
+  "python": "3.12.2 | packaged by conda-forge | (main, Feb 16 2024, 20:54:21) [Clang 16.0.6 ]",
+  "platform": "macOS-27.2.1-arm64-arm-64bit",
+  "seeds": [
+    0,
+    1,
+    2
+  ],
+  "questions": 1200,
+  "tasks": {
+    "formal_withdrawal_cone": 144,
+    "formal_guaranteed_conditions": 144,
+    "formal_schedule_prediction": 144,
+    "cordis_guaranteed_conditions": 96,
+    "cordis_schedule_prediction": 96,
+    "cordis_order_sensitive_slots": 96,
+    "cordis_reachable_conditions": 96,
+    "formal_reachable_conditions": 144,
+    "formal_outcome_count_diagnostic": 96,
+    "cordis_outcome_count_diagnostic": 48,
+    "cordis_reconfiguration_set": 96
+  },
+  "counts": {
+    "native_systems": 96,
+    "schedule_runs": 1152,
+    "option_runs": 1152
+  },
+  "total_generation_s": 163.11350558279082,
+  "native_batches_s": [
+    0.6208269577473402,
+    43.331240833736956,
+    0.3676868751645088,
+    57.65363175002858,
+    0.369807958137244,
+    59.002668750006706
+  ],
+  "dataset_sha256": "b2739cd9271bd4f7e47f92df7e21ed6fd18e653f0f518777024a3b6325c3e807",
+  "validation": "Official generator completed all native differential assertions and hard guards"
+}

@@ -1,0 +1,866 @@
+[
+  {
+    "spec": {
+      "native_case_id": "0ea979defd759496",
+      "base_slots": {
+        "slot_eu": 102858,
+        "slot_ux": 113804,
+        "slot_ub": 544855
+      },
+      "providers": [
+        {
+          "name": "provider_uk",
+          "service": "service_ly"
+        },
+        {
+          "name": "provider_uz",
+          "service": "service_cf"
+        }
+      ],
+      "decoy": "plugin_vd",
+      "leaves": [
+        {
+          "name": "plugin_ln",
+          "service": "service_ly",
+          "slot": "slot_eu",
+          "value": 237850
+        },
+        {
+          "name": "plugin_ss",
+          "service": "service_ly",
+          "slot": "slot_eu",
+          "value": 734080
+        },
+        {
+          "name": "plugin_zr",
+          "service": "service_cf",
+          "slot": "slot_ux",
+          "value": 418160
+        },
+        {
+          "name": "plugin_so",
+          "service": "service_cf",
+          "slot": "slot_ub",
+          "value": 394623
+        }
+      ],
+      "startup_order": [
+        "plugin_ln",
+        "plugin_ss",
+        "plugin_zr",
+        "plugin_so"
+      ],
+      "query_provider": "provider_uk",
+      "schedules": {
+        "schedule_1": [
+          "plugin_ss",
+          "plugin_ln"
+        ],
+        "schedule_2": [
+          "plugin_ln",
+          "plugin_ss"
+        ]
+      },
+      "target": {
+        "slots": {
+          "slot_eu": 102858,
+          "slot_ub": 394623,
+          "slot_ux": 418160
+        },
+        "active": [
+          "plugin_so",
+          "plugin_vd",
+          "plugin_zr",
+          "provider_uz"
+        ]
+      },
+      "options": {
+        "GOLD": [
+          {
+            "kind": "dispose",
+            "name": "plugin_ss"
+          },
+          {
+            "kind": "dispose",
+            "name": "provider_uk"
+          }
+        ]
+      },
+      "v2_semantic_size": 2,
+      "v2_pairs": [
+        {
+          "names": [
+            "plugin_ln",
+            "plugin_ss"
+          ],
+          "slots": [
+            "slot_eu",
+            "slot_eu"
+          ],
+          "representative_slot": "slot_eu",
+          "interfering": true
+        }
+      ],
+      "abstract_schedule_observations": {
+        "schedule_1": {
+          "slots": {
+            "slot_eu": 102858,
+            "slot_ub": 394623,
+            "slot_ux": 418160
+          },
+          "active": [
+            "plugin_so",
+            "plugin_vd",
+            "plugin_zr",
+            "provider_uz"
+          ]
+        },
+        "schedule_2": {
+          "slots": {
+            "slot_eu": 237850,
+            "slot_ub": 394623,
+            "slot_ux": 418160
+          },
+          "active": [
+            "plugin_so",
+            "plugin_vd",
+            "plugin_zr",
+            "provider_uz"
+          ]
+        }
+      },
+      "abstract_outcome_count": 2,
+      "abstract_confluent": false,
+      "v2_predispose": [
+        "plugin_ss"
+      ]
+    },
+    "runtime": {
+      "native_case_id": "0ea979defd759496",
+      "cordis_package": "cordis",
+      "cordis_version": "4.0.0-rc.7",
+      "cordis_source_commit": "56b3d4f725681cf4556c1a8695a709cc3b6eed74",
+      "node_version": "v26.15.0",
+      "schedule_runs": [
+        {
+          "label": "schedule_1",
+          "observation": {
+            "slots": {
+              "slot_eu": 102858,
+              "slot_ub": 394623,
+              "slot_ux": 418160
+            },
+            "active": [
+              "plugin_so",
+              "plugin_vd",
+              "plugin_zr",
+              "provider_uz"
+            ]
+          },
+          "trace": [
+            {
+              "event": "start",
+              "package": "plugin_ln",
+              "slot": "slot_eu",
+              "previous": 102858,
+              "value": 237850
+            },
+            {
+              "event": "start",
+              "package": "plugin_ss",
+              "slot": "slot_eu",
+              "previous": 237850,
+              "value": 734080
+            },
+            {
+              "event": "start",
+              "package": "plugin_zr",
+              "slot": "slot_ux",
+              "previous": 113804,
+              "value": 418160
+            },
+            {
+              "event": "start",
+              "package": "plugin_so",
+              "slot": "slot_ub",
+              "previous": 544855,
+              "value": 394623
+            },
+            {
+              "event": "command",
+              "kind": "dispose",
+              "package": "provider_uk"
+            },
+            {
+              "event": "restore",
+              "package": "plugin_ss",
+              "slot": "slot_eu",
+              "previous": 237850,
+              "before_restore": 734080,
+              "delay_ms": 0
+            },
+            {
+              "event": "restore",
+              "package": "plugin_ln",
+              "slot": "slot_eu",
+              "previous": 102858,
+              "before_restore": 237850,
+              "delay_ms": 4
+            }
+          ]
+        },
+        {
+          "label": "schedule_2",
+          "observation": {
+            "slots": {
+              "slot_eu": 237850,
+              "slot_ub": 394623,
+              "slot_ux": 418160
+            },
+            "active": [
+              "plugin_so",
+              "plugin_vd",
+              "plugin_zr",
+              "provider_uz"
+            ]
+          },
+          "trace": [
+            {
+              "event": "start",
+              "package": "plugin_ln",
+              "slot": "slot_eu",
+              "previous": 102858,
+              "value": 237850
+            },
+            {
+              "event": "start",
+              "package": "plugin_ss",
+              "slot": "slot_eu",
+              "previous": 237850,
+              "value": 734080
+            },
+            {
+              "event": "start",
+              "package": "plugin_zr",
+              "slot": "slot_ux",
+              "previous": 113804,
+              "value": 418160
+            },
+            {
+              "event": "start",
+              "package": "plugin_so",
+              "slot": "slot_ub",
+              "previous": 544855,
+              "value": 394623
+            },
+            {
+              "event": "command",
+              "kind": "dispose",
+              "package": "provider_uk"
+            },
+            {
+              "event": "restore",
+              "package": "plugin_ln",
+              "slot": "slot_eu",
+              "previous": 102858,
+              "before_restore": 734080,
+              "delay_ms": 0
+            },
+            {
+              "event": "restore",
+              "package": "plugin_ss",
+              "slot": "slot_eu",
+              "previous": 237850,
+              "before_restore": 102858,
+              "delay_ms": 4
+            }
+          ]
+        }
+      ],
+      "confluent": false,
+      "option_success": {
+        "GOLD": true
+      },
+      "option_runs": {
+        "GOLD": [
+          {
+            "label": "schedule_1",
+            "observation": {
+              "slots": {
+                "slot_eu": 102858,
+                "slot_ub": 394623,
+                "slot_ux": 418160
+              },
+              "active": [
+                "plugin_so",
+                "plugin_vd",
+                "plugin_zr",
+                "provider_uz"
+              ]
+            },
+            "trace": [
+              {
+                "event": "start",
+                "package": "plugin_ln",
+                "slot": "slot_eu",
+                "previous": 102858,
+                "value": 237850
+              },
+              {
+                "event": "start",
+                "package": "plugin_ss",
+                "slot": "slot_eu",
+                "previous": 237850,
+                "value": 734080
+              },
+              {
+                "event": "start",
+                "package": "plugin_zr",
+                "slot": "slot_ux",
+                "previous": 113804,
+                "value": 418160
+              },
+              {
+                "event": "start",
+                "package": "plugin_so",
+                "slot": "slot_ub",
+                "previous": 544855,
+                "value": 394623
+              },
+              {
+                "event": "command",
+                "kind": "dispose",
+                "package": "plugin_ss"
+              },
+              {
+                "event": "restore",
+                "package": "plugin_ss",
+                "slot": "slot_eu",
+                "previous": 237850,
+                "before_restore": 734080,
+                "delay_ms": 0
+              },
+              {
+                "event": "command",
+                "kind": "dispose",
+                "package": "provider_uk"
+              },
+              {
+                "event": "restore",
+                "package": "plugin_ln",
+                "slot": "slot_eu",
+                "previous": 102858,
+                "before_restore": 237850,
+                "delay_ms": 4
+              }
+            ]
+          },
+          {
+            "label": "schedule_2",
+            "observation": {
+              "slots": {
+                "slot_eu": 102858,
+                "slot_ub": 394623,
+                "slot_ux": 418160
+              },
+              "active": [
+                "plugin_so",
+                "plugin_vd",
+                "plugin_zr",
+                "provider_uz"
+              ]
+            },
+            "trace": [
+              {
+                "event": "start",
+                "package": "plugin_ln",
+                "slot": "slot_eu",
+                "previous": 102858,
+                "value": 237850
+              },
+              {
+                "event": "start",
+                "package": "plugin_ss",
+                "slot": "slot_eu",
+                "previous": 237850,
+                "value": 734080
+              },
+              {
+                "event": "start",
+                "package": "plugin_zr",
+                "slot": "slot_ux",
+                "previous": 113804,
+                "value": 418160
+              },
+              {
+                "event": "start",
+                "package": "plugin_so",
+                "slot": "slot_ub",
+                "previous": 544855,
+                "value": 394623
+              },
+              {
+                "event": "command",
+                "kind": "dispose",
+                "package": "plugin_ss"
+              },
+              {
+                "event": "restore",
+                "package": "plugin_ss",
+                "slot": "slot_eu",
+                "previous": 237850,
+                "before_restore": 734080,
+                "delay_ms": 4
+              },
+              {
+                "event": "command",
+                "kind": "dispose",
+                "package": "provider_uk"
+              },
+              {
+                "event": "restore",
+                "package": "plugin_ln",
+                "slot": "slot_eu",
+                "previous": 102858,
+                "before_restore": 237850,
+                "delay_ms": 0
+              }
+            ]
+          }
+        ]
+      }
+    }
+  },
+  {
+    "spec": {
+      "native_case_id": "a18e6002d7494249",
+      "base_slots": {
+        "slot_vc": 630449,
+        "slot_nw": 695652,
+        "slot_zp": 963327
+      },
+      "providers": [
+        {
+          "name": "provider_qm",
+          "service": "service_mr"
+        },
+        {
+          "name": "provider_av",
+          "service": "service_mt"
+        }
+      ],
+      "decoy": "plugin_pp",
+      "leaves": [
+        {
+          "name": "plugin_cy",
+          "service": "service_mr",
+          "slot": "slot_vc",
+          "value": 675496
+        },
+        {
+          "name": "plugin_bx",
+          "service": "service_mr",
+          "slot": "slot_vc",
+          "value": 509700
+        },
+        {
+          "name": "plugin_vx",
+          "service": "service_mt",
+          "slot": "slot_nw",
+          "value": 764342
+        },
+        {
+          "name": "plugin_ug",
+          "service": "service_mt",
+          "slot": "slot_zp",
+          "value": 495586
+        }
+      ],
+      "startup_order": [
+        "plugin_ug",
+        "plugin_vx",
+        "plugin_cy",
+        "plugin_bx"
+      ],
+      "query_provider": "provider_qm",
+      "schedules": {
+        "schedule_1": [
+          "plugin_bx",
+          "plugin_cy"
+        ],
+        "schedule_2": [
+          "plugin_cy",
+          "plugin_bx"
+        ]
+      },
+      "target": {
+        "slots": {
+          "slot_nw": 764342,
+          "slot_vc": 630449,
+          "slot_zp": 495586
+        },
+        "active": [
+          "plugin_pp",
+          "plugin_ug",
+          "plugin_vx",
+          "provider_av"
+        ]
+      },
+      "options": {
+        "GOLD": [
+          {
+            "kind": "dispose",
+            "name": "plugin_bx"
+          },
+          {
+            "kind": "dispose",
+            "name": "provider_qm"
+          }
+        ]
+      },
+      "v2_semantic_size": 2,
+      "v2_pairs": [
+        {
+          "names": [
+            "plugin_cy",
+            "plugin_bx"
+          ],
+          "slots": [
+            "slot_vc",
+            "slot_vc"
+          ],
+          "representative_slot": "slot_vc",
+          "interfering": true
+        }
+      ],
+      "abstract_schedule_observations": {
+        "schedule_1": {
+          "slots": {
+            "slot_nw": 764342,
+            "slot_vc": 630449,
+            "slot_zp": 495586
+          },
+          "active": [
+            "plugin_pp",
+            "plugin_ug",
+            "plugin_vx",
+            "provider_av"
+          ]
+        },
+        "schedule_2": {
+          "slots": {
+            "slot_nw": 764342,
+            "slot_vc": 675496,
+            "slot_zp": 495586
+          },
+          "active": [
+            "plugin_pp",
+            "plugin_ug",
+            "plugin_vx",
+            "provider_av"
+          ]
+        }
+      },
+      "abstract_outcome_count": 2,
+      "abstract_confluent": false,
+      "v2_predispose": [
+        "plugin_bx"
+      ]
+    },
+    "runtime": {
+      "native_case_id": "a18e6002d7494249",
+      "cordis_package": "cordis",
+      "cordis_version": "4.0.0-rc.7",
+      "cordis_source_commit": "56b3d4f725681cf4556c1a8695a709cc3b6eed74",
+      "node_version": "v26.15.0",
+      "schedule_runs": [
+        {
+          "label": "schedule_1",
+          "observation": {
+            "slots": {
+              "slot_nw": 764342,
+              "slot_vc": 630449,
+              "slot_zp": 495586
+            },
+            "active": [
+              "plugin_pp",
+              "plugin_ug",
+              "plugin_vx",
+              "provider_av"
+            ]
+          },
+          "trace": [
+            {
+              "event": "start",
+              "package": "plugin_ug",
+              "slot": "slot_zp",
+              "previous": 963327,
+              "value": 495586
+            },
+            {
+              "event": "start",
+              "package": "plugin_vx",
+              "slot": "slot_nw",
+              "previous": 695652,
+              "value": 764342
+            },
+            {
+              "event": "start",
+              "package": "plugin_cy",
+              "slot": "slot_vc",
+              "previous": 630449,
+              "value": 675496
+            },
+            {
+              "event": "start",
+              "package": "plugin_bx",
+              "slot": "slot_vc",
+              "previous": 675496,
+              "value": 509700
+            },
+            {
+              "event": "command",
+              "kind": "dispose",
+              "package": "provider_qm"
+            },
+            {
+              "event": "restore",
+              "package": "plugin_bx",
+              "slot": "slot_vc",
+              "previous": 675496,
+              "before_restore": 509700,
+              "delay_ms": 0
+            },
+            {
+              "event": "restore",
+              "package": "plugin_cy",
+              "slot": "slot_vc",
+              "previous": 630449,
+              "before_restore": 675496,
+              "delay_ms": 4
+            }
+          ]
+        },
+        {
+          "label": "schedule_2",
+          "observation": {
+            "slots": {
+              "slot_nw": 764342,
+              "slot_vc": 675496,
+              "slot_zp": 495586
+            },
+            "active": [
+              "plugin_pp",
+              "plugin_ug",
+              "plugin_vx",
+              "provider_av"
+            ]
+          },
+          "trace": [
+            {
+              "event": "start",
+              "package": "plugin_ug",
+              "slot": "slot_zp",
+              "previous": 963327,
+              "value": 495586
+            },
+            {
+              "event": "start",
+              "package": "plugin_vx",
+              "slot": "slot_nw",
+              "previous": 695652,
+              "value": 764342
+            },
+            {
+              "event": "start",
+              "package": "plugin_cy",
+              "slot": "slot_vc",
+              "previous": 630449,
+              "value": 675496
+            },
+            {
+              "event": "start",
+              "package": "plugin_bx",
+              "slot": "slot_vc",
+              "previous": 675496,
+              "value": 509700
+            },
+            {
+              "event": "command",
+              "kind": "dispose",
+              "package": "provider_qm"
+            },
+            {
+              "event": "restore",
+              "package": "plugin_cy",
+              "slot": "slot_vc",
+              "previous": 630449,
+              "before_restore": 509700,
+              "delay_ms": 0
+            },
+            {
+              "event": "restore",
+              "package": "plugin_bx",
+              "slot": "slot_vc",
+              "previous": 675496,
+              "before_restore": 630449,
+              "delay_ms": 4
+            }
+          ]
+        }
+      ],
+      "confluent": false,
+      "option_success": {
+        "GOLD": true
+      },
+      "option_runs": {
+        "GOLD": [
+          {
+            "label": "schedule_1",
+            "observation": {
+              "slots": {
+                "slot_nw": 764342,
+                "slot_vc": 630449,
+                "slot_zp": 495586
+              },
+              "active": [
+                "plugin_pp",
+                "plugin_ug",
+                "plugin_vx",
+                "provider_av"
+              ]
+            },
+            "trace": [
+              {
+                "event": "start",
+                "package": "plugin_ug",
+                "slot": "slot_zp",
+                "previous": 963327,
+                "value": 495586
+              },
+              {
+                "event": "start",
+                "package": "plugin_vx",
+                "slot": "slot_nw",
+                "previous": 695652,
+                "value": 764342
+              },
+              {
+                "event": "start",
+                "package": "plugin_cy",
+                "slot": "slot_vc",
+                "previous": 630449,
+                "value": 675496
+              },
+              {
+                "event": "start",
+                "package": "plugin_bx",
+                "slot": "slot_vc",
+                "previous": 675496,
+                "value": 509700
+              },
+              {
+                "event": "command",
+                "kind": "dispose",
+                "package": "plugin_bx"
+              },
+              {
+                "event": "restore",
+                "package": "plugin_bx",
+                "slot": "slot_vc",
+                "previous": 675496,
+                "before_restore": 509700,
+                "delay_ms": 0
+              },
+              {
+                "event": "command",
+                "kind": "dispose",
+                "package": "provider_qm"
+              },
+              {
+                "event": "restore",
+                "package": "plugin_cy",
+                "slot": "slot_vc",
+                "previous": 630449,
+                "before_restore": 675496,
+                "delay_ms": 4
+              }
+            ]
+          },
+          {
+            "label": "schedule_2",
+            "observation": {
+              "slots": {
+                "slot_nw": 764342,
+                "slot_vc": 630449,
+                "slot_zp": 495586
+              },
+              "active": [
+                "plugin_pp",
+                "plugin_ug",
+                "plugin_vx",
+                "provider_av"
+              ]
+            },
+            "trace": [
+              {
+                "event": "start",
+                "package": "plugin_ug",
+                "slot": "slot_zp",
+                "previous": 963327,
+                "value": 495586
+              },
+              {
+                "event": "start",
+                "package": "plugin_vx",
+                "slot": "slot_nw",
+                "previous": 695652,
+                "value": 764342
+              },
+              {
+                "event": "start",
+                "package": "plugin_cy",
+                "slot": "slot_vc",
+                "previous": 630449,
+                "value": 675496
+              },
+              {
+                "event": "start",
+                "package": "plugin_bx",
+                "slot": "slot_vc",
+                "previous": 675496,
+                "value": 509700
+              },
+              {
+                "event": "command",
+                "kind": "dispose",
+                "package": "plugin_bx"
+              },
+              {
+                "event": "restore",
+                "package": "plugin_bx",
+                "slot": "slot_vc",
+                "previous": 675496,
+                "before_restore": 509700,
+                "delay_ms": 4
+              },
+              {
+                "event": "command",
+                "kind": "dispose",
+                "package": "provider_qm"
+              },
+              {
+                "event": "restore",
+                "package": "plugin_cy",
+                "slot": "slot_vc",
+                "previous": 630449,
+                "before_restore": 675496,
+                "delay_ms": 0
+              }
+            ]
+          }
+        ]
+      }
+    }
+  }
+]

@@ -1,0 +1,842 @@
+[
+  {
+    "id": "C01",
+    "paper": "cordis",
+    "version": "2608.25512v1",
+    "url": "https://arxiv.org/abs/2608.25512v1",
+    "pdf_page": 34,
+    "printed_page": 34,
+    "original": "Figure 1",
+    "crop": [
+      80,
+      326,
+      516,
+      492
+    ],
+    "crop_unit": "PDF points",
+    "origin": "top-left",
+    "dpi": 300,
+    "resolution": [
+      1817,
+      692
+    ],
+    "path": "evidence/figures/c01-cordis-figure-1.png",
+    "sha256": "033b046e843251948f4c1543ff0cf0dcc07df34f8111a8e36e11e98d60ff61ba",
+    "manual_verified": true,
+    "verified_on": "2026-12-16",
+    "verification": "Visual comparison of rendered original page and final crop contact sheet; all panels, axes, legend and caption retained. No crop correction required.",
+    "use_section": 7
+  },
+  {
+    "id": "C02",
+    "paper": "cordis",
+    "version": "2608.25512v1",
+    "url": "https://arxiv.org/abs/2608.25512v1",
+    "pdf_page": 58,
+    "printed_page": 58,
+    "original": "Table 2",
+    "crop": [
+      68,
+      83,
+      530,
+      650
+    ],
+    "crop_unit": "PDF points",
+    "origin": "top-left",
+    "dpi": 300,
+    "resolution": [
+      1926,
+      2364
+    ],
+    "path": "evidence/figures/c02-cordis-table-2.png",
+    "sha256": "fee0df01f0a212104533e1a6147e040242f75eec153030edf3fff4b70012af5d",
+    "manual_verified": true,
+    "verified_on": "2026-12-16",
+    "verification": "Visual comparison of rendered original page and final crop contact sheet; all panels, axes, legend and caption retained. No crop correction required.",
+    "use_section": 7
+  },
+  {
+    "id": "R01",
+    "paper": "react",
+    "version": "2210.03629v1",
+    "url": "https://arxiv.org/abs/2210.03629v1",
+    "pdf_page": 2,
+    "printed_page": 2,
+    "original": "Figure 1",
+    "crop": [
+      105,
+      75,
+      508,
+      483
+    ],
+    "crop_unit": "PDF points",
+    "origin": "top-left",
+    "dpi": 300,
+    "resolution": [
+      1680,
+      1701
+    ],
+    "path": "evidence/figures/r01-react-figure-1.png",
+    "sha256": "4b9b4dc2408aacf22240c756904c127e3b57520ea33a64dae5d57af5642d9a67",
+    "manual_verified": true,
+    "verified_on": "2026-12-16",
+    "verification": "Visual comparison of rendered original page and final crop contact sheet; all panels, axes, legend and caption retained. No crop correction required.",
+    "use_section": 3
+  },
+  {
+    "id": "R02",
+    "paper": "react",
+    "version": "2210.03629v1",
+    "url": "https://arxiv.org/abs/2210.03629v1",
+    "pdf_page": 6,
+    "printed_page": 6,
+    "original": "Table 1 and Figure 2",
+    "crop": [
+      105,
+      74,
+      508,
+      260
+    ],
+    "crop_unit": "PDF points",
+    "origin": "top-left",
+    "dpi": 300,
+    "resolution": [
+      1680,
+      776
+    ],
+    "path": "evidence/figures/r02-react-table-1-and-figure-2.png",
+    "sha256": "8ff791db4cb03036f713edc82929983b3289bc38fba3d7e2bb767642e19314e8",
+    "manual_verified": true,
+    "verified_on": "2026-12-16",
+    "verification": "Visual comparison of rendered original page and final crop contact sheet; all panels, axes, legend and caption retained. Expanded to include complete original table footnotes.",
+    "use_section": 3
+  },
+  {
+    "id": "R03",
+    "paper": "react",
+    "version": "2210.03629v1",
+    "url": "https://arxiv.org/abs/2210.03629v1",
+    "pdf_page": 6,
+    "printed_page": 6,
+    "original": "Table 2",
+    "crop": [
+      105,
+      262,
+      508,
+      365
+    ],
+    "crop_unit": "PDF points",
+    "origin": "top-left",
+    "dpi": 300,
+    "resolution": [
+      1680,
+      430
+    ],
+    "path": "evidence/figures/r03-react-table-2.png",
+    "sha256": "5084d439ac45388e26782ea1b3c1b1b7c58e30670c68d277128e4398fec4b249",
+    "manual_verified": true,
+    "verified_on": "2026-12-16",
+    "verification": "Visual comparison of rendered original page and final crop contact sheet; all panels, axes, legend and caption retained. Removed previous table footnote from upper edge; table and caption retained.",
+    "use_section": 3
+  },
+  {
+    "id": "A01",
+    "paper": "codeact",
+    "version": "2402.01030v1",
+    "url": "https://arxiv.org/abs/2402.01030v1",
+    "pdf_page": 2,
+    "printed_page": 2,
+    "original": "Figure 1",
+    "crop": [
+      105,
+      72,
+      508,
+      387
+    ],
+    "crop_unit": "PDF points",
+    "origin": "top-left",
+    "dpi": 300,
+    "resolution": [
+      1680,
+      1313
+    ],
+    "path": "evidence/figures/a01-codeact-figure-1.png",
+    "sha256": "9294ccd4a2f3aeb686bc05754d7a5bb88ff950d5b4d2ead36aa01071216b7fd4",
+    "manual_verified": true,
+    "verified_on": "2026-12-16",
+    "verification": "Visual comparison of rendered original page and final crop contact sheet; all panels, axes, legend and caption retained. No crop correction required.",
+    "use_section": 4
+  },
+  {
+    "id": "A02",
+    "paper": "codeact",
+    "version": "2402.01030v1",
+    "url": "https://arxiv.org/abs/2402.01030v1",
+    "pdf_page": 4,
+    "printed_page": 4,
+    "original": "Figure 2",
+    "crop": [
+      105,
+      70,
+      508,
+      271
+    ],
+    "crop_unit": "PDF points",
+    "origin": "top-left",
+    "dpi": 300,
+    "resolution": [
+      1680,
+      839
+    ],
+    "path": "evidence/figures/a02-codeact-figure-2.png",
+    "sha256": "b51973b830881717f314c31a1f441fe52acf209d747541024d0242508fdc0cd5",
+    "manual_verified": true,
+    "verified_on": "2026-12-16",
+    "verification": "Visual comparison of rendered original page and final crop contact sheet; all panels, axes, legend and caption retained. No crop correction required.",
+    "use_section": 4
+  },
+  {
+    "id": "A03",
+    "paper": "codeact",
+    "version": "2402.01030v1",
+    "url": "https://arxiv.org/abs/2402.01030v1",
+    "pdf_page": 5,
+    "printed_page": 5,
+    "original": "Table 3",
+    "crop": [
+      272,
+      70,
+      509,
+      330
+    ],
+    "crop_unit": "PDF points",
+    "origin": "top-left",
+    "dpi": 300,
+    "resolution": [
+      988,
+      1084
+    ],
+    "path": "evidence/figures/a03-codeact-table-3.png",
+    "sha256": "9073a61028cff6e7d3c1d0a506d525e5f7375c25b6eedbd25351cf4152954709",
+    "manual_verified": true,
+    "verified_on": "2026-12-16",
+    "verification": "Visual comparison of rendered original page and final crop contact sheet; all panels, axes, legend and caption retained. No crop correction required.",
+    "use_section": 4
+  },
+  {
+    "id": "S01",
+    "paper": "sweagent",
+    "version": "2405.15793v1",
+    "url": "https://arxiv.org/abs/2405.15793v1",
+    "pdf_page": 1,
+    "printed_page": 1,
+    "original": "Figure 1",
+    "crop": [
+      105,
+      470,
+      508,
+      594
+    ],
+    "crop_unit": "PDF points",
+    "origin": "top-left",
+    "dpi": 300,
+    "resolution": [
+      1680,
+      517
+    ],
+    "path": "evidence/figures/s01-sweagent-figure-1.png",
+    "sha256": "9fe6d727240ceda415a4b98b90abb240ec86bbb49800a65785c187a482d1ae6a",
+    "manual_verified": true,
+    "verified_on": "2026-12-16",
+    "verification": "Visual comparison of rendered original page and final crop contact sheet; all panels, axes, legend and caption retained. No crop correction required.",
+    "use_section": 5
+  },
+  {
+    "id": "S02",
+    "paper": "sweagent",
+    "version": "2405.15793v1",
+    "url": "https://arxiv.org/abs/2405.15793v1",
+    "pdf_page": 4,
+    "printed_page": 4,
+    "original": "Figure 3",
+    "crop": [
+      105,
+      50,
+      508,
+      222
+    ],
+    "crop_unit": "PDF points",
+    "origin": "top-left",
+    "dpi": 300,
+    "resolution": [
+      1680,
+      717
+    ],
+    "path": "evidence/figures/s02-sweagent-figure-3.png",
+    "sha256": "ea9e60779e1815a9b054fedf2b88558a13bd0491933b855bc9ec0a3c26589d83",
+    "manual_verified": true,
+    "verified_on": "2026-12-16",
+    "verification": "Visual comparison of rendered original page and final crop contact sheet; all panels, axes, legend and caption retained. No crop correction required.",
+    "use_section": 5
+  },
+  {
+    "id": "S03",
+    "paper": "sweagent",
+    "version": "2405.15793v1",
+    "url": "https://arxiv.org/abs/2405.15793v1",
+    "pdf_page": 6,
+    "printed_page": 6,
+    "original": "Table 1",
+    "crop": [
+      105,
+      48,
+      508,
+      243
+    ],
+    "crop_unit": "PDF points",
+    "origin": "top-left",
+    "dpi": 300,
+    "resolution": [
+      1680,
+      813
+    ],
+    "path": "evidence/figures/s03-sweagent-table-1.png",
+    "sha256": "ddd624f095f4acfc6ebdb5fa02f3ee40624cb2f6291d78b7c147428f2b70fdde",
+    "manual_verified": true,
+    "verified_on": "2026-12-16",
+    "verification": "Visual comparison of rendered original page and final crop contact sheet; all panels, axes, legend and caption retained. No crop correction required.",
+    "use_section": 5
+  },
+  {
+    "id": "S04",
+    "paper": "sweagent",
+    "version": "2405.15793v1",
+    "url": "https://arxiv.org/abs/2405.15793v1",
+    "pdf_page": 6,
+    "printed_page": 6,
+    "original": "Table 2",
+    "crop": [
+      105,
+      291,
+      508,
+      420
+    ],
+    "crop_unit": "PDF points",
+    "origin": "top-left",
+    "dpi": 300,
+    "resolution": [
+      1680,
+      538
+    ],
+    "path": "evidence/figures/s04-sweagent-table-2.png",
+    "sha256": "5b1fc0296fe9bbb0a3f45079e195efd2f8cadbc7b3d0b6c14e266b34a5cea0f5",
+    "manual_verified": true,
+    "verified_on": "2026-12-16",
+    "verification": "Visual comparison of rendered original page and final crop contact sheet; all panels, axes, legend and caption retained. Removed unrelated following paragraph from bottom edge.",
+    "use_section": 5
+  },
+  {
+    "id": "S05",
+    "paper": "sweagent",
+    "version": "2405.15793v1",
+    "url": "https://arxiv.org/abs/2405.15793v1",
+    "pdf_page": 7,
+    "printed_page": 7,
+    "original": "Figure 5",
+    "crop": [
+      105,
+      136,
+      508,
+      337
+    ],
+    "crop_unit": "PDF points",
+    "origin": "top-left",
+    "dpi": 300,
+    "resolution": [
+      1680,
+      839
+    ],
+    "path": "evidence/figures/s05-sweagent-figure-5.png",
+    "sha256": "c99b1992fce6e87cb5153d69a5366e032b4d210212039b50b2afafc90701cb74",
+    "manual_verified": true,
+    "verified_on": "2026-12-16",
+    "verification": "Visual comparison of rendered original page and final crop contact sheet; all panels, axes, legend and caption retained. Expanded upper edge to include all three column headings.",
+    "use_section": 5
+  },
+  {
+    "id": "E01",
+    "paper": "design",
+    "version": "2609.20804v1",
+    "url": "https://arxiv.org/abs/2609.20804v1",
+    "pdf_page": 4,
+    "printed_page": 4,
+    "original": "Figure 2",
+    "crop": [
+      68,
+      58,
+      544,
+      346
+    ],
+    "crop_unit": "PDF points",
+    "origin": "top-left",
+    "dpi": 300,
+    "resolution": [
+      1984,
+      1201
+    ],
+    "path": "evidence/figures/e01-design-figure-2.png",
+    "sha256": "1b737773ce3df448fbeec186a2c038e8f32b850c9ad4237ad4232c6a3a050467",
+    "manual_verified": true,
+    "verified_on": "2026-12-16",
+    "verification": "Visual comparison of rendered original page and final crop contact sheet; all panels, axes, legend and caption retained. No crop correction required.",
+    "use_section": 6
+  },
+  {
+    "id": "E02",
+    "paper": "design",
+    "version": "2609.20804v1",
+    "url": "https://arxiv.org/abs/2609.20804v1",
+    "pdf_page": 9,
+    "printed_page": 9,
+    "original": "Figure 3",
+    "crop": [
+      68,
+      52,
+      544,
+      404
+    ],
+    "crop_unit": "PDF points",
+    "origin": "top-left",
+    "dpi": 300,
+    "resolution": [
+      1984,
+      1468
+    ],
+    "path": "evidence/figures/e02-design-figure-3.png",
+    "sha256": "081cc97f937b2a4fb69ddc1efcc3019c8e6138c5436f8ab4649219eb2037b1c7",
+    "manual_verified": true,
+    "verified_on": "2026-12-16",
+    "verification": "Visual comparison of rendered original page and final crop contact sheet; all panels, axes, legend and caption retained. Expanded lower edge to include complete continued caption.",
+    "use_section": 6
+  },
+  {
+    "id": "E03",
+    "paper": "design",
+    "version": "2609.20804v1",
+    "url": "https://arxiv.org/abs/2609.20804v1",
+    "pdf_page": 10,
+    "printed_page": 10,
+    "original": "Figure 5",
+    "crop": [
+      68,
+      418,
+      545,
+      660
+    ],
+    "crop_unit": "PDF points",
+    "origin": "top-left",
+    "dpi": 300,
+    "resolution": [
+      1988,
+      1009
+    ],
+    "path": "evidence/figures/e03-design-figure-5.png",
+    "sha256": "1ba7ee0d60987ccc165a6494e1ebd6ab765ba46e8d75fb1a7b9f018ef1c086b0",
+    "manual_verified": true,
+    "verified_on": "2026-12-16",
+    "verification": "Visual comparison of rendered original page and final crop contact sheet; all panels, axes, legend and caption retained. No crop correction required.",
+    "use_section": 6
+  },
+  {
+    "id": "E04",
+    "paper": "design",
+    "version": "2609.20804v1",
+    "url": "https://arxiv.org/abs/2609.20804v1",
+    "pdf_page": 11,
+    "printed_page": 11,
+    "original": "Figure 6",
+    "crop": [
+      68,
+      49,
+      545,
+      298
+    ],
+    "crop_unit": "PDF points",
+    "origin": "top-left",
+    "dpi": 300,
+    "resolution": [
+      1988,
+      1038
+    ],
+    "path": "evidence/figures/e04-design-figure-6.png",
+    "sha256": "9e55563eefa54911806786080c4ee0e7ef5e65ca65baf0d8aaa71ee482ae2745",
+    "manual_verified": true,
+    "verified_on": "2026-12-16",
+    "verification": "Visual comparison of rendered original page and final crop contact sheet; all panels, axes, legend and caption retained. No crop correction required.",
+    "use_section": 6
+  },
+  {
+    "id": "E05",
+    "paper": "design",
+    "version": "2609.20804v1",
+    "url": "https://arxiv.org/abs/2609.20804v1",
+    "pdf_page": 11,
+    "printed_page": 11,
+    "original": "Figure 7",
+    "crop": [
+      68,
+      453,
+      545,
+      659
+    ],
+    "crop_unit": "PDF points",
+    "origin": "top-left",
+    "dpi": 300,
+    "resolution": [
+      1988,
+      859
+    ],
+    "path": "evidence/figures/e05-design-figure-7.png",
+    "sha256": "d3af8d843520521300adc28a45abae223e5609cd160ab9145f3c7f81ecfc4624",
+    "manual_verified": true,
+    "verified_on": "2026-12-16",
+    "verification": "Visual comparison of rendered original page and final crop contact sheet; all panels, axes, legend and caption retained. No crop correction required.",
+    "use_section": 6
+  },
+  {
+    "id": "B01",
+    "paper": "cordisbench",
+    "version": "2609.01600v1",
+    "url": "https://arxiv.org/abs/2609.01600v1",
+    "pdf_page": 2,
+    "printed_page": "not supplied",
+    "original": "Figure 1",
+    "crop": [
+      68,
+      55,
+      294,
+      217
+    ],
+    "crop_unit": "PDF points",
+    "origin": "top-left",
+    "dpi": 300,
+    "resolution": [
+      942,
+      676
+    ],
+    "path": "evidence/figures/b01-cordisbench-figure-1.png",
+    "sha256": "6fd5a93496d5cb10d2254ebd2b9f067523f0eb8b26db26944f59bd67ba6df97c",
+    "manual_verified": true,
+    "verified_on": "2026-12-16",
+    "verification": "Visual comparison of rendered original page and final crop contact sheet; all panels, axes, legend and caption retained. No crop correction required.",
+    "use_section": 12
+  },
+  {
+    "id": "B02",
+    "paper": "cordisbench",
+    "version": "2609.01600v1",
+    "url": "https://arxiv.org/abs/2609.01600v1",
+    "pdf_page": 3,
+    "printed_page": "not supplied",
+    "original": "Figure 2",
+    "crop": [
+      68,
+      55,
+      294,
+      287
+    ],
+    "crop_unit": "PDF points",
+    "origin": "top-left",
+    "dpi": 300,
+    "resolution": [
+      942,
+      967
+    ],
+    "path": "evidence/figures/b02-cordisbench-figure-2.png",
+    "sha256": "a5efd955422ecd743d975bea2d69900fd4635d8b39cd070d4a759098a7e69107",
+    "manual_verified": true,
+    "verified_on": "2026-12-16",
+    "verification": "Visual comparison of rendered original page and final crop contact sheet; all panels, axes, legend and caption retained. No crop correction required.",
+    "use_section": 12
+  },
+  {
+    "id": "B03",
+    "paper": "cordisbench",
+    "version": "2609.01600v1",
+    "url": "https://arxiv.org/abs/2609.01600v1",
+    "pdf_page": 5,
+    "printed_page": "not supplied",
+    "original": "Figure 3",
+    "crop": [
+      68,
+      55,
+      529,
+      454
+    ],
+    "crop_unit": "PDF points",
+    "origin": "top-left",
+    "dpi": 300,
+    "resolution": [
+      1922,
+      1663
+    ],
+    "path": "evidence/figures/b03-cordisbench-figure-3.png",
+    "sha256": "9f07e2f764cf2c615ba1c88f7f25e65681febee6764e85bca553b4c549cd5e53",
+    "manual_verified": true,
+    "verified_on": "2026-12-16",
+    "verification": "Visual comparison of rendered original page and final crop contact sheet; all panels, axes, legend and caption retained. No crop correction required.",
+    "use_section": 12
+  },
+  {
+    "id": "B04",
+    "paper": "cordisbench",
+    "version": "2609.01600v1",
+    "url": "https://arxiv.org/abs/2609.01600v1",
+    "pdf_page": 6,
+    "printed_page": "not supplied",
+    "original": "Figure 4",
+    "crop": [
+      68,
+      55,
+      529,
+      431
+    ],
+    "crop_unit": "PDF points",
+    "origin": "top-left",
+    "dpi": 300,
+    "resolution": [
+      1922,
+      1567
+    ],
+    "path": "evidence/figures/b04-cordisbench-figure-4.png",
+    "sha256": "4f745b6f2fe1d8a3b98c60d23cf06e81957c2ff2897643c7d3df75fcecba0f43",
+    "manual_verified": true,
+    "verified_on": "2026-12-16",
+    "verification": "Visual comparison of rendered original page and final crop contact sheet; all panels, axes, legend and caption retained. No crop correction required.",
+    "use_section": 12
+  },
+  {
+    "id": "B05",
+    "paper": "cordisbench",
+    "version": "2609.01600v1",
+    "url": "https://arxiv.org/abs/2609.01600v1",
+    "pdf_page": 12,
+    "printed_page": "not supplied",
+    "original": "Table 5",
+    "crop": [
+      68,
+      472,
+      529,
+      552
+    ],
+    "crop_unit": "PDF points",
+    "origin": "top-left",
+    "dpi": 300,
+    "resolution": [
+      1922,
+      334
+    ],
+    "path": "evidence/figures/b05-cordisbench-table-5.png",
+    "sha256": "7fa6a40e6f8516a78d8f7dbf78103b94608b082e76bf2acd305ccda838749624",
+    "manual_verified": true,
+    "verified_on": "2026-12-16",
+    "verification": "Visual comparison of rendered original page and final crop contact sheet; all panels, axes, legend and caption retained. No crop correction required.",
+    "use_section": 12
+  },
+  {
+    "id": "B06",
+    "paper": "cordisbench",
+    "version": "2609.01600v1",
+    "url": "https://arxiv.org/abs/2609.01600v1",
+    "pdf_page": 13,
+    "printed_page": "not supplied",
+    "original": "Table 4",
+    "crop": [
+      68,
+      355,
+      529,
+      487
+    ],
+    "crop_unit": "PDF points",
+    "origin": "top-left",
+    "dpi": 300,
+    "resolution": [
+      1922,
+      551
+    ],
+    "path": "evidence/figures/b06-cordisbench-table-4.png",
+    "sha256": "958f4e2da4a70f5c76b37a1ed1569fe2f3f9ccc14c6ad76f837eb8bd435868a7",
+    "manual_verified": true,
+    "verified_on": "2026-12-16",
+    "verification": "Visual comparison of rendered original page and final crop contact sheet; all panels, axes, legend and caption retained. No crop correction required.",
+    "use_section": 12
+  },
+  {
+    "id": "H01",
+    "paper": "rise",
+    "version": "2610.27435v1",
+    "url": "https://arxiv.org/abs/2610.27435v1",
+    "pdf_page": 3,
+    "printed_page": 3,
+    "original": "Figure 1",
+    "crop": [
+      68,
+      68,
+      545,
+      311
+    ],
+    "crop_unit": "PDF points",
+    "origin": "top-left",
+    "dpi": 300,
+    "resolution": [
+      1988,
+      1013
+    ],
+    "path": "evidence/figures/h01-rise-figure-1.png",
+    "sha256": "6abd9e6000ad7c7b109892ac2f808bcdf32f46734355763fca1957f463e48596",
+    "manual_verified": true,
+    "verified_on": "2026-12-16",
+    "verification": "Visual comparison of rendered original page and final crop contact sheet; all panels, axes, legend and caption retained. No crop correction required.",
+    "use_section": 14
+  },
+  {
+    "id": "H02",
+    "paper": "rise",
+    "version": "2610.27435v1",
+    "url": "https://arxiv.org/abs/2610.27435v1",
+    "pdf_page": 9,
+    "printed_page": 9,
+    "original": "Table 1",
+    "crop": [
+      68,
+      58,
+      545,
+      313
+    ],
+    "crop_unit": "PDF points",
+    "origin": "top-left",
+    "dpi": 300,
+    "resolution": [
+      1988,
+      1064
+    ],
+    "path": "evidence/figures/h02-rise-table-1.png",
+    "sha256": "f2db3b41143bdf6d9da4e9eb26c449deee37e2c2033c43c53849eae451ca319f",
+    "manual_verified": true,
+    "verified_on": "2026-12-16",
+    "verification": "Visual comparison of rendered original page and final crop contact sheet; all panels, axes, legend and caption retained. No crop correction required.",
+    "use_section": 14
+  },
+  {
+    "id": "H03",
+    "paper": "rise",
+    "version": "2610.27435v1",
+    "url": "https://arxiv.org/abs/2610.27435v1",
+    "pdf_page": 10,
+    "printed_page": 10,
+    "original": "Figure 4",
+    "crop": [
+      68,
+      66,
+      545,
+      239
+    ],
+    "crop_unit": "PDF points",
+    "origin": "top-left",
+    "dpi": 300,
+    "resolution": [
+      1988,
+      721
+    ],
+    "path": "evidence/figures/h03-rise-figure-4.png",
+    "sha256": "e7d7382e9bb6c82031dd960584d83e30d13f8b48ecbd2b4a5adbefb90ca47cd0",
+    "manual_verified": true,
+    "verified_on": "2026-12-16",
+    "verification": "Visual comparison of rendered original page and final crop contact sheet; all panels, axes, legend and caption retained. No crop correction required.",
+    "use_section": 14
+  },
+  {
+    "id": "H04",
+    "paper": "rise",
+    "version": "2610.27435v1",
+    "url": "https://arxiv.org/abs/2610.27435v1",
+    "pdf_page": 10,
+    "printed_page": 10,
+    "original": "Figure 5",
+    "crop": [
+      68,
+      251,
+      277,
+      403
+    ],
+    "crop_unit": "PDF points",
+    "origin": "top-left",
+    "dpi": 300,
+    "resolution": [
+      872,
+      635
+    ],
+    "path": "evidence/figures/h04-rise-figure-5.png",
+    "sha256": "6a0f97be85c794b0e142fffdf9e8ca3bb1fd6e4666ddfba1ef481006f070ab05",
+    "manual_verified": true,
+    "verified_on": "2026-12-16",
+    "verification": "Visual comparison of rendered original page and final crop contact sheet; all panels, axes, legend and caption retained. No crop correction required.",
+    "use_section": 14
+  },
+  {
+    "id": "H05",
+    "paper": "rise",
+    "version": "2610.27435v1",
+    "url": "https://arxiv.org/abs/2610.27435v1",
+    "pdf_page": 11,
+    "printed_page": 11,
+    "original": "Figure 7",
+    "crop": [
+      68,
+      67,
+      545,
+      236
+    ],
+    "crop_unit": "PDF points",
+    "origin": "top-left",
+    "dpi": 300,
+    "resolution": [
+      1988,
+      705
+    ],
+    "path": "evidence/figures/h05-rise-figure-7.png",
+    "sha256": "029016417738778705675f819004690d3ef9334e76ab6e4ec753d53a8c1063ce",
+    "manual_verified": true,
+    "verified_on": "2026-12-16",
+    "verification": "Visual comparison of rendered original page and final crop contact sheet; all panels, axes, legend and caption retained. No crop correction required.",
+    "use_section": 14
+  },
+  {
+    "id": "H06",
+    "paper": "rise",
+    "version": "2610.27435v1",
+    "url": "https://arxiv.org/abs/2610.27435v1",
+    "pdf_page": 36,
+    "printed_page": 36,
+    "original": "Table 4",
+    "crop": [
+      68,
+      242,
+      545,
+      428
+    ],
+    "crop_unit": "PDF points",
+    "origin": "top-left",
+    "dpi": 300,
+    "resolution": [
+      1988,
+      776
+    ],
+    "path": "evidence/figures/h06-rise-table-4.png",
+    "sha256": "a27dc946aad0e72001c8b08aa809fa6e051b0c5a2cc0deba52b34a7e4a8c5a6f",
+    "manual_verified": true,
+    "verified_on": "2026-12-16",
+    "verification": "Visual comparison of rendered original page and final crop contact sheet; all panels, axes, legend and caption retained. No crop correction required.",
+    "use_section": 14
+  }
+]
