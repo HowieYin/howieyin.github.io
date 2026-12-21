@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark"><meta name="theme-color" content="#0c1016">
+<meta name="description" content="没有预训练，只看一张残图：随机网络能补回缺失像素吗？">
+<title>没有预训练，只看一张残图：随机网络能补回缺失像素吗？ — Howie Yin</title>
+<link rel="canonical" href="https://howieyin.github.io/lab/deep-image-prior-inpainting.html">
+<link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../assets/article-navigation.css">
+<script src="../assets/article-navigation.js" defer></script>
+<link rel="stylesheet" href="../styles.css?v=3"><style>
+.report { padding: 48px 0; font-size: 16px; line-height: 1.9; overflow-wrap: anywhere; }
+.report h1 { font-size: clamp(28px, 4vw, 42px); letter-spacing: -.6px; line-height: 1.4; margin-bottom: 28px; }
+.report h2 { margin: 52px 0 20px; padding-top: 24px; border-top: 1px solid var(--line); font-size: 25px; }
+.report h3 { font-size: 20px; margin: 28px 0 14px; }
+.report p, .report li { color: var(--secondary); }
+.report strong { color: var(--text); }
+.report a { color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
+.report li { margin: 9px 0; }
+.report code { font-family: var(--mono); font-size: .85em; }
+.report pre { overflow-x: auto; padding: 20px; background: #111720; border: 1px solid var(--line); border-radius: 8px; }
+.report img { display: block; max-width: 100%; height: auto; background: white; padding: 16px; border-radius: 6px; margin: 24px auto; width: 680px; }
+.report .table-scroll { overflow-x: auto; margin: 24px 0; border: 1px solid var(--line); border-radius: 6px; }
+.report table { border-collapse: collapse; width: 100%; min-width: 580px; font-size: 14px; }
+.report th, .report td { border-bottom: 1px solid var(--line); padding: 12px; text-align: left; vertical-align: top; }
+.report th { color: var(--text); background: #111720; }
+.report td { color: var(--secondary); }
+.report .toc { padding: 24px; border: 1px solid var(--line); border-radius: 8px; margin: 32px 0; }
+.report .toc ul { padding-left: 22px; }
+@media(max-width:640px) { .report { font-size: 15px; padding: 32px 0; } .report h2 { font-size: 22px; } .report img { padding: 8px; } }
+
+.formula { padding: 20px; margin: 24px 0; background: #111720; border-left: 3px solid var(--accent); font-family: var(--mono); font-size: 14px; overflow-x: auto; }
+.diagram { display:flex; flex-wrap:wrap; gap:12px; align-items:center; margin:24px 0; padding:20px; border:1px solid var(--line); border-radius:8px; }
+.diagram div { flex:1 1 160px; padding:14px; background:#111720; border:1px solid var(--line); border-radius:6px; }
+.diagram span:not(.diagram-arrow) { display:block; color:var(--secondary); font-size:13px; margin-top:8px; }
+
+figure { margin:28px 0; }
+.figure-scroll { overflow-x:auto; background:white; border-radius:6px; }
+.report .figure-scroll img { display:block; width:680px; min-width:680px; max-width:none; margin:0 auto; padding:20px; }
+.report .figure-scroll.wide img { width:100%; min-width:900px; max-width:1000px; }
+figcaption { color:var(--secondary); font-size:13px; line-height:1.8; margin:12px 0 0; }
+.latex { margin:-12px 0 24px; color:var(--secondary); font-size:13px; }
+.latex summary { cursor:pointer; }
+.latex pre { margin:10px 0; }
+.report .figure-hint { display:none; font-size:12px; margin:0 0 8px; }
+@media(max-width:900px) { .report .figure-hint { display:block; } }
+</style></head>
+<body><a class="skip-link" href="#main">Skip to content</a><div class="page">
+<header class="site-header"><a class="wordmark" href="../" aria-label="Howie Yin, home"><span class="brand-mark" aria-hidden="true"></span>howieyin</a>
+<nav aria-label="Main navigation"><a href="../weekly/">Weekly</a><a href="../foundations/" >Foundations</a><a href="../lab/" aria-current="page">Lab</a><a href="../#about">About</a></nav></header>
+<main id="main" class="report"><p class="eyebrow">LAB / DEEP IMAGE PRIOR</p><details class="toc"><summary>Contents</summary><ul><li><a href="#section-01">1｜反直觉在哪里：没有数据集，结构仍然会限制答案</a></li><li><a href="#section-02">2｜原论文提出的是重参数化，而不是凭空知道语义</a></li><li><a href="#section-03">3｜补图目标：让不知道的像素真正退出计算</a></li><li><a href="#section-04">4｜复现设计：真实照片、固定 mask，两档共十二次拟合</a></li><li><a href="#section-05">5｜先看实际补图，再看分数</a></li><li><a href="#section-06">6｜实测：缺失区与全图必须分开报</a></li><li><a href="#section-07">7｜为什么有用，又为什么会输给插值</a></li><li><a href="#section-08">8｜成本与可玩性：不下载大模型，但仍然要训练</a></li><li><a href="#section-09">9｜复现、总结与启发</a></li><li><a href="#sources">来源</a></li></ul></details><article><h1>没有预训练，只看一张残图：随机网络能补回缺失像素吗？</h1>
+<p><strong>核心结论：随机卷积网络确实可以通过只拟合已知像素，产生有结构的缺失区输出。但“没有预训练”仍需逐图优化权重；与插值的胜负要看实测。astronaut 的缺失区 PSNR 相对常量填充平均提高 <strong>7.10 dB</strong>，相对线性插值为 <strong>-5.98 dB</strong>；coffee 的缺失区 PSNR 相对常量填充平均提高 <strong>9.73 dB</strong>，相对线性插值为 <strong>-6.55 dB</strong>。本实验固定训练 2000 步，没有用缺失区真值挑选最佳迭代。</strong></p>
+<p>类型：趣味实验 / 图像逆问题 / Paper 解读。发布与实测：2026-12-21。依据 Ulyanov、Vedaldi、Lempitsky 的 <em>Deep Image Prior</em>（Skoltech / Oxford，CVPR 2018）。[1][2] 本文用两张真实照片、固定遮挡和两档学习率各六次 CPU 拟合建立直觉，网络是独立缩小实现，成绩不是原论文 benchmark。开头数值与主结果表使用低学习率 0.001，首轮 0.01 的全部结果另列，未删除失败样本。</p>
+<h2 id="section-01">1｜反直觉在哪里：没有数据集，结构仍然会限制答案</h2>
+<p>把一半像素删掉，剩下的点并不唯一决定整张图。你可以让缺失部分全黑、随机噪声、直接插值，或者寻找一种对自然图像友好的参数化。Deep Image Prior（DIP）提出：随机初始化的卷积生成器本身就包含可利用的结构偏好，可以不用图像数据集预训练，直接用这张受损图像优化权重。</p>
+<div class="diagram"><div><strong>固定随机输入 z</strong><span>低分辨率噪声，全过程不改变。</span></div><div><strong>随机生成器 fθ</strong><span>从头初始化；卷积与上采样约束输出之间的联系。</span></div><div><strong>只看已知像素</strong><span>mask=1 的位置参与拟合，mask=0 不给监督。</span></div><div><strong>逐图优化 θ</strong><span>反向传播数千步；最后复制已知像素、输出缺失区。</span></div></div>
+<p>这里有两个常见误解。“随机网络”不等于权重始终随机不动；网络在每张图上都被训练。“不需要预训练”不等于没有图像先验；卷积、参数共享、输入尺度和优化过程都限制了容易产生的图像。</p>
+<p>因此我们要验证两个独立问题：网络能不能只凭已知位置补出结构，以及它是否优于简单的、同样只看已知像素的插值。只展示一张好看的输出，无法回答第二个问题。</p>
+<h2 id="section-02">2｜原论文提出的是重参数化，而不是凭空知道语义</h2>
+<p>通常把图像 x 直接作为优化变量，最小化数据项与显式正则项：E(x;y)+R(x)。DIP 改成 x=fθ(z)，固定输入 z，只优化 θ。数据项衡量输出与受损观测的吻合程度，网络结构承担一部分先验作用。</p>
+<div class="formula" role="math">直接优化：minₓ E(x;y)+R(x)；DIP：θ* = arg minθ E(fθ(z);y)，x*=fθ*(z)</div><details class="latex"><summary>LaTeX source</summary><pre><code>\min_x E(x;y)+R(x),\qquad \theta^*=\arg\min_\theta E(f_\theta(z);y),\qquad x^*=f_{\theta^*}(z)</code></pre></details>
+<p>y 是可见观测；R 是显式正则；z 是固定随机输入；θ 是本图优化的网络参数；fθ 输出整张 RGB 图像。这个形式并不保证全局最优，也不保证还原唯一真实图像。它把搜索空间和优化路径改变了。</p>
+<figure><p class="figure-hint">Scroll horizontally to explore the figure →</p><div class="figure-scroll" role="region" tabindex="0" aria-label="Scrollable figure"><img src="../assets/knowledge-2026-12-21/dip-fitting-curves.png" alt="原论文 Figure 2，PDF 第 2 页：自然图像、带噪图、打乱图像、白噪声的拟合曲线。自然图像较快被拟合，噪声也会在更多迭代后逐渐拟合；这是作者的重建实验，不是本文补图曲线。" loading="lazy"></div><figcaption>原论文 Figure 2，PDF 第 2 页：自然图像、带噪图、打乱图像、白噪声的拟合曲线。自然图像较快被拟合，噪声也会在更多迭代后逐渐拟合；这是作者的重建实验，不是本文补图曲线。 <a href="../assets/knowledge-2026-12-21/dip-fitting-curves.png" target="_blank" rel="noopener">Full-size figure ↗</a></figcaption></figure>
+<p>原图的意义在于“容易拟合的顺序”不同，而非网络数学上不能表达噪声。卷积共享局部滤波器，上采样把低分辨率表示扩展到大图，邻近输出由共享参数共同生成。真实图像的连续结构可能比完全无关的像素更容易沿这个优化路径出现。这个解释不能简化成“所有 CNN 都必然低通”，具体架构、输入和任务会改变效果。</p>
+<p>去噪时，长时间优化可能连观测噪声也拟合，因此早停十分重要。补图时缺失位置没有直接目标，但已知位置的过拟合与先验改变仍可能影响它们。本实验不声称复现作者的去噪曲线，也不使用缺失像素挑选停点。</p>
+<h2 id="section-03">3｜补图目标：让不知道的像素真正退出计算</h2>
+<p>定义二值掩码 M：已知位置为 1，缺失为 0，同一空间 mask 用于 RGB 三通道。观测 y=M⊙x₀，缺失处填零只作为占位。目标仅对已知像素归一化：</p>
+<div class="formula" role="math">Lobs = Σₚ,c Mₚ(fθ(z)ₚ,c − yₚ,c)² / [3 Σₚ Mₚ]</div><details class="latex"><summary>LaTeX source</summary><pre><code>\mathcal{L}_{\mathrm{obs}}=\frac{\sum_{p,c}M_p(f_\theta(z)_{p,c}-y_{p,c})^2}{3\sum_p M_p}</code></pre></details>
+<p>p 是空间像素，c 是 RGB 通道，分母为有效通道数。至少需要一个已知像素。本实验的训练函数只接收 y、M、z 和网络，不接收 x₀。独立验证把缺失目标加 99 后，loss 与梯度完全相同，确认不会把原图偷偷用作监督。</p>
+<p>官方 inpainting notebook 对掩码后的误差使用全图均方，因此会乘上已知像素密度；本文按已知像素数归一化，目标相差固定尺度。学习率、网络和其它设置也不同，不可把两者的绝对 loss 直接对比。[2]</p>
+<div class="formula" role="math">最终合成图 x̂ = M⊙y + (1−M)⊙fθ(z)</div><details class="latex"><summary>LaTeX source</summary><pre><code>\hat{x}=M\odot y+(1-M)\odot f_\theta(z)</code></pre></details>
+<p>复制已知像素保证它们原样保留，但这一步本身不证明模型拟合成功。本文同时报告原始网络在已知区的拟合 MSE，并单独用缺失区域衡量补图。模型输出和合成图不是同一个指标对象。</p>
+<p>为什么不是直接优化每个像素？如果 x 是独立像素参数，缺失位置的梯度恒为零：从 0.5 开始就保持 0.5。卷积网络的共享参数则会被已知位置更新，同一个参数也影响缺失输出。这个“间接联系”让补图成为可能，但也可能传播错误结构。</p>
+<h2 id="section-04">4｜复现设计：真实照片、固定 mask，两档共十二次拟合</h2>
+<p>数据是 skimage 的 astronaut（NASA 公有领域）和 coffee（Rachel Michetti，CC0，Pikolo Espresso Bar）。[3] 使用双线性抗混叠缩到 96×96 RGB，归一到 [0,1]，离线保存缩放后的实际数组。掩码用种子 20261221 按像素 Bernoulli(0.5) 采样，实际已知 <strong>4480/9216（48.61%）</strong>，缺失 4736。两张图使用同一个空间 mask，所有模型和基线都一致。</p>
+<div class="table-scroll" role="region" aria-label="Scrollable data table" tabindex="0"><table><thead><tr><th>项目</th><th>固定设置</th></tr></thead><tbody><tr><td>生成器</td><td>输入 8×12×12；三次双线性上采样到 24/48/96，每级 ReflectionPad + Conv3×3(32通道) + LeakyReLU(0.2)；最后 Conv1×1→RGB + Sigmoid；20,931 参数</td></tr><tr><td>输入与初始化</td><td>随机种子 7/19/31；z=Uniform[0,0.1]，固定；每张图从随机权重重新拟合，无预训练、无 BatchNorm、无跳连</td></tr><tr><td>优化</td><td>首轮 Adam lr=0.01；发现后期退化后，单独改为 0.001，其它参数与输入固定；各 6 次、均 2000 更新；不抖动或优化 z，不用额外正则；0/50/200/500/1000/2000 步记录</td></tr><tr><td>目标隔离</td><td>优化只读取遮挡后的 observation 和 mask；原图仅在无梯度诊断回调中用于评分，不改变优化与停点</td></tr><tr><td>对照</td><td>常量 0.5（对应直接像素优化的缺失区结果）、最近邻插值、二维散点线性插值；凸包外退到最近邻</td></tr><tr><td>评价</td><td>主指标缺失区 PSNR；合成全图 PSNR 和 SSIM 另列；同时保存原始网络已知区 MSE</td></tr><tr><td>环境</td><td>macOS CPU，Python 3.12.2，PyTorch 2.13.0，scikit-image 0.26.0；单线程，float32</td></tr></tbody></table></div>
+<p>原始 DIP 使用更复杂的、约百万级参数的网络，官方不同任务设置还会包含输入扰动、不同迭代和优化配置。这里缩小到一个便于本机完整运行的解码器，目的在于检验“只拟合已知像素”的机制，不能据此反证完整 DIP 的上限。</p>
+<h2 id="section-05">5｜先看实际补图，再看分数</h2>
+<figure><p class="figure-hint">Scroll horizontally to explore the figure →</p><div class="figure-scroll wide" role="region" tabindex="0" aria-label="Scrollable figure"><img src="../assets/knowledge-2026-12-21/dip-astronaut-reconstruction.png" alt="astronaut 的真实数组与种子 7、lr=0.001 输出。原图只用于评估，遮挡图是优化可见输入；DIP 各阶段均显示“已知像素复制 + 缺失区网络输出”。" loading="lazy"></div><figcaption>astronaut 的真实数组与种子 7、lr=0.001 输出。原图只用于评估，遮挡图是优化可见输入；DIP 各阶段均显示“已知像素复制 + 缺失区网络输出”。 <a href="../assets/knowledge-2026-12-21/dip-astronaut-reconstruction.png" target="_blank" rel="noopener">Full-size figure ↗</a></figcaption></figure>
+<figure><p class="figure-hint">Scroll horizontally to explore the figure →</p><div class="figure-scroll wide" role="region" tabindex="0" aria-label="Scrollable figure"><img src="../assets/knowledge-2026-12-21/dip-coffee-reconstruction.png" alt="coffee，lr=0.001，同一个遮挡模式与种子 7。固定 2000 步输出，不从多个种子或中间阶段挑最佳图片。" loading="lazy"></div><figcaption>coffee，lr=0.001，同一个遮挡模式与种子 7。固定 2000 步输出，不从多个种子或中间阶段挑最佳图片。 <a href="../assets/knowledge-2026-12-21/dip-coffee-reconstruction.png" target="_blank" rel="noopener">Full-size figure ↗</a></figcaption></figure>
+<p>散点缺失与整块空洞是不同问题。此处每个缺失像素通常附近仍有观测，线性插值自然是很强的基线；人脸大块遮挡则可能没有足够的局部信息。不能从本实验的散点效果推出语义人脸补全能力，也不能把图像更平滑等同于真实细节恢复。</p>
+<p>论文 Figure 7 也包含约 50% 缺失像素补图，对比卷积稀疏编码，并报告相应 benchmark；上排另一个任务是文字遮挡去除。它说明作者曾在这些设定下看到优势，但没有为本文缩小网络提供自动保证。</p>
+<figure><p class="figure-hint">Scroll horizontally to explore the figure →</p><div class="figure-scroll wide" role="region" tabindex="0" aria-label="Scrollable figure"><img src="../assets/knowledge-2026-12-21/dip-inpainting-original.png" alt="原论文 Figure 7 与相邻 Table 1，PDF 第 6 页：上排文字遮挡、下排随机缺失；原文中 Lena 示例对照 28.1 dB、DIP 32.22 dB 属于作者的图像与评价口径，不与本文缺失区 PSNR 混算。" loading="lazy"></div><figcaption>原论文 Figure 7 与相邻 Table 1，PDF 第 6 页：上排文字遮挡、下排随机缺失；原文中 Lena 示例对照 28.1 dB、DIP 32.22 dB 属于作者的图像与评价口径，不与本文缺失区 PSNR 混算。 <a href="../assets/knowledge-2026-12-21/dip-inpainting-original.png" target="_blank" rel="noopener">Full-size figure ↗</a></figcaption></figure>
+<h2 id="section-06">6｜实测：缺失区与全图必须分开报</h2>
+<div class="formula" role="math">MSEmiss = Σₚ,c(1−Mₚ)(x̂ₚ,c−x₀,ₚ,c)² / [3Σₚ(1−Mₚ)]；PSNRmiss = −10log₁₀(MSEmiss)</div><details class="latex"><summary>LaTeX source</summary><pre><code>\mathrm{MSE}_{\mathrm{miss}}=\frac{\sum_{p,c}(1-M_p)(\hat{x}_{p,c}-x_{0,p,c})^2}{3\sum_p(1-M_p)},\qquad \mathrm{PSNR}_{\mathrm{miss}}=-10\log_{10}(\mathrm{MSE}_{\mathrm{miss}})</code></pre></details>
+<p>像素动态范围为 1。MSE 越小、PSNR 越高；MSE=0 时 PSNR 为无穷大，本次没有出现。SSIM 使用 skimage 的全图 RGB 评价（data_range=1、channel_axis=2），不是 masked SSIM。CNN 行为三个种子的均值 ± 样本标准差，插值为单次确定性结果。</p>
+<div class="table-scroll" role="region" aria-label="Scrollable data table" tabindex="0"><table><thead><tr><th>图像</th><th>方法</th><th>缺失 PSNR / dB</th><th>合成全图 PSNR / dB</th><th>合成全图 SSIM</th><th>CNN 拟合耗时</th><th>逐种子缺失 PSNR</th></tr></thead><tbody><tr><td>astronaut</td><td>常量 0.5</td><td>10.23</td><td>13.12</td><td>0.3777</td><td>—</td><td>单次确定性基线</td></tr><tr><td>astronaut</td><td>最近邻插值</td><td>19.31</td><td>22.20</td><td>0.8669</td><td>—</td><td>单次确定性基线</td></tr><tr><td>astronaut</td><td>线性插值</td><td>23.31</td><td>26.20</td><td>0.9318</td><td>—</td><td>单次确定性基线</td></tr><tr><td>astronaut</td><td>随机 CNN / 2000 步</td><td>17.33 ± 0.40</td><td>20.22 ± 0.40</td><td>0.72 ± 0.03</td><td>13.3 s</td><td>17.61 / 17.50 / 16.87</td></tr><tr><td>coffee</td><td>常量 0.5</td><td>10.35</td><td>13.24</td><td>0.2748</td><td>—</td><td>单次确定性基线</td></tr><tr><td>coffee</td><td>最近邻插值</td><td>22.85</td><td>25.74</td><td>0.8825</td><td>—</td><td>单次确定性基线</td></tr><tr><td>coffee</td><td>线性插值</td><td>26.63</td><td>29.53</td><td>0.9340</td><td>—</td><td>单次确定性基线</td></tr><tr><td>coffee</td><td>随机 CNN / 2000 步</td><td>20.08 ± 0.49</td><td>22.98 ± 0.49</td><td>0.70 ± 0.03</td><td>12.5 s</td><td>20.62 / 19.97 / 19.67</td></tr></tbody></table></div>
+<p>astronaut 的缺失区 PSNR 相对常量填充平均提高 <strong>7.10 dB</strong>，相对线性插值为 <strong>-5.98 dB</strong>；coffee 的缺失区 PSNR 相对常量填充平均提高 <strong>9.73 dB</strong>，相对线性插值为 <strong>-6.55 dB</strong>。应按这些数值判断具体对照，而不是因为方法用了深度网络就默认更优。与常量对比衡量是否学到可用结构；与插值对比衡量额外优化成本是否换来收益，两者是不同问题。</p>
+<p>由于已知像素原样复制，全图 MSE = 缺失比例 × 缺失 MSE。因此全图 PSNR 会比缺失区高约 <strong>2.89 dB</strong>，这部分提高来自指标分母，不是模型多补好了像素。本实验按数组逐项审计该关系。</p>
+<figure><p class="figure-hint">Scroll horizontally to explore the figure →</p><div class="figure-scroll wide" role="region" tabindex="0" aria-label="Scrollable figure"><img src="../assets/knowledge-2026-12-21/dip-missing-psnr.svg" alt="缺失区实际 PSNR 随迭代变化；虚线是插值基线。横轴停在预先固定的 2000 步，真值评分没有用于选择停点。" loading="lazy"></div><figcaption>缺失区实际 PSNR 随迭代变化；虚线是插值基线。横轴停在预先固定的 2000 步，真值评分没有用于选择停点。 <a href="../assets/knowledge-2026-12-21/dip-missing-psnr.svg" target="_blank" rel="noopener">Full-size figure ↗</a></figcaption></figure>
+<figure><p class="figure-hint">Scroll horizontally to explore the figure →</p><div class="figure-scroll wide" role="region" tabindex="0" aria-label="Scrollable figure"><img src="../assets/knowledge-2026-12-21/dip-observed-fit.svg" alt="原始网络已知像素拟合误差，而非已知像素复制后的零误差。纵轴为对数刻度；拟合越来越好不保证缺失区同幅改善。" loading="lazy"></div><figcaption>原始网络已知像素拟合误差，而非已知像素复制后的零误差。纵轴为对数刻度；拟合越来越好不保证缺失区同幅改善。 <a href="../assets/knowledge-2026-12-21/dip-observed-fit.svg" target="_blank" rel="noopener">Full-size figure ↗</a></figcaption></figure>
+<div class="table-scroll" role="region" aria-label="Scrollable data table" tabindex="0"><table><thead><tr><th>图像</th><th>种子</th><th>原始网络已知 MSE</th><th>最终缺失 PSNR</th><th>合成 SSIM</th><th>全拟合循环 / s</th></tr></thead><tbody><tr><td>astronaut</td><td>7</td><td>0.015943</td><td>17.612</td><td>0.7261</td><td>14.0</td></tr><tr><td>astronaut</td><td>19</td><td>0.016652</td><td>17.503</td><td>0.7499</td><td>13.2</td></tr><tr><td>astronaut</td><td>31</td><td>0.018478</td><td>16.867</td><td>0.6949</td><td>12.6</td></tr><tr><td>coffee</td><td>7</td><td>0.007701</td><td>20.621</td><td>0.7291</td><td>12.8</td></tr><tr><td>coffee</td><td>19</td><td>0.009755</td><td>19.965</td><td>0.7004</td><td>11.5</td></tr><tr><td>coffee</td><td>31</td><td>0.010063</td><td>19.669</td><td>0.6737</td><td>13.2</td></tr></tbody></table></div>
+<p>每次计时覆盖前后向、参数更新与记录回调，记录阶段包括真实评分。它是本机 CPU 完整拟合的墙钟时间，既不是 GPU 单 kernel 时间，也不是预训练模型一次推理延迟。全部明细可下载 <a href="../assets/knowledge-2026-12-21/dip-metrics.csv">metrics CSV</a>。</p>
+<h3>必须保留的负结果：首轮三次后期退化，学习率对照改变了什么</h3>
+<p>最先运行的 lr=0.01 有三个种子组合在 1000→2000 步发生明显后期退化：astronaut/7、coffee/7、coffee/19。输出和 loss 均是有限值，程序没有报错；是优化结果变差，而非“未执行”。因此第二轮只改学习率为 0.001，保持网络、初始权重、z、mask、迭代数完全相同。由于这档参数是在观察首轮后选择的，不能把第二轮当作预先盲测；所有结果都公开。</p>
+<div class="table-scroll" role="region" aria-label="Scrollable data table" tabindex="0"><table><thead><tr><th>图像</th><th>种子</th><th>lr .01 / 1000步 PSNR</th><th>lr .01 / 2000步 PSNR</th><th>lr .001 / 2000步 PSNR</th><th>最终差 / dB</th><th>lr .01 已知MSE</th><th>lr .001 已知MSE</th></tr></thead><tbody><tr><td>astronaut</td><td>7</td><td>21.87</td><td>4.05</td><td>17.61</td><td>+13.56</td><td>0.397350</td><td>0.015943</td></tr><tr><td>astronaut</td><td>19</td><td>20.99</td><td>22.81</td><td>17.50</td><td>-5.31</td><td>0.002940</td><td>0.016652</td></tr><tr><td>astronaut</td><td>31</td><td>21.43</td><td>22.64</td><td>16.87</td><td>-5.77</td><td>0.003160</td><td>0.018478</td></tr><tr><td>coffee</td><td>7</td><td>25.44</td><td>8.37</td><td>20.62</td><td>+12.25</td><td>0.149225</td><td>0.007701</td></tr><tr><td>coffee</td><td>19</td><td>26.10</td><td>8.37</td><td>19.97</td><td>+11.60</td><td>0.149225</td><td>0.009755</td></tr><tr><td>coffee</td><td>31</td><td>25.68</td><td>25.08</td><td>19.67</td><td>-5.41</td><td>0.002288</td><td>0.010063</td></tr></tbody></table></div>
+<figure><p class="figure-hint">Scroll horizontally to explore the figure →</p><div class="figure-scroll wide" role="region" tabindex="0" aria-label="Scrollable figure"><img src="../assets/knowledge-2026-12-21/dip-learning-rate.svg" alt="两档学习率的完整已记录轨迹。实线 0.001、虚线 0.01，颜色对应同初始化种子；左为缺失区评价，右为真正参与优化的已知区误差。" loading="lazy"></div><figcaption>两档学习率的完整已记录轨迹。实线 0.001、虚线 0.01，颜色对应同初始化种子；左为缺失区评价，右为真正参与优化的已知区误差。 <a href="../assets/knowledge-2026-12-21/dip-learning-rate.svg" target="_blank" rel="noopener">Full-size figure ↗</a></figcaption></figure>
+<figure><p class="figure-hint">Scroll horizontally to explore the figure →</p><div class="figure-scroll wide" role="region" tabindex="0" aria-label="Scrollable figure"><img src="../assets/knowledge-2026-12-21/dip-high-lr-all.png" alt="首轮 lr=0.01 的全部六张最终合成图，包含退化输出；不是从成功种子中挑图。" loading="lazy"></div><figcaption>首轮 lr=0.01 的全部六张最终合成图，包含退化输出；不是从成功种子中挑图。 <a href="../assets/knowledge-2026-12-21/dip-high-lr-all.png" target="_blank" rel="noopener">Full-size figure ↗</a></figcaption></figure>
+<p>这个单变量对照支持“在本设置中，降低步长改变了稳定性与最终输出”，还不足以定位每一步梯度或饱和的具体根因。若在实际逆问题中诊断，可先观察可见区拟合曲线，并对照初始权重和步长；缺失区真值在现实中通常没有，不能依赖它监控停点。第二轮也不自动意味着质量胜过插值。</p>
+<h2 id="section-07">7｜为什么有用，又为什么会输给插值</h2>
+<p>卷积共享和多级上采样把“每个像素独立猜”变成“共同参数生成整张图”。已知位置推动网络形成局部连续结构，于是缺失处获得间接约束。若图像局部相关性强、观测足够密集，这种约束可以有效；但密集散点缺失时，简单插值已经直接利用最近的真实像素，复杂网络未必有优势。</p>
+<p>我们的网络用固定低分辨率随机输入，先上采样再卷积，输出可能偏平滑；96×96 缩图本身也减少了纹理。没有控制所有架构因素，所以不能把某个分数差直接归因于“缺少跳连”或“步数不够”。要验证原因，需锁定其它条件单独改变架构或迭代预算，再做新的对照。</p>
+<p>原论文 Figure 8 在其特定补图设置中发现某些 skip connections 有害，这是任务和架构消融结论，不能改写成所有视觉任务都应删除跳连。作者也明确指出缺少语义先验使某些大块人脸缺失难以正确恢复。[1] DIP 的价值是图像结构先验，不是拥有训练过的世界知识。</p>
+<p>本实验只有两张照片、一个随机空间 mask、三个初始化种子，没有大型 benchmark、多种遮挡密度或语义空洞测试；图像先缩放再遮挡，缺失也是人为可控的。这是可证伪的机制探索，无法推断真实拍摄损坏、压缩伪影或其它分辨率的通用成绩。</p>
+<h2 id="section-08">8｜成本与可玩性：不下载大模型，但仍然要训练</h2>
+<p>本实现参数 20,931，权重 FP32 约 81.8 KiB。Adam 一阶/二阶状态、梯度和多尺度激活另外占内存，不能只用权重大小估计峰值。单个 Conv 的大致 MAC 为 H×W×Cin×Cout×k²；2000 步训练还需反向传播，远贵于一次前向。</p>
+<p>这个方法可能适合无成对训练数据的逆问题探索或验证结构先验；若任务是快速、批量、语义可靠地补图，逐图优化的时间与不确定性就很明显。端侧没有大权重下载不等于低算力需求，本实验没有测 NPU/HTP、峰值内存或能耗。Prefill/Decode 不适用于这个卷积生成器。</p>
+<p>想自己玩，可以先复现固定结果，再改变 mask 密度或改为连续缺失块；每次先保留同 mask 的最近邻/线性插值，并坚持只对已知区优化。若研究早停，需要可用的已知像素留出集或预先规则，不能拿本来不可见的缺失真值选最优迭代后声称现实补图有效。</p>
+<h2 id="section-09">9｜复现、总结与启发</h2>
+<p><a href="../assets/knowledge-2026-12-21/dip-reproduce.zip">完整离线复现包</a>包含两张真实缩图、mask、观测、代码、固定噪声、两档学习率的十二组权重、中间合成图与原始最终输出、所有指标、精确环境和哈希。使用包内数据重跑不下载原照片。发布包已干净解压并完整重跑两档十二次。</p>
+<pre><code>python -m pip install -r requirements.txt
+python check_numerics.py
+python run_experiments.py --track dip --output results --steps 2000
+python audit_results.py --track dip --output results
+python run_experiments.py --track dip --output high_lr --steps 2000 --dip-lr 0.01
+python audit_results.py --track dip --output high_lr
+</code></pre>
+<p>校验包括缺失目标变动不影响 loss/gradient、直接像素优化在缺失处梯度为零、合成图的已知像素严格一致；再从保存数组重新计算缺失 PSNR、全图 PSNR 与 SSIM。下载包里的数字是实际计算，不是为配合论文结论生成的模拟值。</p>
+<p>最有启发的一点是：先验不仅存在于训练数据，也存在于参数化与优化路径。随机初始化网络可以有结构偏好，但结构偏好不等于恢复真值。“没有预训练”与“没有训练”，“好看”与“优于插值”，“全图高分”与“缺失区准确”，都需要分清。</p>
+<p>相关实验：<a href="mc-dropout-uncertainty.html">MC Dropout 不确定性</a>提醒我们对输出可靠性保持边界；本篇进一步把这个边界落实到“已知信息到底能约束哪些像素”的实际逆问题。</p>
+<h2 id="sources">来源</h2>
+<ol>
+<li>Ulyanov, Vedaldi, Lempitsky. <em>Deep Image Prior</em>, CVPR 2018. <a href="https://openaccess.thecvf.com/content_cvpr_2018/html/Ulyanov_Deep_Image_Prior_CVPR_2018_paper.html">CVF 原文与 PDF</a>。本文读取方法、去噪、超分、补图、自然 pre-image 与局限；原图来自 PDF。</li>
+<li><a href="https://github.com/DmitryUlyanov/deep-image-prior">官方 GitHub</a>、<a href="https://github.com/DmitryUlyanov/deep-image-prior/blob/master/inpainting.ipynb">inpainting notebook</a>、<a href="https://dmitryulyanov.github.io/deep_image_prior">作者项目页</a>。本文缩小实现与官方训练区分。</li>
+<li><a href="https://scikit-image.org/docs/stable/api/skimage.data.html">skimage data 与图像来源</a>：astronaut（NASA 公有领域）；coffee（Rachel Michetti，CC0，courtesy Pikolo Espresso Bar）。缩图、mask 和实测数组见离线包。</li>
+<li><a href="https://scikit-image.org/docs/stable/api/skimage.metrics.html#skimage.metrics.structural_similarity">SSIM 官方 API</a>；<a href="https://docs.scipy.org/doc/scipy/reference/generated/scipy.interpolate.griddata.html">scipy griddata</a>。本文的缺失区 PSNR 公式和归一化口径在正文完整列出。</li>
+</ol></article></main>
+<footer class="site-footer"><span>© 2026 Howie Yin</span><div class="footer-links"><a href="./">Back to archive ←</a><a href="../">Home ←</a></div></footer>
+</div></body></html>

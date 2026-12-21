@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark"><meta name="theme-color" content="#0c1016">
+<meta name="description" content="对比学习：没有类别标签，模型怎样学会分辨图像？">
+<title>对比学习：没有类别标签，模型怎样学会分辨图像？ — Howie Yin</title>
+<link rel="canonical" href="https://howieyin.github.io/foundations/simclr-positive-pairs.html">
+<link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../assets/article-navigation.css">
+<script src="../assets/article-navigation.js" defer></script>
+<link rel="stylesheet" href="../styles.css?v=3"><style>
+.report { padding: 48px 0; font-size: 16px; line-height: 1.9; overflow-wrap: anywhere; }
+.report h1 { font-size: clamp(28px, 4vw, 42px); letter-spacing: -.6px; line-height: 1.4; margin-bottom: 28px; }
+.report h2 { margin: 52px 0 20px; padding-top: 24px; border-top: 1px solid var(--line); font-size: 25px; }
+.report h3 { font-size: 20px; margin: 28px 0 14px; }
+.report p, .report li { color: var(--secondary); }
+.report strong { color: var(--text); }
+.report a { color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
+.report li { margin: 9px 0; }
+.report code { font-family: var(--mono); font-size: .85em; }
+.report pre { overflow-x: auto; padding: 20px; background: #111720; border: 1px solid var(--line); border-radius: 8px; }
+.report img { display: block; max-width: 100%; height: auto; background: white; padding: 16px; border-radius: 6px; margin: 24px auto; width: 680px; }
+.report .table-scroll { overflow-x: auto; margin: 24px 0; border: 1px solid var(--line); border-radius: 6px; }
+.report table { border-collapse: collapse; width: 100%; min-width: 580px; font-size: 14px; }
+.report th, .report td { border-bottom: 1px solid var(--line); padding: 12px; text-align: left; vertical-align: top; }
+.report th { color: var(--text); background: #111720; }
+.report td { color: var(--secondary); }
+.report .toc { padding: 24px; border: 1px solid var(--line); border-radius: 8px; margin: 32px 0; }
+.report .toc ul { padding-left: 22px; }
+@media(max-width:640px) { .report { font-size: 15px; padding: 32px 0; } .report h2 { font-size: 22px; } .report img { padding: 8px; } }
+
+.formula { padding: 20px; margin: 24px 0; background: #111720; border-left: 3px solid var(--accent); font-family: var(--mono); font-size: 14px; overflow-x: auto; }
+.diagram { display:flex; flex-wrap:wrap; gap:12px; align-items:center; margin:24px 0; padding:20px; border:1px solid var(--line); border-radius:8px; }
+.diagram div { flex:1 1 160px; padding:14px; background:#111720; border:1px solid var(--line); border-radius:6px; }
+.diagram span:not(.diagram-arrow) { display:block; color:var(--secondary); font-size:13px; margin-top:8px; }
+
+figure { margin:28px 0; }
+.figure-scroll { overflow-x:auto; background:white; border-radius:6px; }
+.report .figure-scroll img { display:block; width:680px; min-width:680px; max-width:none; margin:0 auto; padding:20px; }
+.report .figure-scroll.wide img { width:100%; min-width:900px; max-width:1000px; }
+figcaption { color:var(--secondary); font-size:13px; line-height:1.8; margin:12px 0 0; }
+.latex { margin:-12px 0 24px; color:var(--secondary); font-size:13px; }
+.latex summary { cursor:pointer; }
+.latex pre { margin:10px 0; }
+.report .figure-hint { display:none; font-size:12px; margin:0 0 8px; }
+@media(max-width:900px) { .report .figure-hint { display:block; } }
+</style></head>
+<body><a class="skip-link" href="#main">Skip to content</a><div class="page">
+<header class="site-header"><a class="wordmark" href="../" aria-label="Howie Yin, home"><span class="brand-mark" aria-hidden="true"></span>howieyin</a>
+<nav aria-label="Main navigation"><a href="../weekly/">Weekly</a><a href="../foundations/" aria-current="page">Foundations</a><a href="../lab/" >Lab</a><a href="../#about">About</a></nav></header>
+<main id="main" class="report"><p class="eyebrow">FOUNDATIONS / CONTRASTIVE REPRESENTATIONS</p><details class="toc"><summary>Contents</summary><ul><li><a href="#section-01">1｜先看一个例子：没有写着“7”，仍然能产生监督</a></li><li><a href="#section-02">2｜SimCLR 改了什么：把增强、投影头和批内对比串起来</a></li><li><a href="#section-03">3｜NT-Xent：一个正样本，2N−2 个竞争负样本</a></li><li><a href="#section-04">4｜为什么不会只输出一个常数？仍需警惕错误配对</a></li><li><a href="#section-05">5｜实验设计：只给线性探针 200 个标签</a></li><li><a href="#section-06">6｜实测结果：先看下游，再看 loss</a></li><li><a href="#section-07">7｜原论文成绩与工程代价，应怎样读</a></li><li><a href="#section-08">8｜复现与校验：不能靠一个 loss 曲线宣称成功</a></li><li><a href="#section-09">9｜总结与启发</a></li><li><a href="#sources">来源</a></li></ul></details><article><h1>对比学习：没有类别标签，模型怎样学会分辨图像？</h1>
+<p><strong>核心结论：对比学习用“同一图像的两种视图应该相近”构造训练信号，但相近什么、忽略什么，由增强和配对规则共同决定。损失下降并不自动代表类别表征变好；本地 9 次预训练的轻增强组，冻结 64 维编码器后的线性分类准确率为 89.33 ± 0.22%，随机编码器为 87.41 ± 1.86%。</strong></p>
+<p>类型：基础知识 / Paper 解读 / 表征学习实验。发布与实测：2026-12-21。前置：卷积网络、向量相似度、交叉熵。本文解读 Chen、Kornblith、Norouzi、Hinton 的 <em>A Simple Framework for Contrastive Learning of Visual Representations</em>（Google Research，ICML 2020，SimCLR），并运行小型 CPU 教学实验。[1][2] 这里的“无标签”指预训练不读取类别；划分数据、训练线性探针和计算精度仍使用真实标签。</p>
+<h2 id="section-01">1｜先看一个例子：没有写着“7”，仍然能产生监督</h2>
+<p>假设拿到一张手写数字，把它平移一个像素、略微改变亮度，两张视图仍来自同一张原图。训练时无需知道它是 7：原图身份已经告诉我们这两张应该匹配。另一张原图的视图则成为竞争项。这个信号先教模型识别“哪些变化不该改变表示”，而不是直接输出十个数字类别。</p>
+<div class="diagram"><div><strong>原图 x</strong><span>从训练集取一张图；不读取类别 y。</span></div><div><strong>两次随机增强</strong><span>独立生成 t(x)、t′(x)，共享原图身份。</span></div><div><strong>共享编码器 f</strong><span>两条分支共享参数，输出 h。</span></div><div><strong>投影头 g + 对比损失</strong><span>对 z 比相似度；下游用冻结 h 训练分类器。</span></div></div>
+<p>关键问题是增强保不保留任务语义。自然图像的裁剪与颜色扰动可能帮助模型忽略背景和色调；但数字 6 旋转后可能变成 9，横向翻转也不一定保留类别。如果把这些当作正样本，就明确要求模型忽略你希望它保留的信息。增强并非越强越好，需要围绕任务设计。</p>
+<p>在监督学习中，类别标签直接约束“所有 7 靠近类别 7”。实例对比学习只知道“这两张来自同一个实例”。不同原图即使都是 7，也可能被当成负样本。它能学到有用的类别结构，却没有一个保证所有同类自动聚合的规则。</p>
+<h2 id="section-02">2｜SimCLR 改了什么：把增强、投影头和批内对比串起来</h2>
+<p>SimCLR 不是从零发明对比目标。CPC 在 2018 年通过预测潜在表示使用 InfoNCE；SimCLR 把图像表征学习收敛到一个较简单的组合：随机增强、共享编码器、非线性投影头、归一化温度交叉熵，不需要单独维护负样本队列。[1][3]</p>
+<figure><p class="figure-hint">Scroll horizontally to explore the figure →</p><div class="figure-scroll" role="region" tabindex="0" aria-label="Scrollable figure"><img src="../assets/knowledge-2026-12-21/simclr-framework.png" alt="原论文 Figure 2，PDF 第 2 页：两次增强、共享 f 与共享 g。上面的匹配发生在 z；训练完成后下游通常使用 h。原图裁剪保留图注。" loading="lazy"></div><figcaption>原论文 Figure 2，PDF 第 2 页：两次增强、共享 f 与共享 g。上面的匹配发生在 z；训练完成后下游通常使用 h。原图裁剪保留图注。 <a href="../assets/knowledge-2026-12-21/simclr-framework.png" target="_blank" rel="noopener">Full-size figure ↗</a></figcaption></figure>
+<p>记 h=f(t(x))，z=g(h)。原论文编码器是 ResNet，投影头是小型 MLP。对比目标只作用在 z，但梯度经过 g 回到 f。投影头的作用不是生成类别概率，而是给预训练目标一个单独的空间，让 h 不必完全丢掉增强相关的信息。</p>
+<div class="formula" role="math">h = fθ(t(x))；z = gφ(h)；q = z / ‖z‖₂</div><details class="latex"><summary>LaTeX source</summary><pre><code>h=f_\theta(t(x)),\qquad z=g_\phi(h),\qquad q=\frac{z}{\|z\|_2}</code></pre></details>
+<p>θ、φ 分别是编码器和投影头权重；t 是随机增强；h 是供下游使用的表示，z 是投影；q 是单位长度向量。归一化后，点积代表余弦相似度，避免只靠放大向量范数降低损失。代码对零范数使用框架的 epsilon 保护，不能把理论的非零向量条件忽略。</p>
+<p>作者的 ImageNet 实验表明，非线性投影头比不加投影头更有效，而且投影前 h 的线性探针通常优于投影后 z。解释是 g 可以为对比任务丢弃部分增强信息，而 h 留下更多下游所需内容。这是论文条件下的实测结论，不代表任何数据集上 h 必定更好。</p>
+<figure><p class="figure-hint">Scroll horizontally to explore the figure →</p><div class="figure-scroll" role="region" tabindex="0" aria-label="Scrollable figure"><img src="../assets/knowledge-2026-12-21/simclr-projection.png" alt="原论文 Figure 8，PDF 第 6 页：投影维数和投影形式的消融；h 是投影前 2048 维表示。此图是 ImageNet 结果，不是下文的 64/32 维 digits 实验。" loading="lazy"></div><figcaption>原论文 Figure 8，PDF 第 6 页：投影维数和投影形式的消融；h 是投影前 2048 维表示。此图是 ImageNet 结果，不是下文的 64/32 维 digits 实验。 <a href="../assets/knowledge-2026-12-21/simclr-projection.png" target="_blank" rel="noopener">Full-size figure ↗</a></figcaption></figure>
+<h2 id="section-03">3｜NT-Xent：一个正样本，2N−2 个竞争负样本</h2>
+<p>一个批次有 N 张原图，每张产生两种视图，总共 2N 个锚点。对锚点 i，j 是同一原图的另一视图。定义：</p>
+<div class="formula" role="math">sᵢₖ = qᵢᵀqₖ；ℓ(i,j) = −log[exp(sᵢⱼ/τ) / Σₖ≠ᵢ exp(sᵢₖ/τ)]</div><details class="latex"><summary>LaTeX source</summary><pre><code>s_{ik}=q_i^\top q_k,\qquad \ell(i,j)=-\log\frac{\exp(s_{ij}/\tau)}{\sum_{k=1}^{2N}\mathbf{1}_{k\ne i}\exp(s_{ik}/\tau)}</code></pre></details>
+<p>s 是余弦相似度；τ&gt;0 是温度；分母遍历同一批的 2N−1 个候选，<strong>包含正样本 j、排除自身 i</strong>。剩余 2N−2 个是负样本。温度变小会放大分数差，让高相似竞争项更强地影响梯度；它不是一个可无代价无限调小的精度开关。</p>
+<div class="formula" role="math">L = (1 / 2N) Σᵣ₌₁…N [ℓ(2r−1,2r) + ℓ(2r,2r−1)]</div><details class="latex"><summary>LaTeX source</summary><pre><code>\mathcal{L}=\frac{1}{2N}\sum_{r=1}^{N}\left[\ell(2r-1,2r)+\ell(2r,2r-1)\right]</code></pre></details>
+<p>原论文把视图交错存放。本实验按“所有 view1、所有 view2”存放，目标索引变成 <code>(i+N) % (2N)</code>，数学目标相同。两个方向都参与平均：A 找 B、B 找 A。官方 TensorFlow 目标代码返回两分支损失之和的批均值，数值上是本文 2N 锚点平均的两倍；比较绝对 loss 或复用学习率时要核对这个缩放。[2]</p>
+<figure><p class="figure-hint">Scroll horizontally to explore the figure →</p><div class="figure-scroll" role="region" tabindex="0" aria-label="Scrollable figure"><img src="../assets/knowledge-2026-12-21/simclr-algorithm.png" alt="原论文 Algorithm 1，PDF 第 3 页：正样本索引、排除自身的分母、双向平均与丢弃投影头均可在原算法中核对。" loading="lazy"></div><figcaption>原论文 Algorithm 1，PDF 第 3 页：正样本索引、排除自身的分母、双向平均与丢弃投影头均可在原算法中核对。 <a href="../assets/knowledge-2026-12-21/simclr-algorithm.png" target="_blank" rel="noopener">Full-size figure ↗</a></figcaption></figure>
+<p>举一个手算例子。N=2，锚点与正样本的相似度为 0.9，与两个负样本分别为 0.2、0.1，τ=0.2。三个 logits 为 4.5、1、0.5，正样本概率约 0.954，损失约 0.047。把自身相似度 1 错放进分母，会引入 logit=5 的额外强竞争项；把正样本排除，则概率比值不再是标准交叉熵。两者都改变目标。</p>
+<p>更深的一点来自梯度：</p>
+<div class="formula" role="math">∂ℓ / ∂sᵢₖ = [pᵢₖ − 1(k=j)] / τ，k≠i</div><details class="latex"><summary>LaTeX source</summary><pre><code>\frac{\partial\ell(i,j)}{\partial s_{ik}}=\frac{p_{ik}-\mathbf{1}_{k=j}}{\tau},\qquad k\ne i</code></pre></details>
+<p>p 是分母上的 softmax 概率。正样本希望相似度提高；负样本的力随 p 增大。与“所有负样本等权拉远”不同，已经很相似的负样本会占更大权重。这个公式是对相似度的局部导数，实际参数梯度还要经过归一化和编码器。</p>
+<h2 id="section-04">4｜为什么不会只输出一个常数？仍需警惕错误配对</h2>
+<p>如果所有 q 完全相同，每个候选的相似度都相同，正样本概率为 1/(2N−1)，损失为 log(2N−1)。在完整 batch 的 N=128 下约为 5.541。这说明常量表示无法把正样本排在竞争项之前；但对称的完全坍塌点也可能出现零梯度，不能据此声称目标从任意初始化都绝不坍塌。</p>
+<p>Wang 与 Isola 用 alignment 和 uniformity 分析对比表征：同图视图应对齐，同时在单位球面上保持分散。[4] 本文只测对齐距离、特征方差与有效秩，它们不是论文 uniformity 目标的完全替代，更不是分类准确率。</p>
+<p>错误配对会把“不同原图要接近”的信号和批内排斥混在一起。因此本地设置一个故意错配组：第二分支在每个 batch 内循环错位一张，仍使用相同增强，且不借助类别挑选配对。它是配对规则的负对照，不是某个正式训练方法。错配偶尔仍碰到同类，因此也不能理解成每个正对都类别不同。</p>
+<p>不同原图同类的负样本同样是真实问题。本实验固定诊断 batch 中，排除自身和正对之后，同类负样本比例为 <strong>10.46%</strong>。这个标签统计仅在训练后用于解释，不会反馈给损失。它揭示实例目标与类别目标之间存在差别；不是每个这样的负样本都必然伤害下游。</p>
+<h2 id="section-05">5｜实验设计：只给线性探针 200 个标签</h2>
+<figure><p class="figure-hint">Scroll horizontally to explore the figure →</p><div class="figure-scroll wide" role="region" tabindex="0" aria-label="Scrollable figure"><img src="../assets/knowledge-2026-12-21/simclr-data.png" alt="实际使用的 sklearn digits 原图示例，8×8 灰度图。类别只用于展示、固定分层划分和评估。" loading="lazy"></div><figcaption>实际使用的 sklearn digits 原图示例，8×8 灰度图。类别只用于展示、固定分层划分和评估。 <a href="../assets/knowledge-2026-12-21/simclr-data.png" target="_blank" rel="noopener">Full-size figure ↗</a></figcaption></figure>
+<p>数据共 1797 张，像素值由 0…16 除以 16，放在 16×16 零画布中心。固定划分种子 20261221，训练 1347、测试 450；训练集中每类固定抽取 20 张，共 200 张用于所有线性探针。预训练只看训练图像，不读标签，也不看测试图像。测试标签仅用于最后计分。</p>
+<div class="table-scroll" role="region" aria-label="Scrollable data table" tabindex="0"><table><thead><tr><th>项目</th><th>固定设置</th></tr></thead><tbody><tr><td>编码器</td><td>Conv3×3(1→16, stride2) → ReLU → Conv3×3(16→32, stride2) → ReLU → Flatten → Linear(512→64)</td></tr><tr><td>投影头</td><td>Linear(64→64) → ReLU → Linear(64→32)；编码器 37,632、投影头 6,240 参数</td></tr><tr><td>训练</td><td>3 个种子 7/19/31 × 同图不增强、同图轻增强、错配，共 9 次；每次 100 epoch，Adam lr=0.001，τ=0.2，batch128，保留最后 67 张</td></tr><tr><td>轻增强</td><td>独立整数 dx/dy ∈ {−1,0,1}、亮度乘子 Uniform[0.8,1.2]、截断到 [0,1]；中心数字不裁掉，不做翻转</td></tr><tr><td>控制变量</td><td>同种子共享初始权重、原图顺序；错配组复用轻增强，仅将第二分支循环错位；无 BatchNorm / dropout</td></tr><tr><td>探针</td><td>冻结表示，StandardScaler 只在 200 张有标签训练图上拟合；LogisticRegression(C=1,max_iter=2000)，h 与归一化 z 分别测</td></tr><tr><td>基线</td><td>同初始权重的随机编码器 3 次；原始 64 像素线性分类器 1 次；所有探针标签预算相同</td></tr><tr><td>环境</td><td>macOS CPU，Python 3.12.2，PyTorch 2.13.0，NumPy 2.4.6；单线程，确定性算法</td></tr></tbody></table></div>
+<p>这是受 SimCLR 启发的教学实现，与论文的 ResNet、ImageNet、随机裁剪和颜色抖动、LARS、大 batch 训练有明显差异。小图像和小样本上随机卷积特征本来就可能很好用；我们保留这个强基线，而不把一切提高都归于自监督。</p>
+<h2 id="section-06">6｜实测结果：先看下游，再看 loss</h2>
+<p>表中是 3 个种子的均值 ± 样本标准差；原始像素只有一组固定结果。最后一列依次列出种子 7/19/31 的正确数，分母均为 450。未做置信区间或显著性检验。</p>
+<div class="table-scroll" role="region" aria-label="Scrollable data table" tabindex="0"><table><thead><tr><th>预训练</th><th>表示</th><th>Accuracy</th><th>Macro Precision</th><th>Macro Recall</th><th>Macro F1</th><th>逐次正确数</th></tr></thead><tbody><tr><td>随机初始化</td><td>h</td><td>87.41 ± 1.86%</td><td>87.57 ± 1.92%</td><td>87.34 ± 1.90%</td><td>87.17 ± 1.96%</td><td>388 / 403 / 389 / 450</td></tr><tr><td>随机初始化</td><td>z</td><td>79.19 ± 2.19%</td><td>79.52 ± 2.45%</td><td>79.15 ± 2.18%</td><td>78.95 ± 2.17%</td><td>363 / 345 / 361 / 450</td></tr><tr><td>同图不增强</td><td>h</td><td>84.15 ± 1.80%</td><td>84.81 ± 1.61%</td><td>84.08 ± 1.75%</td><td>83.94 ± 1.71%</td><td>370 / 380 / 386 / 450</td></tr><tr><td>同图不增强</td><td>z</td><td>61.70 ± 1.73%</td><td>62.16 ± 1.72%</td><td>61.65 ± 1.71%</td><td>61.53 ± 1.64%</td><td>284 / 280 / 269 / 450</td></tr><tr><td>同图轻增强</td><td>h</td><td>89.33 ± 0.22%</td><td>89.55 ± 0.16%</td><td>89.30 ± 0.22%</td><td>89.29 ± 0.17%</td><td>402 / 403 / 401 / 450</td></tr><tr><td>同图轻增强</td><td>z</td><td>83.19 ± 1.61%</td><td>83.71 ± 1.84%</td><td>83.09 ± 1.58%</td><td>83.05 ± 1.67%</td><td>366 / 378 / 379 / 450</td></tr><tr><td>故意错配</td><td>h</td><td>85.19 ± 0.78%</td><td>85.10 ± 0.79%</td><td>85.11 ± 0.77%</td><td>84.90 ± 0.76%</td><td>383 / 387 / 380 / 450</td></tr><tr><td>故意错配</td><td>z</td><td>77.85 ± 3.83%</td><td>77.65 ± 3.79%</td><td>77.77 ± 3.79%</td><td>77.41 ± 4.01%</td><td>338 / 343 / 370 / 450</td></tr><tr><td>原始像素</td><td>64D</td><td>91.78%</td><td>91.87%</td><td>91.72%</td><td>91.68%</td><td>413 / 450</td></tr></tbody></table></div>
+<figure><p class="figure-hint">Scroll horizontally to explore the figure →</p><div class="figure-scroll wide" role="region" tabindex="0" aria-label="Scrollable figure"><img src="../assets/knowledge-2026-12-21/simclr-probes.svg" alt="真实线性探针结果。黑点是各次运行，虚线是同标签预算的原始像素基线；左图 h 64D、右图 z 32D。" loading="lazy"></div><figcaption>真实线性探针结果。黑点是各次运行，虚线是同标签预算的原始像素基线；左图 h 64D、右图 z 32D。 <a href="../assets/knowledge-2026-12-21/simclr-probes.svg" target="_blank" rel="noopener">Full-size figure ↗</a></figcaption></figure>
+<p>轻增强 h 相对随机 h 的平均差为 <strong>+1.93 个百分点</strong>；相对不增强 h 为 <strong>+5.19 个百分点</strong>；错配 h 为 <strong>85.19%</strong>。这些比较严格限于同一固定划分、200 标签、这个编码器和三个种子。没有证明 ImageNet 上的收益幅度，也没有额外调参去保证预期排名。</p>
+<p>最该留意的是：不增强组把实例对比 loss 降得很低，下游 h 却弱于随机基线；轻增强只带来小幅平均提高，三个种子的范围仍可能相交。错配组的 z 明显缺少分散性，但 h 仍保留一定可分类信息。投影空间的退化不能直接等同于整个编码器完全失效，也不能把这里的小样本提升写成已经证明的普遍收益。</p>
+<p>轻增强组 h 与 z 的平均精度差为 <strong>+6.15 个百分点</strong>。这里它们分别为 64D 和 32D，同时包含投影与维数差异，不能把差值完全归因于“投影头丢信息”。原论文 Figure 8 对比的是投影头设计与输出维数，探针使用同样的 2048 维 h；第 4.2 节文字另行报告 h 与 z 的对比，条件不能混同。</p>
+<figure><p class="figure-hint">Scroll horizontally to explore the figure →</p><div class="figure-scroll wide" role="region" tabindex="0" aria-label="Scrollable figure"><img src="../assets/knowledge-2026-12-21/simclr-diagnostics.svg" alt="左：实际训练 loss，阴影覆盖三个种子的最小/最大值。右：所有模型在独立轻增强诊断视图上的对齐与分散程度，避免用不增强的重复视图人为得到零距离。" loading="lazy"></div><figcaption>左：实际训练 loss，阴影覆盖三个种子的最小/最大值。右：所有模型在独立轻增强诊断视图上的对齐与分散程度，避免用不增强的重复视图人为得到零距离。 <a href="../assets/knowledge-2026-12-21/simclr-diagnostics.svg" target="_blank" rel="noopener">Full-size figure ↗</a></figcaption></figure>
+<div class="table-scroll" role="region" aria-label="Scrollable data table" tabindex="0"><table><thead><tr><th>模型</th><th>正对余弦相似度</th><th>对齐平方距离</th><th>特征方差之和</th><th>有效秩</th></tr></thead><tbody><tr><td>随机初始化</td><td>1.00 ± 0.00</td><td>0.003384 ± 0.002045</td><td>0.002066 ± 0.001187</td><td>8.46 ± 2.02</td></tr><tr><td>同图不增强</td><td>0.24 ± 0.01</td><td>1.519103 ± 0.028803</td><td>0.927852 ± 0.011943</td><td>22.77 ± 0.90</td></tr><tr><td>同图轻增强</td><td>0.95 ± 0.00</td><td>0.100377 ± 0.008320</td><td>0.981517 ± 0.004012</td><td>16.63 ± 0.91</td></tr><tr><td>故意错配</td><td>1.00 ± 0.00</td><td>0.000185 ± 0.000129</td><td>0.000105 ± 0.000069</td><td>3.21 ± 1.79</td></tr></tbody></table></div>
+<p>有效秩按中心化投影特征的奇异值平方归一成权重 w，再计算 exp(−Σw log w)。整体缩小的特征仍可能保留相对方向，探针的逐维标准化也会影响可分性，所以“方差小”不足以独立判定下游失效。训练目标也不完全相同，不能仅以不同组的绝对 loss 排优劣。</p>
+<h3>逐类对照：分类错误到底去了哪里？</h3>
+<figure><p class="figure-hint">Scroll horizontally to explore the figure →</p><div class="figure-scroll wide" role="region" tabindex="0" aria-label="Scrollable figure"><img src="../assets/knowledge-2026-12-21/simclr-confusions.svg" alt="种子 7 的轻增强与错配 h 混淆矩阵，行为真实类别、列为预测类别。图下给出同一预测的 one-vs-rest 统计。" loading="lazy"></div><figcaption>种子 7 的轻增强与错配 h 混淆矩阵，行为真实类别、列为预测类别。图下给出同一预测的 one-vs-rest 统计。 <a href="../assets/knowledge-2026-12-21/simclr-confusions.svg" target="_blank" rel="noopener">Full-size figure ↗</a></figcaption></figure>
+<div class="table-scroll" role="region" aria-label="Scrollable data table" tabindex="0"><table><thead><tr><th>模型</th><th>类</th><th>TP</th><th>FP</th><th>TN</th><th>FN</th><th>OvR Accuracy</th><th>Precision</th><th>Recall</th><th>F1</th></tr></thead><tbody><tr><td>同图轻增强</td><td>0</td><td>45</td><td>1</td><td>404</td><td>0</td><td>99.78%</td><td>97.83%</td><td>100.00%</td><td>98.90%</td></tr><tr><td>同图轻增强</td><td>1</td><td>36</td><td>10</td><td>394</td><td>10</td><td>95.56%</td><td>78.26%</td><td>78.26%</td><td>78.26%</td></tr><tr><td>同图轻增强</td><td>2</td><td>39</td><td>3</td><td>403</td><td>5</td><td>98.22%</td><td>92.86%</td><td>88.64%</td><td>90.70%</td></tr><tr><td>同图轻增强</td><td>3</td><td>40</td><td>8</td><td>396</td><td>6</td><td>96.89%</td><td>83.33%</td><td>86.96%</td><td>85.11%</td></tr><tr><td>同图轻增强</td><td>4</td><td>41</td><td>3</td><td>402</td><td>4</td><td>98.44%</td><td>93.18%</td><td>91.11%</td><td>92.13%</td></tr><tr><td>同图轻增强</td><td>5</td><td>44</td><td>5</td><td>399</td><td>2</td><td>98.44%</td><td>89.80%</td><td>95.65%</td><td>92.63%</td></tr><tr><td>同图轻增强</td><td>6</td><td>43</td><td>3</td><td>402</td><td>2</td><td>98.89%</td><td>93.48%</td><td>95.56%</td><td>94.51%</td></tr><tr><td>同图轻增强</td><td>7</td><td>44</td><td>4</td><td>401</td><td>1</td><td>98.89%</td><td>91.67%</td><td>97.78%</td><td>94.62%</td></tr><tr><td>同图轻增强</td><td>8</td><td>33</td><td>3</td><td>404</td><td>10</td><td>97.11%</td><td>91.67%</td><td>76.74%</td><td>83.54%</td></tr><tr><td>同图轻增强</td><td>9</td><td>37</td><td>8</td><td>397</td><td>8</td><td>96.44%</td><td>82.22%</td><td>82.22%</td><td>82.22%</td></tr><tr><td>故意错配</td><td>0</td><td>44</td><td>3</td><td>402</td><td>1</td><td>99.11%</td><td>93.62%</td><td>97.78%</td><td>95.65%</td></tr><tr><td>故意错配</td><td>1</td><td>34</td><td>11</td><td>393</td><td>12</td><td>94.89%</td><td>75.56%</td><td>73.91%</td><td>74.73%</td></tr><tr><td>故意错配</td><td>2</td><td>41</td><td>5</td><td>401</td><td>3</td><td>98.22%</td><td>89.13%</td><td>93.18%</td><td>91.11%</td></tr><tr><td>故意错配</td><td>3</td><td>36</td><td>10</td><td>394</td><td>10</td><td>95.56%</td><td>78.26%</td><td>78.26%</td><td>78.26%</td></tr><tr><td>故意错配</td><td>4</td><td>43</td><td>5</td><td>400</td><td>2</td><td>98.44%</td><td>89.58%</td><td>95.56%</td><td>92.47%</td></tr><tr><td>故意错配</td><td>5</td><td>39</td><td>8</td><td>396</td><td>7</td><td>96.67%</td><td>82.98%</td><td>84.78%</td><td>83.87%</td></tr><tr><td>故意错配</td><td>6</td><td>43</td><td>4</td><td>401</td><td>2</td><td>98.67%</td><td>91.49%</td><td>95.56%</td><td>93.48%</td></tr><tr><td>故意错配</td><td>7</td><td>44</td><td>8</td><td>397</td><td>1</td><td>98.00%</td><td>84.62%</td><td>97.78%</td><td>90.72%</td></tr><tr><td>故意错配</td><td>8</td><td>24</td><td>6</td><td>401</td><td>19</td><td>94.44%</td><td>80.00%</td><td>55.81%</td><td>65.75%</td></tr><tr><td>故意错配</td><td>9</td><td>35</td><td>7</td><td>398</td><td>10</td><td>96.22%</td><td>83.33%</td><td>77.78%</td><td>80.46%</td></tr></tbody></table></div>
+<p>每类按“该数字 vs 其余数字”定义 TP/FP/TN/FN；每类 TP+FP+TN+FN=450。OvR Accuracy=(TP+TN)/450，受大量其它类别 TN 影响，不能代替上表的十分类 accuracy。Macro 指先算各类指标再取平均，不把十类 TN 重复累加成一个“总体准确率”。所有 25 组探针的逐类明细在 <a href="../assets/knowledge-2026-12-21/simclr-per-class.csv">完整 CSV</a>，整体明细在 <a href="../assets/knowledge-2026-12-21/simclr-metrics.csv">metrics CSV</a>。</p>
+<h2 id="section-07">7｜原论文成绩与工程代价，应怎样读</h2>
+<p>原论文 Table 6 的 ImageNet 线性评价中，ResNet-50 1× 是 69.3% top-1；76.5% 对应 4× 宽、约 375M 参数、1000 epoch 的训练，并非普通小型 ResNet-50 的默认成绩。[1] 官方仓库某些 1000 epoch 检查点列表为 69.1%，也应当按各自记录区分，而不是和论文 69.3% 当成同一次测量。[2]</p>
+<p>这类精度衡量的是学好的表征搭配有监督线性分类器；“预训练不需要标签”并不消除评价和实际下游适配的标签成本。原论文还发现更大的 batch、更长的训练、增强组合等会影响结果，收益不是免费增加一个 loss。</p>
+<div class="formula" role="math">相似度计算 O((2N)²d)；矩阵存储 O((2N)²)；编码器前后向另计</div><details class="latex"><summary>LaTeX source</summary><pre><code>T_{\mathrm{similarity}}=O((2N)^2d),\qquad M_{\mathrm{logits}}=O((2N)^2)</code></pre></details>
+<p>d 是投影维数，N 是原图批量。N=128 时 256×256 FP32 logits 约 256 KiB；N=4096 时 8192×8192 单矩阵约 256 MiB，尚未计梯度、副本、编码器激活与优化器状态。扩大 batch 带来更多竞争项，也带来平方级矩阵和两次视图编码成本。</p>
+<p>多卡训练常把投影表示跨卡聚合，扩大有效负样本池；通信、梯度和批量定义要一起核对。端侧部署通常只保留编码器与下游头，训练时的投影头、成对图像和全批相似度矩阵可以移除。预训练成本与部署成本应分开看。本实验未测 GPU/NPU 速度、功耗或量化，不给出端侧延迟承诺。</p>
+<p>SimCLR 是视觉表征预训练，不是自回归解码算子，因此没有直接的 Prefill/Decode 加速结论。后续视觉语言对比方法还需处理文本与图像的跨模态配对；它们的正样本来自匹配图文，而非直接照搬“同图两次增强”。</p>
+<h2 id="section-08">8｜复现与校验：不能靠一个 loss 曲线宣称成功</h2>
+<p><a href="../assets/knowledge-2026-12-21/simclr-reproduce.zip">下载完整离线复现包</a>，包含原始 digits、固定划分、200 标签索引、脚本、权重、h/z、逐张预测与概率、指标和哈希。依赖安装后运行不需要联网。包内 README 记录精确环境和参数；耗时只反映本机 CPU 全训练循环，复现比较排除机器相关耗时。</p>
+<pre><code>python -m pip install -r requirements.txt
+python check_numerics.py
+python run_experiments.py --track simclr --output results --epochs 100
+python audit_results.py --track simclr --output results
+</code></pre>
+<p>校验先独立用 float64 循环计算 NT-Xent，与向量化交叉熵比对；检查梯度有限、成对样本重排不改变目标、常量表示得到 log(2N−1)，并注入“包含自身”“排除正样本”两种错误确认能检出。结果审计再从保存的逐图预测重算混淆矩阵和全部指标。发布用的离线包还经过干净解压后的完整重跑。</p>
+<h2 id="section-09">9｜总结与启发</h2>
+<p>对比学习最值得记住的不是“无标签也能分类”，而是训练信号的来源发生了变化：用原图身份和增强定义匹配，学习可转用的表征。先问正样本是否可靠、增强是否保留任务语义，再问编码器有没有学到下游有用信息。</p>
+<p>工程上要把三件事分开检查：目标实现是否正确，表征是否保持区分，以及同标签预算下是否真的改善下游。投影头给训练目标留出空间；批内竞争提供区分压力，也引入同类负样本和大 batch 成本。本次结果只是一个透明、可复现的小样本实验，最有价值的是对照方法与数据边界。</p>
+<p>相关知识：<a href="knowledge-distillation.html">知识蒸馏</a>讨论如何使用教师分布提供监督，<a href="anti-aliasing-shifts.html">抗混叠下采样</a>讨论模型对平移为何敏感。两者分别连接监督信号和增强不变性，但本篇的核心是实例配对与表征学习。</p>
+<h2 id="sources">来源</h2>
+<ol>
+<li>Chen et al. <em>A Simple Framework for Contrastive Learning of Visual Representations</em>, ICML 2020. <a href="https://proceedings.mlr.press/v119/chen20j.html">PMLR 原文与 PDF</a>。本文读取方法、Algorithm 1、增强/投影消融、Table 6；原图来自该 PDF。</li>
+<li>官方代码 <a href="https://github.com/google-research/simclr">google-research/simclr</a>；<a href="https://github.com/google-research/simclr/blob/master/tf2/objective.py">TF2 objective.py</a>。本文是独立 PyTorch 教学实现，未声称复跑官方 ImageNet 训练。</li>
+<li>van den Oord, Li, Vinyals. <em>Representation Learning with Contrastive Predictive Coding</em>, 2018. <a href="https://arxiv.org/abs/1807.03748">arXiv:1807.03748</a>。</li>
+<li>Wang, Isola. <em>Understanding Contrastive Representation Learning through Alignment and Uniformity on the Hypersphere</em>, ICML 2020. <a href="https://proceedings.mlr.press/v119/wang20k.html">PMLR</a>。分析与有限样本分类收益区分。</li>
+<li><a href="https://scikit-learn.org/stable/modules/generated/sklearn.datasets.load_digits.html">sklearn digits 数据说明</a>。本文全部实测数据、预测与训练权重见离线包。</li>
+</ol></article></main>
+<footer class="site-footer"><span>© 2026 Howie Yin</span><div class="footer-links"><a href="./">Back to archive ←</a><a href="../">Home ←</a></div></footer>
+</div></body></html>

@@ -97,6 +97,13 @@
       "readLabel": "Read the article",
       "articles": [
         {
+          "title": "对比学习：没有类别标签，模型怎样学会分辨图像？",
+          "path": "foundations/simclr-positive-pairs.html",
+          "date": "2026-12-21",
+          "description": "SimCLR positive pairs, NT-Xent and projection heads, with nine real-digits pretraining runs, 200-label frozen probes and full classification metrics.",
+          "topic": "CV & representation learning"
+        },
+        {
           "title": "抗混叠下采样：图片只挪一像素，CNN 为什么会换答案？",
           "path": "foundations/anti-aliasing-shifts.html",
           "date": "2026-12-15",
@@ -165,6 +172,13 @@
       "emptyText": "No experiments yet.",
       "readLabel": "Explore the experiment",
       "articles": [
+        {
+          "title": "没有预训练，只看一张残图：随机网络能补回缺失像素吗？",
+          "path": "lab/deep-image-prior-inpainting.html",
+          "date": "2026-12-21",
+          "description": "Per-image optimization without dataset pretraining: twelve real-photo inpainting fits, learning-rate failures, missing-region PSNR and interpolation baselines.",
+          "topic": "Image restoration & inverse problems"
+        },
         {
           "title": "数字没变，只换角落：模型为什么从 100% 准确跌到 0%？",
           "path": "lab/shortcut-corner-cue.html",
