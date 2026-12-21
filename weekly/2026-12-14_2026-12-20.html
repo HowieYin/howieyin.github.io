@@ -564,9 +564,9 @@
 <thead>
 <tr>
 <th>拓扑 / GPU 数 / 并发</th>
-<th style="text-align: right;">用户输出 Token/s</th>
+<th style="text-align: right;">P90 用户输出 Token/s</th>
 <th style="text-align: right;">输出 Token/s/GPU</th>
-<th style="text-align: right;">总 Token/s，含缓存输入</th>
+<th style="text-align: right;">总 Token/s/GPU，含缓存输入</th>
 </tr>
 </thead>
 <tbody>
@@ -590,7 +590,7 @@
 </tr>
 </tbody>
 </table></div>
-<p>按 GPU $1.5/小时，三个配置分别为约 63.08M、38.01M、5.74M <strong>总 Token/$，包含缓存输入</strong>。同 interaction 插值对照收益约 21.9%～48.4%，不是与任意线上入口比较。</p>
+<p>按 GPU $1.5/小时，三个配置分别为约 63.08M、38.01M、5.74M <strong>总 Token/$，包含缓存输入</strong>。换算公式为 <code>总 Token/s/GPU × 3600 ÷ 1.5</code>，例如 <code>26283 × 3600 ÷ 1.5 ≈ 63.08M Token/$</code>。表中 26,283 是每 GPU 总吞吐，不能解释为集群总量；P90 用户出字速度也不能乘并发得到集群吞吐。同 interaction 插值对照收益约 21.9%～48.4%，不是与任意线上入口比较。</p>
 <p>c8 的 P90 TTFT 为 27.6 s；单请求 c1 为 1.81 s，负载不同。低负载 DCP1→8 时 ITL 3.20→2.93 ms，但 TTFT 1.96→2.41 s。吞吐使用合成接受长度 K7=3.96 / K4=3.36；真实权重 GSM8K 1,319 题的 97.88%～98.33% 是另一组精度实验。</p>
 <p><strong>为什么值得关注</strong></p>
 <p>它给出 PD 拓扑、缓存和成本的一起比较，能帮助判断吞吐提升是否值得增加最小部署规模。</p>
