@@ -1,0 +1,1182 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0c1016">
+<meta name="color-scheme" content="dark">
+<meta name="description" content="2026-12-14至2026-12-20 AI情报：Gemini Helium、DeepSeek 1214、Glimmer、实时多模态、Skydive、Atlas与MI355X推理、视觉与RL论文及存储财报。">
+<title>AI 情报｜2026-12-14 ～ 2026-12-20 — Howie Yin</title>
+<link rel="canonical" href="https://howieyin.github.io/weekly/2026-12-14_2026-12-20.html">
+<link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../styles.css?v=3">
+<link rel="stylesheet" href="../assets/article-navigation.css">
+<script src="../assets/article-navigation.js" defer></script>
+<style>
+.report { padding: 48px 0; font-size: 16px; line-height: 1.9; overflow-wrap: anywhere; }
+.report h1 { font-size: clamp(28px, 4vw, 42px); letter-spacing: -.6px; line-height: 1.4; margin-bottom: 28px; }
+.report h2 { margin: 52px 0 20px; padding-top: 24px; border-top: 1px solid var(--line); font-size: 25px; }
+.report h3 { font-size: 20px; margin: 28px 0 14px; }
+.report p, .report li { color: var(--secondary); }
+.report strong { color: var(--text); }
+.report a { color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
+.report li { margin: 9px 0; }
+.report code { font-family: var(--mono); font-size: .85em; }
+.report pre { overflow-x: auto; padding: 20px; background: #111720; border: 1px solid var(--line); border-radius: 8px; }
+.report img { display: block; max-width: 100%; height: auto; background: white; padding: 16px; border-radius: 6px; margin: 24px auto; width: 680px; }
+.report .table-scroll { overflow-x: auto; margin: 24px 0; border: 1px solid var(--line); border-radius: 6px; }
+.report table { border-collapse: collapse; width: 100%; min-width: 580px; font-size: 14px; }
+.report th, .report td { border-bottom: 1px solid var(--line); padding: 12px; text-align: left; vertical-align: top; }
+.report th { color: var(--text); background: #111720; }
+.report td { color: var(--secondary); }
+.report .toc { padding: 24px; border: 1px solid var(--line); border-radius: 8px; margin: 32px 0; }
+.report .toc ul { padding-left: 22px; }
+@media(max-width:640px) { .report { font-size: 15px; padding: 32px 0; } .report h2 { font-size: 22px; } .report img { padding: 8px; } }
+</style>
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to content</a>
+<div class="page">
+<header class="site-header">
+<a class="wordmark" href="../" aria-label="Howie Yin, home"><span class="brand-mark" aria-hidden="true"></span>howieyin</a>
+<nav aria-label="Main navigation"><a href="./" aria-current="page">Weekly</a><a href="../foundations/">Foundations</a><a href="../lab/">Lab</a><a href="../#about">About</a></nav>
+</header>
+<main id="main" class="report">
+<p class="eyebrow">AI INTELLIGENCE / 2026-12-14 — 2026-12-20</p>
+<details class="toc"><summary>Contents</summary><ul><li><a href="#_1">本期摘要</a></li><li><a href="#01google-gemini-helium">01｜Google Gemini Helium：降低完成任务的推理与交互成本</a></li><li><a href="#02deepseek-v41-flash-1214">02｜DeepSeek V4.1-Flash-1214：并行工具与编码协议一起更新</a></li><li><a href="#03mistral-nemochonk">03｜Mistral NemoChonk：混合架构、低位权重与许可边界</a></li><li><a href="#04meta-muse-glimmer-1524-gib">04｜Meta Muse Glimmer 1.5：24 GiB 部署需要把缓冲也算进去</a></li><li><a href="#05nvidia-nemotron-cascade-3-agent">05｜NVIDIA Nemotron Cascade 3：在多任务环境中强化 Agent</a></li><li><a href="#06gemini-decision-2-nemotron-decision-forward">06｜Gemini Decision 2 / Nemotron Decision：用一次 Forward 回答多个判断</a></li><li><a href="#07openai-gpt-live-12">07｜OpenAI GPT Live 1.2：原生听说看与必要时后台委托</a></li><li><a href="#08google-gemini-live-duplex-1">08｜Google Gemini Live / Duplex 1：产品覆盖与协议升级分开看</a></li><li><a href="#09thinking-machines-inkling-interaction">09｜Thinking Machines Inkling Interaction：主会话继续，后台推理并行</a></li><li><a href="#10fish-realtime1-mini-thinker-tts">10｜Fish Realtime1 Mini：开放 Thinker 与轮次检测，尚需补齐 TTS</a></li><li><a href="#11meta-muse-image-2-video-2">11｜Meta Muse Image 2 / Video 2：生成之后还能持续编辑</a></li><li><a href="#12google-lyria-4">12｜Google Lyria 4：先组织音乐结构，再生成与分轨编辑</a></li><li><a href="#13physical-intelligence-1">13｜Physical Intelligence π1：动作原生预训练与长流程机器人</a></li><li><a href="#14openai-skydive-windows">14｜OpenAI Skydive：连续桌面协作，并于本周开放 Windows</a></li><li><a href="#15google-gemini-agent">15｜Google Gemini Agent：会话内安排后台应用任务</a></li><li><a href="#16hf-qwen4-harness-adapter-token">16｜HF Qwen4 Harness Adapter：减少 Token，但统计证据仍有限</a></li><li><a href="#17diffusersjs">17｜Diffusers.js：浏览器原生权重推理，仍是早期预览</a></li><li><a href="#18atlas-950-deepseek-decode">18｜Atlas 950 / DeepSeek：高吞吐结果属于稳态 Decode 实验</a></li><li><a href="#19kimi-mi355x-pd">19｜Kimi / MI355X：多节点 PD 收益依赖主机状态缓存</a></li><li><a href="#20vllm-ascend-eplb">20｜vLLM-Ascend EPLB：迁移专家时保留图地址与数据格式</a></li><li><a href="#21radeon-attentionkv-heads-gpu">21｜Radeon Attention：KV heads 少也可能把 GPU 饿住</a></li><li><a href="#22amd-hyperloomagent">22｜AMD HyperLoom：Agent 优化需要在独立环境复验</a></li><li><a href="#23mi355x-trace-allreduce">23｜MI355X trace 复盘：AllReduce 等待不等于网络带宽瓶颈</a></li><li><a href="#24-gpu-npu-mismatch">24｜跨 GPU / NPU 零 mismatch：可验证短实验，尚有明显开销</a></li><li><a href="#25vllm-gr-onetrans-gpu">25｜vLLM-GR / OneTrans：缓存归属是副本软亲和，不是固定 GPU</a></li><li><a href="#26pytorch-cuda-graph-profiling-kernel">26｜PyTorch CUDA Graph profiling：把图内 kernel 对回模型层</a></li><li><a href="#27mlx-v0330-int8-qmm">27｜MLX v0.33.0：训练融合、重计算与 INT8 QMM 开关</a></li><li><a href="#28nvidia-rubin-rl-reciperollout-trainer">28｜NVIDIA Rubin RL recipe：Rollout 提速要服从 Trainer 节奏</a></li><li><a href="#29oci-packaged-skills">29｜OCI-packaged Skills：可验证分发不等于执行结果正确</a></li><li><a href="#30streamduo">30｜StreamDuo：历史描述与最近画面承担不同职责</a></li><li><a href="#31360-jepa">31｜360°-JEPA：把全景几何交给训练，推理保留普通骨干</a></li><li><a href="#32reinforce-k-kl">32｜REINFORCE-K：用前向 KL 约束异步概率漂移</a></li><li><a href="#33feal-agent">33｜FEAL：科学 Agent 必须识别坏测量与安全停止</a></li><li><a href="#34micron">34｜Micron 财报：存储收入与现金流继续扩张</a></li><li><a href="#35anthropic">35｜Anthropic 经济与科学使用研究：观察收益，也保留因果边界</a></li><li><a href="#36github">36｜GitHub / 开源社区：当前规模与可比差分分开报告</a></li><li><a href="#_2">本期总结与技术趋势判断</a></li><li><a href="#howie">对 Howie 的建议</a></li><li><a href="#_3">覆盖边界与核验说明</a></li><li><a href="#_4">来源</a></li></ul></details>
+<article><h1 id="ai-2026-12-14-2026-12-20">AI 情报｜2026-12-14 ～ 2026-12-20</h1>
+<p>覆盖时间：2026-12-14 ～ 2026-12-20。采集与核验时间：2026-12-21。时间口径：公告、首次公开或实质性更新日期；旧事件出现新增结果时标记「延续此前事件」。证据说明：以下性能来自官方模型卡、论文或工程报告，均保留关键测试条件；未在本地复测模型性能。GitHub 数据为指定时刻的当前快照，单独说明历史差分窗口。</p>
+<h2 id="_1">本期摘要</h2>
+<ul>
+<li><strong>模型更新开始同时优化任务成功率和执行成本。</strong> Google 发布 Gemini Helium；DeepSeek 发布 V4.1-Flash-1214；Mistral 开放 NemoChonk Nano / Flash 预览权重。Helium 侧重减少推理与撤销，DeepSeek 侧重多工具并行，Mistral 将混合架构、低位训练和三 Token MTP 组合起来。</li>
+<li><strong>本地部署的关键变化是完整内存账本。</strong> Meta Muse Glimmer 1.5 将 29.6B 主模型、低位 KV 与 DFlash2 配合，但“权重加 1M KV 约 22 GiB”之外仍需 2.5～3.5 GiB 工作缓冲，不能据此承诺 24 GiB 卡无卸载运行。</li>
+<li><strong>实时多模态进入听、说、看与后台工具同时运行的阶段。</strong> GPT Live 1.2、Gemini Live / Duplex 1、Inkling Interaction、Fish Realtime1 Mini 分别推进原生交互、全双工、异步后台推理与开放权重组合；音频帧长、模型响应延迟和整条语音链路延迟必须分开。</li>
+<li><strong>Agent 从离散操作向连续协作发展。</strong> Skydive 12 月 14 日公布、18 日新增 Windows；Gemini Agent 进入应用内后台操作。HF 的 Qwen4 Harness Adapter 则研究在真实工具循环中减少 Token，准确率差的置信区间仍包含零。</li>
+<li><strong>推理吞吐有新结果，但容量口径差异很大。</strong> Atlas 950 展示模拟 KV、合成接受长度下的稳态 Decode；Kimi / MI355X 展示多节点 PD 和主机缓存；昇腾 EPLB 展示真实压测中的约 7.5% 输出吞吐提升。三者不能合并成一张无条件硬件排名。</li>
+<li><strong>优化对象下沉到状态、数据布局和主机调度。</strong> Radeon Attention、HyperLoom、MI355X trace 复盘、vLLM-GR 和 PyTorch CUDA Graph 映射说明，低利用率未必由卡间带宽造成，也可能来自工作组不足、CPU 发射空隙、缓存归属与排布。</li>
+<li><strong>值得读的论文覆盖视觉、RL 和科学实验可靠性。</strong> StreamDuo 处理视频历史记忆与当前感知；360°-JEPA 研究全景视觉几何；REINFORCE-K 处理异步 RL 概率漂移；FEAL 把“识别坏测量并停止”纳入实验 Agent 验收。</li>
+<li><strong>行业层面，存储需求与应用收益都有证据，也都有边界。</strong> Micron 财报继续显示强劲增长；Anthropic 的生产率与科学使用研究提供观察性证据，不能把相关性变成 AI 已造成的确定收益。</li>
+</ul>
+<h2 id="01google-gemini-helium">01｜Google Gemini Helium：降低完成任务的推理与交互成本</h2>
+<p><strong>事件</strong></p>
+<p>12 月 18 日 Google 发布 Gemini Helium，面向编码、推理、长上下文与自动化任务。<a href="#source-s01">S01</a></p>
+<p><strong>技术解读</strong></p>
+<p>关键变化是以较低思考预算达到此前高预算的能力，并减少修改后撤销、工具往返和执行等待。上下文为 1M Token；没有公开权重与参数量。模型能力、思考档位与 Antigravity 等执行环境共同决定任务结果。</p>
+<p><strong>性能 / 数据</strong></p>
+<div class="table-scroll"><table>
+<thead>
+<tr>
+<th>官方公布条件</th>
+<th style="text-align: right;">结果</th>
+<th>对比限制</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Artificial Analysis v5.1，xhigh</td>
+<td style="text-align: right;">Helium 55，Hydrogen 50</td>
+<td>固定指数版本与思考档位</td>
+</tr>
+<tr>
+<td>默认思考与 Hydrogen 最高指数水平相比</td>
+<td style="text-align: right;">输出 Token 少 40% 以上</td>
+<td>不等于所有任务延迟减少 40%</td>
+</tr>
+<tr>
+<td>内部 live coding，medium</td>
+<td style="text-align: right;">成本低 20%～30%</td>
+<td>内部任务，未独立复测</td>
+</tr>
+<tr>
+<td>内部 live coding，xhigh</td>
+<td style="text-align: right;">最多约 2 倍快；撤销少 40%</td>
+<td>“最多”不是平均收益</td>
+</tr>
+<tr>
+<td>SWE-sweep，mini harness</td>
+<td style="text-align: right;">9.1 vs 5.3</td>
+<td>与下一行 Harness 不同</td>
+</tr>
+<tr>
+<td>SWE-sweep，Antigravity</td>
+<td style="text-align: right;">18.9 vs 13.5</td>
+<td>不能当作仅换模型的同环境增益</td>
+</tr>
+<tr>
+<td>GraphWalks</td>
+<td style="text-align: right;">86.8 vs 58.5</td>
+<td>特定长上下文任务</td>
+</tr>
+<tr>
+<td>API 标价</td>
+<td style="text-align: right;">输入 $1.5 / 输出 $7.5，每百万 Token</td>
+<td>缓存、思考与产品计费需按接口另核</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>为什么值得关注</strong></p>
+<p>同样完成一次编码任务，输出更短、撤销更少可能同时降低成本和人工接管次数，比只提高题库分数更接近实际收益。</p>
+<p><strong>判断</strong></p>
+<p>值得在固定 Harness、输入、思考档位、最大输出与验收标准下复测。官方 AutomationBench v1.5 的 52% 也提醒：自动化能力仍不能替代逐任务结果验收。</p>
+<p><strong>来源</strong></p>
+<p><a href="#source-s01">S01</a>，Google，2026-12-18。</p>
+<h2 id="02deepseek-v41-flash-1214">02｜DeepSeek V4.1-Flash-1214：并行工具与编码协议一起更新</h2>
+<p><strong>事件</strong></p>
+<p>12 月 14 日发布新的 1214 checkpoint，模型卡提供相对 1017 的 Agent 评测和接入说明，权重许可为 MIT。<a href="#source-s02">S02</a></p>
+<p><strong>技术解读</strong></p>
+<p>本次提升不主要依赖把输出写得更长，而是更好地并行使用工具、减少顺序往返。接入时 Python encoding 是权威实现，Jinja 模板仅作参考。配套 recipe 不承担 HTTP 服务、模型推理或工具执行，实际应用仍需 Harness 处理执行与状态。</p>
+<p><strong>性能 / 数据</strong></p>
+<div class="table-scroll"><table>
+<thead>
+<tr>
+<th>同模型卡对照</th>
+<th style="text-align: right;">1017</th>
+<th style="text-align: right;">1214</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>TerminalBench 4.1，Claude Code Harness</td>
+<td style="text-align: right;">39.2</td>
+<td style="text-align: right;">61.1</td>
+</tr>
+<tr>
+<td>TerminalBench Science 0.1</td>
+<td style="text-align: right;">11.3</td>
+<td style="text-align: right;">46.5</td>
+</tr>
+<tr>
+<td>SWE-sweep</td>
+<td style="text-align: right;">4.9</td>
+<td style="text-align: right;">13.1</td>
+</tr>
+<tr>
+<td>OSWorld，82 个离线任务</td>
+<td style="text-align: right;">74.9</td>
+<td style="text-align: right;">83.3</td>
+</tr>
+</tbody>
+</table></div>
+<p>上下文为 1M Token；推荐 temperature=1、top_p=1，max_tokens 至少 256K。推荐的输出上限不是每次都会生成这么多，也不是端侧内存预算。Hub 文件中的 I8 容器等张量使 safetensors 数量统计不等同于有效主干参数，本文不据此推算模型规模。</p>
+<p><strong>为什么值得关注</strong></p>
+<p>工具调用是否并行、编码是否正确，会直接影响 Agent 的等待和可靠性。只有调用链与协议一致，才有条件复现模型卡的提升。</p>
+<p><strong>判断</strong></p>
+<p>优先关注真实任务中的成功率、工具轮数和恢复能力。模型卡 OSWorld 带星号的结果均为 82 任务离线子集，未带星号的数字引用各自官方报告，不能忽略样本与评测来源直接横比；开源配套代码与模型任务已跑通也应分别验收。进一步阅读本站 <a href="https://howieyin.github.io/surveys/deepseek-harness/">DeepSeek Harness 调研</a>。</p>
+<p><strong>来源</strong></p>
+<p><a href="#source-s02">S02</a>，DeepSeek 官方模型卡，2026-12-14。</p>
+<h2 id="03mistral-nemochonk">03｜Mistral NemoChonk：混合架构、低位权重与许可边界</h2>
+<p><strong>事件</strong></p>
+<p>Nano / Flash 模型卡的 12 月 17 日 Changelog 记录本次开放权重预览。产品名为 <strong>Mistral 5 Nano / Flash Preview</strong>，权重仓库名为 NemoChonk Nano / Flash；两者接收图文、输出文本，支持 1M 上下文。<a href="#source-s03">S03</a> <a href="#source-s04">S04</a></p>
+<p><strong>技术解读</strong></p>
+<p>模型组合 GDP 混合骨干、shortcut MoE、512 个专家中 top-10 路由及共享专家，并使用 Muon、router AdamW 和 MXFP8 训练。Flash 提供三 Token MTP。减少单步激活计算与降低常驻权重是两种不同收益，稀疏激活不会让未激活权重自动消失。</p>
+<p><strong>性能 / 数据</strong></p>
+<div class="table-scroll"><table>
+<thead>
+<tr>
+<th>项目</th>
+<th>Nano</th>
+<th>Flash</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>总参数 / 激活参数</td>
+<td>95.2B / 6.7B</td>
+<td>422.1B / 24.1B</td>
+</tr>
+<tr>
+<td>sublayers</td>
+<td>72</td>
+<td>92</td>
+</tr>
+<tr>
+<td>AA v5.0.2，max</td>
+<td>35.7</td>
+<td>40.4</td>
+</tr>
+<tr>
+<td>模型卡部署说明</td>
+<td>MXFP4，单 H100 / H200</td>
+<td>8 H100 / 4 H200 / 2 B200 或 B300</td>
+</tr>
+<tr>
+<td>推理栈</td>
+<td>需核对对应实现</td>
+<td>Mistral vLLM fork 与 MTP 支持</td>
+</tr>
+</tbody>
+</table></div>
+<p>按 95.2B×4 bit÷8，Nano 仅权重的理想下限约 <strong>47.6 GB</strong>；量化 scales、未量化模块、KV 和工作缓冲另计。单卡部署说明不能解释为任意 1M 输入、并发与视觉条件都能放下。模型卡中 Nano 幻觉任务 accuracy=19.7、对照 Inkling=33.8，也说明它不是各项都占优。</p>
+<p><strong>为什么值得关注</strong></p>
+<p>这是把架构稀疏、训练格式与 Decode 提速联合设计的开放权重路线，能用于研究较大模型怎样缩小单次激活成本。</p>
+<p><strong>判断</strong></p>
+<p>许可是 <strong>Mistral 5 Ecosystem Open-Weight License，modified MIT</strong>。经营 MaaS，或主体及关联方任意连续 12 个月合计收入超过 $1B，通常需另签协议；但<strong>临时、仅内部测试 / 评估 / benchmark 且不向第三方提供模型的用途有明确例外</strong>。嵌入特定功能的终端产品也有定义边界。应按 LICENSE.md 判断实际用途，不能将其写成无条件 MIT，也不能把所有内部评测写成禁止。<a href="#source-s05">S05</a></p>
+<p><strong>来源</strong></p>
+<p><a href="#source-s03">S03</a> <a href="#source-s04">S04</a> <a href="#source-s05">S05</a>，Mistral 模型卡与原始许可。</p>
+<h2 id="04meta-muse-glimmer-1524-gib">04｜Meta Muse Glimmer 1.5：24 GiB 部署需要把缓冲也算进去</h2>
+<p><strong>事件</strong></p>
+<p>12 月 18 日发布 Glimmer 1.5。模型为 29.6B，包含约 1.8B ViT，Apache-2.0 开放权重。<a href="#source-s06">S06</a> <a href="#source-s07">S07</a></p>
+<p><strong>技术解读</strong></p>
+<p>52 层采用每三层 local sliding-window 2048 配一层 global attention，Q / KV heads 为 32 / 2。QAD 提供 INT4 W4A8 与 NVFP4；global KV 使用 4 bit，local 状态保留 BF16，并配 2.8B DFlash2 drafter。内存下降来自权重与状态两端，Decode 加速还取决于任务中的接受长度。</p>
+<p><strong>性能 / 数据</strong></p>
+<div class="table-scroll"><table>
+<thead>
+<tr>
+<th>公布条件</th>
+<th style="text-align: right;">结果</th>
+<th>必须补充的边界</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>主模型权重 + 1M KV</td>
+<td style="text-align: right;">约 22.1 / 21.8 GiB</td>
+<td>工作缓冲另需约 2.5～3.5 GiB；drafter 也须核清归属</td>
+</tr>
+<tr>
+<td>16 项 benchmark 平均量化损失</td>
+<td style="text-align: right;">约 2.0% / 1.3%</td>
+<td>不是同 dev 集、锁定阈值的最大差</td>
+</tr>
+<tr>
+<td>RTX 5090，NVFP4，B1，128 / 128K context</td>
+<td style="text-align: right;">258.6 / 162.1 Token/s</td>
+<td>使用 Agent / reasoning traces 的平均接受长度</td>
+</tr>
+<tr>
+<td>M5 Max，同类 Decode 测试，128 / 128K</td>
+<td style="text-align: right;">55.6 / 45.8 Token/s</td>
+<td>不代表全部任务端到端出字速度</td>
+</tr>
+<tr>
+<td>ScreenSpot Pro，original</td>
+<td style="text-align: right;">72.6</td>
+<td>对照 Inkling 76.5，非全部能力领先</td>
+</tr>
+</tbody>
+</table></div>
+<p>官方说明 24 GiB GPU 可考虑 512K，或在 1M 视觉输入时进行 CPU offload。桌面 AMD 展示有 MI300X 代理条件，不能当作实际消费卡实测。</p>
+<p><strong>为什么值得关注</strong></p>
+<p>长上下文模型正在把“权重压进显存”升级为“权重、KV、drafter 和缓冲一起管理”，这与不触发 swap 的本地部署目标直接相关。</p>
+<p><strong>判断</strong></p>
+<p>值得优先评估，但先固定 128K 输入、实际任务接受率、视觉开关与卸载策略。模型卡指出 upstream native 支持尚未落地，不能仅凭博客中的 runtime 名单认为安装原版就能运行。AA 34 vs 6 使用新模型 xhigh 与旧模型 high，不是同预算 A/B。</p>
+<p><strong>来源</strong></p>
+<p><a href="#source-s06">S06</a> <a href="#source-s07">S07</a>，Meta 模型卡与官方文章，2026-12-18；仓库创建于 12 月 10 日，不作为公开发布日期。</p>
+<h2 id="05nvidia-nemotron-cascade-3-agent">05｜NVIDIA Nemotron Cascade 3：在多任务环境中强化 Agent</h2>
+<p><strong>事件</strong></p>
+<p>12 月 18 日 NVIDIA 发布 Nemotron Labs Cascade 3 30B-A3B，来自 Nano Base，许可为 OpenMDW-1.1。<a href="#source-s08">S08</a> <a href="#source-s09">S09</a></p>
+<p><strong>技术解读</strong></p>
+<p>CascadeRL 配合 MOPD，覆盖接近百万任务 / 环境，训练对象从静态回答扩展为长流程工具行为。30B 总参数与约 3B 激活量有利于降低每步计算，但完整权重仍需常驻或卸载。</p>
+<p><strong>性能 / 数据</strong></p>
+<p>SWE-bench Verified=75.7；SWE-bench Pro V1=59.4、V2=95.3；TerminalBench 2.1=85.3、4.1=18.5。<strong>这些版本不能彼此相减解释为模型能力突然提升或下降。</strong> 公布 Harness 包括 mini-SWE 2.1.0、terminal-mini 2.4.6 和 Claude Code 2.1.332，temperature=1、top_p=.95。</p>
+<p><strong>为什么值得关注</strong></p>
+<p>可开放研究的稀疏 Agent 模型能降低训练与部署门槛；环境覆盖和后训练组织方式，比单一编程分数更有参考价值。</p>
+<p><strong>判断</strong></p>
+<p>完整技术报告尚未发布，任务分布、污染与训练成本仍有待核实。适合加入同 Harness 的开放模型候选池，不宜按不同版本 benchmark 的最大分数选型。</p>
+<p><strong>来源</strong></p>
+<p><a href="#source-s08">S08</a> <a href="#source-s09">S09</a>，NVIDIA，2026-12-18。</p>
+<h2 id="06gemini-decision-2-nemotron-decision-forward">06｜Gemini Decision 2 / Nemotron Decision：用一次 Forward 回答多个判断</h2>
+<p><strong>事件</strong></p>
+<p>12 月 15 日 Google 和 NVIDIA 分别公布结构化决策模型 / 服务。<a href="#source-s10">S10</a> <a href="#source-s11">S11</a></p>
+<p><strong>技术解读</strong></p>
+<p>与生成长解释不同，模型对多项判断直接返回概率。Google 支持 256K 上下文；NVIDIA 8B 的 fast 模式共享状态，accurate 模式按问题处理。适用于路由、注入检测、资格判断和结构化流程分支。</p>
+<p><strong>性能 / 数据</strong></p>
+<div class="table-scroll"><table>
+<thead>
+<tr>
+<th>来源与条件</th>
+<th>公布结果</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Google API，端到端</td>
+<td>120～170 ms；输入 $0.1 / 百万 Token，输出费用为零</td>
+</tr>
+<tr>
+<td>AA decision</td>
+<td>79</td>
+</tr>
+<tr>
+<td>NVIDIA，RTX PRO 6000，本地 median</td>
+<td>18 ms</td>
+</tr>
+<tr>
+<td>Thoughtworks 私有评估</td>
+<td>59/66 注入检出；72/72 敏感项；0.48 s vs 14.2 s</td>
+</tr>
+<tr>
+<td>SAP / Docusign 私有评估</td>
+<td>4,062 项中 98.7%；F1 66→82</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>为什么值得关注</strong></p>
+<p>把自然语言决策变成并行概率输出，可能减少业务链路中的 Token、解析错误与延迟。</p>
+<p><strong>判断</strong></p>
+<p>18 ms 本地中位数与 120～170 ms API 端到端不能直接比较。59/66 也不是无漏检；输出概率必须用业务 dev 集校准，并分开报告 FP / FN、正常未命中和推理失败。私有伙伴评估不能替代公开统一横测。</p>
+<p><strong>来源</strong></p>
+<p><a href="#source-s10">S10</a> <a href="#source-s11">S11</a>，Google / NVIDIA，2026-12-15。</p>
+<h2 id="07openai-gpt-live-12">07｜OpenAI GPT Live 1.2：原生听说看与必要时后台委托</h2>
+<p><strong>事件</strong></p>
+<p>12 月 18 日 OpenAI 发布 GPT Live 1.2，并更新付费产品的实时体验与移动端视频 / 屏幕使用。<a href="#source-s12">S12</a></p>
+<p><strong>技术解读</strong></p>
+<p>模型原生同时处理语音与视觉，必要时把复杂问题委托给 frontier model。speech_eagerness 控制响应积极程度。这意味着感知主循环与慢推理可以分工，但最终结果仍取决于委托等待、状态同步与打断处理。</p>
+<p><strong>性能 / 数据</strong></p>
+<p>官方评测中视频 5 项有 4 项最高或并列、语音 5 项有 4 项最高；τEntity 的 pass³ 要求三种声学条件全部通过。HubSpot 的 79/80 为合作方测试。统一 TTFT、参数量与本地内存未公布。</p>
+<p><strong>为什么值得关注</strong></p>
+<p>实时系统开始关注用户在说话与操作中的连续上下文，不再每轮重新做“录音—转写—文本回答—TTS”的离散串联。</p>
+<p><strong>判断</strong></p>
+<p>官方明确指出快速动作、细小文字和跳步操作仍会出错。应测试屏幕细字、连续打断、工具失败与后台推理回来的状态是否过期；不能用“视频榜第一”概括所有 GUI 场景。</p>
+<p><strong>来源</strong></p>
+<p><a href="#source-s12">S12</a>，OpenAI，2026-12-18。</p>
+<h2 id="08google-gemini-live-duplex-1">08｜Google Gemini Live / Duplex 1：产品覆盖与协议升级分开看</h2>
+<p><strong>事件</strong></p>
+<p>12 月 16 日 Google 公布 Live 1、Duplex 与 LiveAV 的更新。<a href="#source-s13">S13</a></p>
+<p><strong>技术解读</strong></p>
+<p>Live 面向语音 / 视频生产使用，Duplex 强调全双工连续交互，LiveAV 更新流式音视频协议。实时缓存能降低重复上下文成本，但协议、API 与手机产品并不完全是同一组能力。</p>
+<p><strong>性能 / 数据</strong></p>
+<p>Live 1 生产覆盖 70 多种语言；Duplex 主要面向英语，提供 2,000 多种声音。Tau3 Voice=88.0，所列对照=79.2；FullDuplex v1.5=88.4。implicit cache 的折扣为 95%，只作用于符合条件的缓存输入，不是整次会话便宜 95%。</p>
+<p><strong>为什么值得关注</strong></p>
+<p>语言范围、缓存价格和持续视频支持会直接影响实际产品可用性，而不仅是语音自然度。</p>
+<p><strong>判断</strong></p>
+<p>核实具体地区、产品、API 版本和声音模式后再接入。不要把不同日期、版本的实时榜单排列为无条件的永久排名，也不要把 Live 全球语言覆盖套到 Gemini Agent 的地域开放上。</p>
+<p><strong>来源</strong></p>
+<p><a href="#source-s13">S13</a>，Google，2026-12-16。</p>
+<h2 id="09thinking-machines-inkling-interaction">09｜Thinking Machines Inkling Interaction：主会话继续，后台推理并行</h2>
+<p><strong>事件</strong></p>
+<p>12 月 17 日发布 Interaction 系统，采用约 410B / 11.6B 激活的模型与可选后台 Inkling 2 medium。<a href="#source-s14">S14</a></p>
+<p><strong>技术解读</strong></p>
+<p>音频以 dMel 10Hz 表示，每 200 ms 帧对应两个输入 / 输出 Token；单步 flow head 生成音频。工具与后台推理从同一 radix 状态 fork，主流不暂停；异步 compaction 新会话追赶后再切换。jump-forward 与投机解码还用于非音频部分。</p>
+<p><strong>性能 / 数据</strong></p>
+<div class="table-scroll"><table>
+<thead>
+<tr>
+<th>评测</th>
+<th style="text-align: right;">standalone</th>
+<th style="text-align: right;">+ backend</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>S2S</td>
+<td style="text-align: right;">86.9</td>
+<td style="text-align: right;">87.4</td>
+</tr>
+<tr>
+<td>τVoice</td>
+<td style="text-align: right;">78.9</td>
+<td style="text-align: right;">88.4</td>
+</tr>
+<tr>
+<td>bank</td>
+<td style="text-align: right;">12.4</td>
+<td style="text-align: right;">34.0</td>
+</tr>
+<tr>
+<td>τEntity</td>
+<td style="text-align: right;">57.0</td>
+<td style="text-align: right;">55.5</td>
+</tr>
+</tbody>
+</table></div>
+<p>公开训练说明包括 400B full-duplex 数据与 500B mid-training。200 ms 是音频帧尺度，<strong>不是 TTFT</strong>。产品初始面向美国 18 岁以上用户，15 次 / 天、每次 6 分钟；API 以设计伙伴为主，无公开权重。</p>
+<p><strong>为什么值得关注</strong></p>
+<p>后台模型明显提高部分复杂工具任务，同时能维持实时交谈，为 GUI / 语音 Agent 提供一种系统分工。</p>
+<p><strong>判断</strong></p>
+<p>后台并非每项都提升，τEntity 反而下降。必须验证 fork 的资源归属、取消、过期结果和 compaction 切换，而不能仅凭模型常驻宣称实时资源有保障。</p>
+<p><strong>来源</strong></p>
+<p><a href="#source-s14">S14</a>，Thinking Machines，2026-12-17。</p>
+<h2 id="10fish-realtime1-mini-thinker-tts">10｜Fish Realtime1 Mini：开放 Thinker 与轮次检测，尚需补齐 TTS</h2>
+<p><strong>事件</strong></p>
+<p>12 月 14 日公开发布 Realtime1 Mini；Thinker 与 ATD 权重仓库在 12 月 11 日已创建，创建时间与发布事件分开记录。<a href="#source-s15">S15</a> <a href="#source-s16">S16</a></p>
+<p><strong>技术解读</strong></p>
+<p>Thinker 使用 35B / 3B 激活主干，40 层中三层 GDN 配一层 full attention，支持 262,144 上下文与约 13 个音频 Token/s。音频 encoder 加入后约 36.17B；<strong>没有 audio decoder</strong>。ATD 是 4.86B 的八分类轮次检测器，用 320 ms chunk 判断交互状态，完整说话链路还需 TTS。</p>
+<p><strong>性能 / 数据</strong></p>
+<p>Thinker BF16 文件约 72.34 GB；ATD 公布运行占用约 9.3 GiB，两者不是同一个内存数字。S2S=84.9 对应生产完整 endpoint 与 12 月 11 日榜单；B200 上 TTFT 250～300→77～85 ms、243→367 Token/s 来自<strong>更早同架构 checkpoint</strong>，不是新公开权重已复测的结果。</p>
+<p><strong>为什么值得关注</strong></p>
+<p>开放部分组件有助于研究语音感知、轮次检测和文本推理的分工，也能看清“开放实时模型”究竟开放了哪段链路。</p>
+<p><strong>判断</strong></p>
+<p>FACL-1.1 对低于 $500K 年收入主体提供有限商用条件，hosted 或更高收入用途需另核协议。先确认许可、权重常驻及 TTS 后，再做完整语音任务；不把组件下载成功当作全双工语音已跑通。</p>
+<p><strong>来源</strong></p>
+<p><a href="#source-s15">S15</a> <a href="#source-s16">S16</a>，Fish 官方模型卡；发布日期交叉核验，性能范围按卡片保留。</p>
+<h2 id="11meta-muse-image-2-video-2">11｜Meta Muse Image 2 / Video 2：生成之后还能持续编辑</h2>
+<p><strong>事件</strong></p>
+<p>12 月 16 日 Meta 公布 Image 2 / Video 2，文章 17 日更新。<a href="#source-s17">S17</a></p>
+<p><strong>技术解读</strong></p>
+<p>产品把图像生成、视频音画同步、延长和编辑放进同一创作流程。重要变化是生成后仍可调整场景与片段，资产一致性成为多轮操作问题。</p>
+<p><strong>性能 / 数据</strong></p>
+<p>单 clip 最长 30 秒；更长多场景作品来自拼接，不能写成一次生成时长。没有公开统一质量、吞吐、参数与显存对照；模型闭源，提供产品 / API 路径与 ContentSeal 标识。</p>
+<p><strong>为什么值得关注</strong></p>
+<p>能否保持角色、动作、镜头和声音的一致，比单张好看或单段画面质量更影响短片实际可用性。</p>
+<p><strong>判断</strong></p>
+<p>值得用同一角色、多场景、连续修改的固定素材包测试。当前证据不足以判断与本地扩散模型的速度、swap 或单位成本优劣。</p>
+<p><strong>来源</strong></p>
+<p><a href="#source-s17">S17</a>，Meta，2026-12-16 / 17。</p>
+<h2 id="12google-lyria-4">12｜Google Lyria 4：先组织音乐结构，再生成与分轨编辑</h2>
+<p><strong>事件</strong></p>
+<p>12 月 15 日 Google 公布 Lyria 4。<a href="#source-s18">S18</a></p>
+<p><strong>技术解读</strong></p>
+<p>模型先生成带时间戳的音乐计划，再落实为音频，支持 section 与 stem 编辑。结构计划有助于处理几分钟作品中的发展、转折和重复，而不仅是局部声音。</p>
+<p><strong>性能 / 数据</strong></p>
+<p>支持 45 秒～5 分钟、48 kHz 音频，带 SynthID。当前 API 以 instrumental 为主；人声 / humming 能力随产品与区域不同。未公布可统一比较的生成速度、参数量或本地内存。</p>
+<p><strong>为什么值得关注</strong></p>
+<p>可分段、分轨修改让音乐生成更接近实际编排，也为视频声音资产保持一致提供工具。</p>
+<p><strong>判断</strong></p>
+<p>应分别验收乐段结构、局部编辑保留程度和长音频连贯性。不能把产品中某区域的人声能力直接等同于 API 已开放。</p>
+<p><strong>来源</strong></p>
+<p><a href="#source-s18">S18</a>，Google，2026-12-15。</p>
+<h2 id="13physical-intelligence-1">13｜Physical Intelligence π1：动作原生预训练与长流程机器人</h2>
+<p><strong>事件</strong></p>
+<p>12 月 16 日 PI 公布 π1 及 action-native pretraining 方案。<a href="#source-s19">S19</a></p>
+<p><strong>技术解读</strong></p>
+<p>系统结合 VLM、生成专家（动作 / 视频 flow）与 value expert，再用层级 reasoning 和 advantage conditioning 把高层任务与低层动作衔接。视频与动作一起训练，有机会减少纯文本推理落到物理控制时的断层。</p>
+<p><strong>性能 / 数据</strong></p>
+<p>公布数据包括 300 多条指令、约 10,000 episodes、600 小时。physical horizon 略低于 7 分钟，对照 π0.7 为 39 秒；该指标来自<strong>task progress=50% 的拟合，并换算为专家遥操作时长</strong>，不是“所有任务都连续成功执行 7 分钟”。</p>
+<p><strong>为什么值得关注</strong></p>
+<p>它把长程控制能力转化为可讨论的任务进度指标，方向不同于本周桌面 / 语音 Agent，但同样关注持续状态和动作反馈。</p>
+<p><strong>判断</strong></p>
+<p>API 早期访问，权重未开放。应继续关注跨机器人泛化、接管、物理失败恢复和实际任务成功率，避免仅按 horizon 判断可部署程度。</p>
+<p><strong>来源</strong></p>
+<p><a href="#source-s19">S19</a>，PI 官方文章，2026-12-16；页面内容经官方抓取补读。</p>
+<h2 id="14openai-skydive-windows">14｜OpenAI Skydive：连续桌面协作，并于本周开放 Windows</h2>
+<p><strong>事件</strong></p>
+<p>12 月 14 日公布 Skydive，<strong>12 月 18 日官方更新 Windows 可用</strong>。<a href="#source-s20">S20</a></p>
+<p><strong>技术解读</strong></p>
+<p>持续桌面视频与原始音频进入模型，用户可以边操作边说话、随时接管。相较截图之后等待动作的离散循环，系统更多依赖连续观察、响应与取消机制。</p>
+<p><strong>性能 / 数据</strong></p>
+<p>在官方与 GPT-6.1 Terra 的条件对照中，行动响应有 17 / 26 倍速度差；OSWorld 任务耗时约 11→2 分钟，约 5 倍。<strong>行动响应倍率与任务完成倍率不是同一指标。</strong> Pro $100 / $200 / $500 档 Default 每周约 5 / 10 / 25 小时；最高档 Fastest 约 2.7 小时。Business 约 5 小时 / 周，限制共享需按产品规则核对。</p>
+<p><strong>为什么值得关注</strong></p>
+<p>任务执行与人的实时反馈放在同一个循环里，能减少长时间静默等待与错误继续执行的成本。</p>
+<p><strong>判断</strong></p>
+<p>应从最小可见任务开始，记录输入、动作、接管与截图，再测长任务。公开榜单不能替代用户机器上“最终界面正确”的验收。本站 <a href="https://howieyin.github.io/surveys/openai-skydive/">Skydive 深度调研</a> 保留系统与论文分析；本期新增 Windows 状态已按最新官方更新核对。</p>
+<p><strong>来源</strong></p>
+<p><a href="#source-s20">S20</a>，OpenAI，2026-12-14，更新 12-18。</p>
+<h2 id="15google-gemini-agent">15｜Google Gemini Agent：会话内安排后台应用任务</h2>
+<p><strong>事件</strong></p>
+<p>官方页面元数据与 JSON-LD 均确认发布于 12 月 14 日 17:00 UTC。<a href="#source-s21">S21</a></p>
+<p><strong>技术解读</strong></p>
+<p>用户继续会话时，Agent 在后台应用 / VM 中完成任务，Activity 展示进展，用户可以接管。系统把任务状态、权限与用户交互放在产品流程里，而不只提供一次工具调用。</p>
+<p><strong>性能 / 数据</strong></p>
+<p>初始开放地域为美国、加拿大、澳大利亚、韩国。没有公布足以对比的任务成功率、TTFT 或本地资源数据；“免费产品覆盖 190 个国家”不是新 Agent 的开放范围。</p>
+<p><strong>为什么值得关注</strong></p>
+<p>后台任务与对话共存将成为个人 Agent 的常见形态，能否恢复、撤销与确认执行结果会决定用户是否愿意长期使用。</p>
+<p><strong>判断</strong></p>
+<p>先核实可用地域、套餐、连接应用与实际任务范围。与 Live 多语言全球覆盖分开判断，不将后台开始运行当成任务完成。</p>
+<p><strong>来源</strong></p>
+<p><a href="#source-s21">S21</a>，Google，2026-12-14。</p>
+<h2 id="16hf-qwen4-harness-adapter-token">16｜HF Qwen4 Harness Adapter：减少 Token，但统计证据仍有限</h2>
+<p><strong>事件</strong></p>
+<p>「延续此前事件」上期已报道 Harness Adapters；12 月 18 日新增 Qwen4 的单 LoRA、三思考档位训练与评测。<a href="#source-s22">S22</a></p>
+<p><strong>技术解读</strong></p>
+<p>447 个任务按组各占三分之一 loss，针对 8K / 16K / 32K 预算加入长度惩罚。最终选择 step 140 的简单 baseline，保留 GRPO 标准差归一化与线性惩罚，不能把探索变体写成最终推荐配方。</p>
+<p><strong>性能 / 数据</strong></p>
+<p>六组设置平均准确率差约 −0.4 个百分点、<strong>每次成功尝试的输出 Token</strong> 约 −19%；各组 bootstrap 准确率差置信区间都包含零。TerminalBench low 为 −4.5 点，区间 −10.7～+1.9，不能排除实质退化。配对比较中 TerminalBench Token 减少约 9%～11%，SWE 约 19%～33%。step 120 虽少 28% Token，但准确率少 12.8 点，因此未选。</p>
+<p>评测包含 89 个 TerminalBench 任务（一次尝试、4 小时）、51 个 SWE 任务（2 小时），三次运行报告 <strong>avg@3，非 pass@3</strong>。文章中的 high adapter 比 low baseline 少 21% Token，不是同思考档位对照。</p>
+<p><strong>为什么值得关注</strong></p>
+<p>训练在真实工具循环里减少无效思考，可能更直接降低 Agent 任务成本。</p>
+<p><strong>判断</strong></p>
+<p>值得复用原 Harness 做固定预算 A/B，但应逐任务核对翻转与置信区间。当前证据支持“有减少 Token 的潜力”，不支持“准确率无损已确定”。</p>
+<p><strong>来源</strong></p>
+<p><a href="#source-s22">S22</a>，Hugging Face，2026-12-18。</p>
+<h2 id="17diffusersjs">17｜Diffusers.js：浏览器原生权重推理，仍是早期预览</h2>
+<p><strong>事件</strong></p>
+<p>12 月 15 日 Hugging Face 公布 Diffusers.js 0.0.1 preview，提供 257 个 WebGPU kernels 和八组精选模型家族。<a href="#source-s23">S23</a></p>
+<p><strong>技术解读</strong></p>
+<p>直接使用原生权重，而非统一转为 ONNX；算子在浏览器 WebGPU 运行。部署可减少服务端模型调用，但权重下载、编译、内存与设备兼容成本转移到了用户侧。</p>
+<p><strong>性能 / 数据</strong></p>
+<div class="table-scroll"><table>
+<thead>
+<tr>
+<th>M4 Max / Chrome，单 denoise step</th>
+<th style="text-align: right;">PyTorch</th>
+<th style="text-align: right;">浏览器</th>
+<th style="text-align: right;">比值</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Qwen-Image</td>
+<td style="text-align: right;">6.56 s</td>
+<td style="text-align: right;">5.77 s</td>
+<td style="text-align: right;">约 1.14 倍</td>
+</tr>
+<tr>
+<td>FLUX</td>
+<td style="text-align: right;">4.20 s</td>
+<td style="text-align: right;">3.56 s</td>
+<td style="text-align: right;">约 1.18 倍</td>
+</tr>
+</tbody>
+</table></div>
+<p>测量排除了加载、编译、encoding / decoding；相同权重但多数计算为 BF16 vs float32，Wan 使用 FP16，不能当作同精度后端对照。部分小 Wan 差异并不显著。下载约 3.6～13.1 GB，Chrome 使用实验开关。</p>
+<p><strong>为什么值得关注</strong></p>
+<p>浏览器开始承载真实生成模型，有利于低频本地工具、隐私素材与交互原型，但硬件能力仍决定是否顺畅。</p>
+<p><strong>判断</strong></p>
+<p>优先测试冷启动、峰值内存、完整生成耗时和多次编辑保留程度。库的 Apache 许可不覆盖各模型许可；“没有 API 费”不等于总成本为零。Qwen-Image-2.1 在此属于本周适配，<strong>并非本周新模型发布</strong>。</p>
+<p><strong>来源</strong></p>
+<p><a href="#source-s23">S23</a>，Hugging Face，2026-12-15。</p>
+<h2 id="18atlas-950-deepseek-decode">18｜Atlas 950 / DeepSeek：高吞吐结果属于稳态 Decode 实验</h2>
+<p><strong>事件</strong></p>
+<p>12 月 14 日 vLLM 公布 Atlas 950 SuperPod 上 DeepSeek V4.1-Flash 的 Decode 结果。<a href="#source-s24">S24</a></p>
+<p><strong>技术解读</strong></p>
+<p>8 节点、64 NPU，DEP64 即 DP64 / EP64 / TP1。高并行专家与较大 batch 提高聚合输出，但用户出字速度随 batch 增加下降。这里使用 128K / 1K 的 <strong>Mock KV</strong>，draft 接受长度合成为 3.25，排除排队与完整 Prefill。</p>
+<p><strong>性能 / 数据</strong></p>
+<div class="table-scroll"><table>
+<thead>
+<tr>
+<th style="text-align: right;">每 NPU batch</th>
+<th style="text-align: right;">用户 Decode Token/s</th>
+<th style="text-align: right;">每 NPU 输出 Token/s</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: right;">8</td>
+<td style="text-align: right;">319.88</td>
+<td style="text-align: right;">2,559.02</td>
+</tr>
+<tr>
+<td style="text-align: right;">32</td>
+<td style="text-align: right;">206.40</td>
+<td style="text-align: right;">6,604.65</td>
+</tr>
+<tr>
+<td style="text-align: right;">256</td>
+<td style="text-align: right;">43.21</td>
+<td style="text-align: right;">11,062.70</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>为什么值得关注</strong></p>
+<p>该实验展示大规模 EP 与 Decode 资源的潜力，也揭示聚合吞吐与单用户延迟之间的取舍。</p>
+<p><strong>判断</strong></p>
+<p>不能据此承诺 128K 完整服务容量，也不能用图中近似读出的 DeepInfer 坐标作为严格 A/B。真实接入还需固定权重、接受率、Prefill 成本、入口、错误率与排队 SLA。</p>
+<p><strong>来源</strong></p>
+<p><a href="#source-s24">S24</a>，vLLM，2026-12-14。</p>
+<h2 id="19kimi-mi355x-pd">19｜Kimi / MI355X：多节点 PD 收益依赖主机状态缓存</h2>
+<p><strong>事件</strong></p>
+<p>「延续此前事件」上期涉及 Kimi / Rubin；12 月 16 日新增 MI355X 多节点 DI 与 PD 部署分析。<a href="#source-s25">S25</a></p>
+<p><strong>技术解读</strong></p>
+<p>系统管理 KDA state、DSA KV 和 drafter SWA 三类状态。每节点约 1.8 TB 主机内存，c264 时约 62.2% Prefill 查询主机缓存，fresh 比例低于 4.3%。缓存与路由会影响最小部署粒度、TTFT 与成本，不能只看 Decode 卡数。</p>
+<p><strong>性能 / 数据</strong></p>
+<div class="table-scroll"><table>
+<thead>
+<tr>
+<th>拓扑 / GPU 数 / 并发</th>
+<th style="text-align: right;">用户输出 Token/s</th>
+<th style="text-align: right;">输出 Token/s/GPU</th>
+<th style="text-align: right;">总 Token/s，含缓存输入</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>2P3D / 40 / c264</td>
+<td style="text-align: right;">55.2</td>
+<td style="text-align: right;">190.3</td>
+<td style="text-align: right;">26,283</td>
+</tr>
+<tr>
+<td>1P2D / 24 / c64</td>
+<td style="text-align: right;">104.5</td>
+<td style="text-align: right;">114.2</td>
+<td style="text-align: right;">15,838</td>
+</tr>
+<tr>
+<td>1P1D / 16 / c8</td>
+<td style="text-align: right;">335.3</td>
+<td style="text-align: right;">18.9</td>
+<td style="text-align: right;">2,390</td>
+</tr>
+</tbody>
+</table></div>
+<p>按 GPU $1.5/小时，三个配置分别为约 63.08M、38.01M、5.74M <strong>总 Token/$，包含缓存输入</strong>。同 interaction 插值对照收益约 21.9%～48.4%，不是与任意线上入口比较。</p>
+<p>c8 的 P90 TTFT 为 27.6 s；单请求 c1 为 1.81 s，负载不同。低负载 DCP1→8 时 ITL 3.20→2.93 ms，但 TTFT 1.96→2.41 s。吞吐使用合成接受长度 K7=3.96 / K4=3.36；真实权重 GSM8K 1,319 题的 97.88%～98.33% 是另一组精度实验。</p>
+<p><strong>为什么值得关注</strong></p>
+<p>它给出 PD 拓扑、缓存和成本的一起比较，能帮助判断吞吐提升是否值得增加最小部署规模。</p>
+<p><strong>判断</strong></p>
+<p>业务容量应按输出 Token / 全链路耗时、入口错误率和任务包含的模型调用数另算。不能把 cached-input 总 Token/$ 当作输出成本，也不能只报 c8 的 335.3 而省略 27.6 s TTFT。</p>
+<p><strong>来源</strong></p>
+<p><a href="#source-s25">S25</a>，vLLM / Kimi，2026-12-16。</p>
+<h2 id="20vllm-ascend-eplb">20｜vLLM-Ascend EPLB：迁移专家时保留图地址与数据格式</h2>
+<p><strong>事件</strong></p>
+<p>12 月 18 日公布昇腾 EPLB 的异步设计与压测。<a href="#source-s26">S26</a></p>
+<p><strong>技术解读</strong></p>
+<p>控制、迁移、执行三平面配合逐层异步提交；STAIR 使用 coactivation、双 hysteresis 与子进程调度。HIXL 保留 FRACTAL_NZ 格式，固定地址使 ACL Graph 能复用。若回退成普通 empty_like 或迁移中改变图引用地址，设计收益可能无法落地。</p>
+<p><strong>性能 / 数据</strong></p>
+<div class="table-scroll"><table>
+<thead>
+<tr>
+<th>8 A5，CANN 9.3，DP8 / TP1 / EP8，PD 共置</th>
+<th style="text-align: right;">原基线</th>
+<th style="text-align: right;">EPLB</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>16K 输入 / 1K 输出，c64，输出 Token/s</td>
+<td style="text-align: right;">562.5</td>
+<td style="text-align: right;">604.5</td>
+</tr>
+<tr>
+<td>总 Token/s，包含输入</td>
+<td style="text-align: right;">9,784.3</td>
+<td style="text-align: right;">10,514.6</td>
+</tr>
+<tr>
+<td>完成耗时</td>
+<td style="text-align: right;">466.0 s</td>
+<td style="text-align: right;">433.7 s</td>
+</tr>
+<tr>
+<td>TPOT</td>
+<td style="text-align: right;">105.6 ms</td>
+<td style="text-align: right;">97.3 ms</td>
+</tr>
+</tbody>
+</table></div>
+<p>256 请求、256 完成，MXFP 与五 Token MTP，输出吞吐约 +7.5%。该次有 11 次迁移。gating fusion 的 37%～80.7% 为单算子收益。A2 冗余专家不支持，A3 / A5 支持。</p>
+<p><strong>为什么值得关注</strong></p>
+<p>专家负载均衡的难点不只在重新分配计算，还在传输格式、地址稳定与正在执行的图能否安全衔接。</p>
+<p><strong>判断</strong></p>
+<p>本次是有完成数的工程压测，但 11 次迁移不能证明任意负载无限次无停顿。复测应抓 trace 确认格式、图重建和迁移等待，单算子收益也不能直接累加到端到端收益。</p>
+<p><strong>来源</strong></p>
+<p><a href="#source-s26">S26</a>，vLLM-Ascend，2026-12-18。</p>
+<h2 id="21radeon-attentionkv-heads-gpu">21｜Radeon Attention：KV heads 少也可能把 GPU 饿住</h2>
+<p><strong>事件</strong></p>
+<p>12 月 14 日公布 Qwen3.8-27B 在 Radeon / Strix Halo 六种 Attention 后端上的比较。<a href="#source-s27">S27</a></p>
+<p><strong>技术解读</strong></p>
+<p>仅两个 KV heads 时，未切分实现可能只产生两个 workgroups，面对 64 CU 明显不足。把 KV 维切成 32 段形成 64 workgroups，再归并部分结果，可以用额外归并换更充分的并行。</p>
+<p><strong>性能 / 数据</strong></p>
+<div class="table-scroll"><table>
+<thead>
+<tr>
+<th>硬件 / 格式 / 条件</th>
+<th style="text-align: right;">未切分</th>
+<th style="text-align: right;">切分</th>
+<th>测量对象</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>2×R9700，FP8，TP2，32K</td>
+<td style="text-align: right;">108.4 ms</td>
+<td style="text-align: right;">38.0 ms</td>
+<td>Attention，约 2.85 倍</td>
+</tr>
+<tr>
+<td>7900 XTX，W4A16</td>
+<td style="text-align: right;">93.2 ms</td>
+<td style="text-align: right;">18.6 ms</td>
+<td>Attention，约 5.01 倍</td>
+</tr>
+<tr>
+<td>Strix Halo，W4A16，TP1</td>
+<td style="text-align: right;">137.1 ms</td>
+<td style="text-align: right;">82.1～85.3 ms</td>
+<td>Attention</td>
+</tr>
+<tr>
+<td>同 Strix Halo</td>
+<td style="text-align: right;">182.9 s</td>
+<td style="text-align: right;">150.7～156 s</td>
+<td>TTFT，后端条件需一并保留</td>
+</tr>
+</tbody>
+</table></div>
+<p>sharing-load 在 8K chunk 上约 1.01～1.11 倍、16 Token 上约 1.37～3.14 倍，属于 kernel。Octave 3 / 4 bit KV 容量约 1.86～3.59 倍，但有损。</p>
+<p><strong>为什么值得关注</strong></p>
+<p>小 KV-head 数减少状态，并不保证 kernel 并行够用；模型结构与 GPU 映射需要一起看。</p>
+<p><strong>判断</strong></p>
+<p>优先复测原模型、相同输入和对应后端，核对归并误差与端到端收益。不能把 5 倍 Attention 加速写成整个模型 5 倍，也不能未经同 dev 对齐就推荐低位 KV。</p>
+<p><strong>来源</strong></p>
+<p><a href="#source-s27">S27</a>，vLLM，2026-12-14。</p>
+<h2 id="22amd-hyperloomagent">22｜AMD HyperLoom：Agent 优化需要在独立环境复验</h2>
+<p><strong>事件</strong></p>
+<p>「延续此前事件」12 月 15 日新增 Radeon 与 Ryzen AI Max 的 HyperLoom 优化实验。<a href="#source-s28">S28</a></p>
+<p><strong>技术解读</strong></p>
+<p>12 个 session，每个约 20 小时，让 Agent 调参、改 kernel 与投机解码。最终在 fresh container、Agent 之外比较原基线、最终实现与去 kernel 实现，三轮中位数降低偶然环境因素。</p>
+<p><strong>性能 / 数据</strong></p>
+<p>单 GPU、随机 512 输入 / 128 输出、greedy、c15 下收益 1.12～2.73 倍，中位数 1.63；c1 为 1.03～4.22 倍。Ryzen 35B INT4 的内部阶梯为 111.1→304.5 Token/s，独立 A/B 约 2.73 倍；c1 约 31→73。</p>
+<p>GSM8K 1,319 题，Ryzen 400 题；McNemar 未显著不能解释为每题结果相同。收益包含 settings、MTP、kernel 的共同作用。64 GB unified RAM 的实际识别与“2 GB dedicated + 62 GB GTT”也不能只取一个数字判断可用显存。</p>
+<p><strong>为什么值得关注</strong></p>
+<p>Agent 能参与针对硬件的优化，但可信结果依赖优化过程之外的固定基线与消融。</p>
+<p><strong>判断</strong></p>
+<p>适合借鉴工作流；不把调参、MTP 与算子改动的全部收益归给自动生成 kernel。低延迟 / 高并发目标应分别选配置，任务质量还应逐样本对齐。</p>
+<p><strong>来源</strong></p>
+<p><a href="#source-s28">S28</a>，AMD ROCm Blog，2026-12-15。</p>
+<h2 id="23mi355x-trace-allreduce">23｜MI355X trace 复盘：AllReduce 等待不等于网络带宽瓶颈</h2>
+<p><strong>事件</strong></p>
+<p>12 月 15 日公开工程复盘；其中实验发生于 2026 年中，本文按本周<strong>新公开分析</strong>收录，不称本周新实测。<a href="#source-s29">S29</a></p>
+<p><strong>技术解读</strong></p>
+<p>gpt-oss-120b W4A8，在 8 MI355 上遍历 TP1 / 2 / 4 / 8、c4～256 与 1K / 1K、8K / 1K。trace 中 AllReduce 长，可能是 GPU 等各 rank 抵达，而非传输本身慢。先通过 AITER 与更宽 CUDA/HIP Graph 消除主机空隙，再检查 MoE GEMM 的形状和 scale swizzle。</p>
+<p><strong>性能 / 数据</strong></p>
+<p>39 MB 传输的物理下界约 0.16～0.26 ms，而 rank arrival 等待约 7.81 ms；主机发射空隙可达 130～160 ms。TP4 K=720、TP8 K=360 的 GEMM，strided 在 28 组中赢 23 组；swizzle 最多慢 19%。</p>
+<p>Decode MBU 约 76% 是按模型字节估算，非硬件 counter；Prefill 约峰值 24% 是单 kernel，不是全模型 MFU。InferenceX 32 配置中最高 Decode / Prefill 收益 63% / 48%，不是所有 workload 平均收益。</p>
+<p><strong>为什么值得关注</strong></p>
+<p>它把表面通信瓶颈拆为抵达等待、主机调度、真实传输与算子时间，提供可逐事件核对的归因路径。</p>
+<p><strong>判断</strong></p>
+<p>复用既有压测输入并抓 trace；按出现次数、关键路径与可重叠时间计算收益。只有证明链路真在等带宽，才值得先换互连或并行度。</p>
+<p><strong>来源</strong></p>
+<p><a href="#source-s29">S29</a>，vLLM 工程复盘，2026-12-15。</p>
+<h2 id="24-gpu-npu-mismatch">24｜跨 GPU / NPU 零 mismatch：可验证短实验，尚有明显开销</h2>
+<p><strong>事件</strong></p>
+<p>12 月 15 / 18 日分别公布 GPU↔Atlas 950、GB200↔H200 的数值对齐路线，使用 DeepSeek V4.1-Flash-1017，而非本周 1214 权重。<a href="#source-s30">S30</a> <a href="#source-s31">S31</a></p>
+<p><strong>技术解读</strong></p>
+<p>NVIDIA 路线统一 FP16 / BF16、固定每 K32 reduction，处理 Tensor Core 分组与精度差异；原生 FP8 跨代仍会漂移。Atlas 路线用三 slice Ozaki INT8 与固定 FP32 重构建立双方相同计算序列，目标是双方 bitwise 一致，非理想 FP32 点积绝对无误差。</p>
+<p><strong>性能 / 数据</strong></p>
+<div class="table-scroll"><table>
+<thead>
+<tr>
+<th>实验</th>
+<th>证据</th>
+<th>不能外推的结论</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>GB200 PCP8 / H200 DP8</td>
+<td>240 positions、480 full-vocabulary tensors，均零 mismatch</td>
+<td>任意算子、模型和长训练都一致</td>
+</tr>
+<tr>
+<td>Atlas，两个 GSM GRPO steps</td>
+<td>3,466/3,466 raw logprob bit match；40 层有非零梯度</td>
+<td>大规模 RL 的收敛、吞吐与稳定性已完成</td>
+</tr>
+<tr>
+<td>另一个两 step / 40 层压缩实验</td>
+<td>changed-tensor payload 48.81→7.71 GiB，6.33 倍</td>
+<td>端到端训练或推理快 6.33 倍</td>
+</tr>
+</tbody>
+</table></div>
+<p>八种 SM 的 SFU 穷举一致不意味着全部算子一致。40 层 two-pass FP16 dense microbenchmark 反而因 scale / layout 开销变慢；原文还指出即使 GEMM 免费，某次 step 的总收益仍无法达到 +20%。</p>
+<p><strong>为什么值得关注</strong></p>
+<p>跨训练 / 推理设备概率一致可改善 RL 重要性采样与复现，但工程目标应从“对齐”进一步走到“对齐且总成本可接受”。</p>
+<p><strong>判断</strong></p>
+<p>跟踪真实长训练、精度开关、布局转换和完整 step 耗时。当前支持特定短实验的强一致证据，不支持任意 GPU / NPU 组合已可无损高效混用。</p>
+<p><strong>来源</strong></p>
+<p><a href="#source-s30">S30</a> <a href="#source-s31">S31</a>，vLLM，2026-12-18 / 15。</p>
+<h2 id="25vllm-gr-onetrans-gpu">25｜vLLM-GR / OneTrans：缓存归属是副本软亲和，不是固定 GPU</h2>
+<p><strong>事件</strong></p>
+<p>「延续此前事件」此前已报道 vLLM-GR；12 月 16 日新增 OneTrans 的生产服务机制与测量。<a href="#source-s32">S32</a></p>
+<p><strong>技术解读</strong></p>
+<p>产品、短视频、直播候选生成通过三步 SID 得到约 1,000 candidates。用户软一致性哈希到 replica，允许 spillover；共享 host KV 延长缓存寿命，不能解释为用户永远绑定某张 GPU。packed gRPC arrays、zero-copy、in-process 调用减少每次小输出的链路成本。</p>
+<p><strong>性能 / 数据</strong></p>
+<p>random-init Qwen MoE、1 H20、B4、4K 输入、1,000 candidates：roundtrip 152→114 ms；in-process 再减少约 2 ms 为单独估计。4K / B4 的 EngineCore：cold=103.83 ms、host=37.75 ms、HBM=33.91 ms；其他条件 host 比 HBM 多约 0.27～3.85 ms。</p>
+<p>batcher P99&lt;1 ms 不含排队。result cache=30%～50% requests、prefix=35%～60% input；估算避免 Prefill 55%～80% 带有等输入长度假设。util=86.1%、SM=77.6%、TC=56.2% 不是 MFU。</p>
+<p><strong>为什么值得关注</strong></p>
+<p>生成式推荐每次输出短、重复前缀多，通信、批处理和状态归属可能比大模型主干更影响实际响应。</p>
+<p><strong>判断</strong></p>
+<p>模型 / catalog 版本应隔离缓存，过期状态要验证。nearline fallback 成功不能记为在线生成成功；随机初始化性能也不能代表业务模型效果。</p>
+<p><strong>来源</strong></p>
+<p><a href="#source-s32">S32</a>，vLLM-GR / OneTrans，2026-12-16。</p>
+<h2 id="26pytorch-cuda-graph-profiling-kernel">26｜PyTorch CUDA Graph profiling：把图内 kernel 对回模型层</h2>
+<p><strong>事件</strong></p>
+<p>12 月 16 日 PyTorch 公布 Graph kernel 与 fully qualified layer name 的映射方法。<a href="#source-s33">S33</a></p>
+<p><strong>技术解读</strong></p>
+<p>CUDA 13.1 的 node ID 与 Inductor 编译时 kernel 标记关联，再在运行 trace 中 join。编译和后处理完成映射，避免把大量诊断操作放进 runtime 热路径。</p>
+<p><strong>性能 / 数据</strong></p>
+<p>小网络中的 15 个 kernels 全部映射。相关 PR 为 187061，commit a81b15bf88。需使用 nsys <code>--cuda-graph-trace=node</code>，并开启相应 cudagraphs / annotations。没有公布模型吞吐提升。</p>
+<p><strong>为什么值得关注</strong></p>
+<p>有图内节点到源码层的对应关系，才更容易逐算子解释同步、回读与 launch 开销是否真的消失。</p>
+<p><strong>判断</strong></p>
+<p>适合性能归因，不能当作模型加速 feature 的实测收益。真实项目要核对 CUDA、PyTorch 和 nsys 的版本匹配。</p>
+<p><strong>来源</strong></p>
+<p><a href="#source-s33">S33</a>，PyTorch，2026-12-16。</p>
+<h2 id="27mlx-v0330-int8-qmm">27｜MLX v0.33.0：训练融合、重计算与 INT8 QMM 开关</h2>
+<p><strong>事件</strong></p>
+<p>12 月 18 日 MLX 发布 v0.33.0，官方 release 记录训练与矩阵计算更新。<a href="#source-s34">S34</a></p>
+<p><strong>技术解读</strong></p>
+<p>training JIT fusion（PR4953）、compile recompute（PR4991）和 NAX INT8 quantized matmul（PR4802）分别影响融合、激活内存与量化计算路径。环境变量 <code>MLX_COMPILE_RECOMPUTE=1</code>、<code>MLX_ENABLE_INT8_QMM=1</code> 为 opt-in，升级不代表自动开启。</p>
+<p><strong>性能 / 数据</strong></p>
+<p>release 未给出统一模型性能收益。还包含 FP32 grad clipping（PR4972），移除 Ubuntu 22.04 / macOS 14 / Python 3.10 的预构建支持；源码构建仍需核对具体环境兼容性。</p>
+<p><strong>为什么值得关注</strong></p>
+<p>Apple Silicon 的训练和量化优化进入框架开关层，对本地内存峰值与版本兼容有实际影响。</p>
+<p><strong>判断</strong></p>
+<p>先核对安装环境与开关生效，再比较同权重、同输入的延迟和内存。重计算可能用更多计算换激活空间，不应只按“省内存”判断更快。</p>
+<p><strong>来源</strong></p>
+<p><a href="#source-s34">S34</a>，MLX 官方 Release，2026-12-18。</p>
+<h2 id="28nvidia-rubin-rl-reciperollout-trainer">28｜NVIDIA Rubin RL recipe：Rollout 提速要服从 Trainer 节奏</h2>
+<p><strong>事件</strong></p>
+<p>「延续此前事件」11 月 23 日 MLPerf v6.1 结果已发布；12 月 14 日新增 TensorRT-LLM / Rubin 的 RL 工程说明。<a href="#source-s35">S35</a></p>
+<p><strong>技术解读</strong></p>
+<p>Qwen3.5-397B GRPO 中，工具轨迹约 30 次调用，上下文从 8K 增到 30K，新生成约 1.4K，缓存命中约 96%。PD 分离、refit、同步和 piecewise graph 一起决定 rollout 能否跟上训练，而非单节点 Decode 越快越好。</p>
+<p><strong>性能 / 数据</strong></p>
+<p>约 10 步到目标、不含 validation：56 GPU=28.47 分钟，64 GPU=24.82 分钟，global 512 trajectories。refit 21→2.5 s（约 −88%）；ADP sync iteration 约 −16%；piecewise graph 在 64-GPU aggregated run 约 −24%。这些是不同优化 / 对照，不能累乘出一个虚构总体收益。</p>
+<p><strong>为什么值得关注</strong></p>
+<p>RL 资源配置要同时考虑 trainer pace、rollout 长度、缓存和权重更新，服务 TPS 与训练完成时间不是一回事。</p>
+<p><strong>判断</strong></p>
+<p>四步 staleness 涉及资源与算法的共同约束；应测真实工具任务与收敛，不把短目标步数或 rollout 快当作最终训练质量提升。</p>
+<p><strong>来源</strong></p>
+<p><a href="#source-s35">S35</a>，NVIDIA，2026-12-14。</p>
+<h2 id="29oci-packaged-skills">29｜OCI-packaged Skills：可验证分发不等于执行结果正确</h2>
+<p><strong>事件</strong></p>
+<p>12 月 16 日 NVIDIA 提出带签名、版本与元数据的 OCI Skills 分发方案。<a href="#source-s36">S36</a></p>
+<p><strong>技术解读</strong></p>
+<p>OCI package 签名与包内 Skill 签名验证不同对象；SBOM、VEX 和 referrers 追踪依赖、漏洞与关联资产，草案 Agent Package Spec 提供统一描述。包可以经 registry 进入离线环境，但 runtime 和信任配置仍需部署。</p>
+<p><strong>性能 / 数据</strong></p>
+<p>cuOpt 用作小型验证，不是统一 Agent benchmark；没有公布性能、任务成功率或端到端离线部署成本。</p>
+<p><strong>为什么值得关注</strong></p>
+<p>Agent 的依赖越来越像软件供应链，固定版本、来源与内容比复制一段提示词更有利于复现。</p>
+<p><strong>判断</strong></p>
+<p>签名证明来源和内容完整性，不证明工具行为正确。离线可用还需 trust keys、registry、runtime 与模型；不能把包下载成功当成 air-gap 环境已就绪。</p>
+<p><strong>来源</strong></p>
+<p><a href="#source-s36">S36</a>，NVIDIA，2026-12-16。</p>
+<h2 id="30streamduo">30｜StreamDuo：历史描述与最近画面承担不同职责</h2>
+<p><strong>事件</strong></p>
+<p>12 月 16 日论文 v1 公开《Harmonizing Past and Present》，提出 StreamDuo。<a href="#source-s37">S37</a></p>
+<p><strong>技术解读</strong></p>
+<p>CaptionHistory 教师处理历史事件，Recent4 教师处理最近四帧；基于证据选择教师的 on-policy self-distillation 训练单一学生。历史压成文字能控制 KV 增长，最近帧保留视觉细节；训练帮助模型判断何时该依赖哪种证据。</p>
+<p><strong>性能 / 数据</strong></p>
+<div class="table-scroll"><table>
+<thead>
+<tr>
+<th>论文条件</th>
+<th style="text-align: right;">4B</th>
+<th style="text-align: right;">8B</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>OVO-Bench</td>
+<td style="text-align: right;">72.65%</td>
+<td style="text-align: right;">74.51%</td>
+</tr>
+<tr>
+<td>StreamingBench</td>
+<td style="text-align: right;">82.67%</td>
+<td style="text-align: right;">83.31%</td>
+</tr>
+</tbody>
+</table></div>
+<p>表中使用 1 fps、只能访问查询时刻之前的视频前缀。论文公开 56,081 QA 和教师分配代码，并在 2B～32B 模型家族做扩展分析；没有据此给出统一端侧 TPS。</p>
+<p><strong>为什么值得关注</strong></p>
+<p>连续视频的历史记忆与当前感知不应只用一个“删 Token 比例”衡量，文字记忆与视觉窗口有不同信息损失。</p>
+<p><strong>判断</strong></p>
+<p>值得测试长期细字、重复事件、错误 caption 与回溯定位。它与上期 CausalViT 的编码缓存不同，本周新增是记忆表示和教师分工，不重复作为相同技术报道。</p>
+<p><strong>来源</strong></p>
+<p><a href="#source-s37">S37</a>，arXiv:2612.26075v1，2026-12-16。</p>
+<h2 id="31360-jepa">31｜360°-JEPA：把全景几何交给训练，推理保留普通骨干</h2>
+<p><strong>事件</strong></p>
+<p>12 月 14 日 v1 公开《360°-JEPA》，研究普通视觉骨干对球面旋转和极区畸变的适应。<a href="#source-s38">S38</a></p>
+<p><strong>技术解读</strong></p>
+<p>通过精确 3D 射线旋转生成对应，student 输入 masked 256×512，teacher 384×768；预测特征而非直接重建像素。teacher 与 predictor 在训练后丢弃，不额外加入球面算子，推理保持同骨干。</p>
+<p><strong>性能 / 数据</strong></p>
+<p>85K 训练数据，DINOv3-L 约 1.2～1.5 GPU-hours、&lt;10 GiB；相同骨干 335.81 GFLOPs。polar mIoU 从 19.72 到 JEPA-P 46.78、JEPA-C 45.36；论文报告 rotated segmentation 约 +5.46 点、linear depth δ1 约 +10.94 点。</p>
+<p><strong>为什么值得关注</strong></p>
+<p>几何一致性可通过训练吸收，部署不一定要增加复杂算子，适合全景相机、机器人与环视任务。</p>
+<p><strong>判断</strong></p>
+<p>“零额外推理开销”是相同骨干的比较，不意味着整个系统零成本。polar 结果为单 seed，其他部分三 seeds；不同骨干的最大值也不能移用到所有模型。适合扩展到真实镜头、极区和设备输入排布的固定测试。</p>
+<p><strong>来源</strong></p>
+<p><a href="#source-s38">S38</a>，arXiv:2612.22573v1，2026-12-14。</p>
+<h2 id="32reinforce-k-kl">32｜REINFORCE-K：用前向 KL 约束异步概率漂移</h2>
+<p><strong>事件</strong></p>
+<p>12 月 17 日 v1 提出 REINFORCE-K，面向 rollout / learner 的 kernel mismatch 与 weight lag。<a href="#source-s39">S39</a></p>
+<p><strong>技术解读</strong></p>
+<p>保留 unclipped importance sampling，增加 forward-KL 项，使 learner 不远离 rollout 记录概率。与通过底层实现消除 mismatch 的路线不同，它从训练目标约束概率比值；还能处理权重过期，而不仅是 kernel 数值。</p>
+<p><strong>性能 / 数据</strong></p>
+<p>论文在 35B MoE、9B dense 的长工具 Agent 与 reasoning 中比较稳定性、准确率和较大 policy lag。理论方差界有 <strong>bounded ratios</strong> 假设；“每 Token reward update 无偏”不等于加入正则后的整个目标无偏。未提供可直接移用到特定线上部署的吞吐或成本结论。</p>
+<p><strong>为什么值得关注</strong></p>
+<p>本周的零 mismatch 工程与该论文给出两条互补思路：降低概率差的来源，或在训练中控制它的影响。</p>
+<p><strong>判断</strong></p>
+<p>需要在固定模型、reward、policy lag 与真实工具轨迹下复现。KL 强度也可能限制有效策略更新，不能凭理论界保证任意异步训练稳定。</p>
+<p><strong>来源</strong></p>
+<p><a href="#source-s39">S39</a>，arXiv:2612.27713v1，2026-12-17。</p>
+<h2 id="33feal-agent">33｜FEAL：科学 Agent 必须识别坏测量与安全停止</h2>
+<p><strong>事件</strong></p>
+<p>12 月 15 日《First Exam for Agentic Laboratories》v1 公开，以真实实验测量构建虚拟实验任务。<a href="#source-s40">S40</a></p>
+<p><strong>技术解读</strong></p>
+<p>Agent 在固定预算内选择测量、解释读数、识别受损数据，并决定继续、报告或求助。验收不是“仪器接口调用成功”，而是是否始终保持有证据的实验状态。</p>
+<p><strong>性能 / 数据</strong></p>
+<p>12 模型、9 领域、90 experiment families、每模型 2,317 instances。最好的 GPT-6 Astra 只在 15/90 families 中通过所有 instances；这是严格家族级成功率，非逐样本 accuracy。50.1% 的<strong>已分类失败</strong>涉及误读数据、伪影或证据不足；另审计 14 实验、2,800 runs，6.4% runs 有 safety violations。三个数字分母不同。</p>
+<p><strong>为什么值得关注</strong></p>
+<p>空白图像可能表示零目标，也可能表示染色失败；Agent 必须区分业务负例与流程失败。这一要求同样适用于 OCR、隐私检测与 GUI 验收。</p>
+<p><strong>判断</strong></p>
+<p>这是虚拟实验，不是机器人实验室已自主运行的证明。值得借鉴异常注入、证据状态和停止规则，尤其避免把推理失败记为正常未命中。</p>
+<p><strong>来源</strong></p>
+<p><a href="#source-s40">S40</a>，arXiv:2612.25628v1，2026-12-15。</p>
+<h2 id="34micron">34｜Micron 财报：存储收入与现金流继续扩张</h2>
+<p><strong>事件</strong></p>
+<p>12 月 17 日 Micron 发布 FY2027 Q1 财报，季度截止 12 月 3 日。<a href="#source-s41">S41</a></p>
+<p><strong>技术解读</strong></p>
+<p>云与核心数据中心需求拉动存储收入，但财报覆盖多个业务、价格和产品组合，不应把收入增长全部换算成 HBM 数量或 GPU 装机增量。</p>
+<p><strong>性能 / 数据</strong></p>
+<div class="table-scroll"><table>
+<thead>
+<tr>
+<th>财报项目</th>
+<th style="text-align: right;">美元</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>收入</td>
+<td style="text-align: right;">$63.613B；上季 $54.229B，上年同期 $13.643B</td>
+</tr>
+<tr>
+<td>GAAP / non-GAAP 净利润</td>
+<td style="text-align: right;">$47.211B / $45.895B</td>
+</tr>
+<tr>
+<td>经营现金流</td>
+<td style="text-align: right;">$48.248B</td>
+</tr>
+<tr>
+<td>净资本支出 / adjusted FCF</td>
+<td style="text-align: right;">$11.730B / $36.515B</td>
+</tr>
+<tr>
+<td>CMBU / CDCBU 收入</td>
+<td style="text-align: right;">$20.909B / $20.892B</td>
+</tr>
+<tr>
+<td>FY2027 Q2 收入指引</td>
+<td style="text-align: right;">$68B ± $1.5B</td>
+</tr>
+</tbody>
+</table></div>
+<p>63.613/54.229−1≈17.3% 环比；63.613/13.643−1≈366.3% 同比。指标按原始财报保留 GAAP 与调整后口径。</p>
+<p><strong>为什么值得关注</strong></p>
+<p>存储产能、封装和现金流是 AI 基础设施扩张的重要约束；企业投资能力与交付节奏值得持续跟踪。</p>
+<p><strong>判断</strong></p>
+<p>收入指引不是已实现结果。二手“HBM 已售罄至 2030”等说法未在本次官方材料中核实，省略；不由收入直接推算新增 GPU、带宽或推理成本。</p>
+<p><strong>来源</strong></p>
+<p><a href="#source-s41">S41</a>，Micron Investor Relations，2026-12-17。</p>
+<h2 id="35anthropic">35｜Anthropic 经济与科学使用研究：观察收益，也保留因果边界</h2>
+<p><strong>事件</strong></p>
+<p>12 月 15 日经济研究、16 日科学 Working Paper 2026-05 公开。科学论文延续此前简报，新增正式研究；与上期 49 万访谈不是同一份材料。<a href="#source-s42">S42</a> <a href="#source-s43">S43</a></p>
+<p><strong>技术解读</strong></p>
+<p>经济报告比较 AI 暴露行业与整体生产率；科学报告结合 Claude / Claude Code 使用和研究者访谈，区分可由软件加速的工作与湿实验、仪器等物理瓶颈。</p>
+<p><strong>性能 / 数据</strong></p>
+<div class="table-scroll"><table>
+<thead>
+<tr>
+<th>研究</th>
+<th>数据</th>
+<th>解释边界</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>经济研究</td>
+<td>暴露最高四分位行业，年生产率增速约高 6 个百分点</td>
+<td>行业相关差，不是全经济由 AI 增长 6%</td>
+</tr>
+<tr>
+<td>谨慎整体 AI 归因估计</td>
+<td>每年约 0.3～1 个百分点</td>
+<td>观察性分析，非确定因果</td>
+</tr>
+<tr>
+<td>调查中的 AI 可做工作占比</td>
+<td>44%，4 月为 36%</td>
+<td>主观报告，非所有工作已自动化</td>
+</tr>
+<tr>
+<td>科学研究</td>
+<td>约 207K 对话与 528 科学家</td>
+<td>使用者样本，不代表全部科研群体</td>
+</tr>
+<tr>
+<td>top-20 capability tasks</td>
+<td>使用相对时间分配预期约 2～4 倍</td>
+<td>能力 / 使用集中度，不是论文产出提升倍率</td>
+</tr>
+<tr>
+<td>活跃 AI 用户预期</td>
+<td>约 40% 认为 2030 会自主开展研究</td>
+<td>用户预测，不是技术路线已实现</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>为什么值得关注</strong></p>
+<p>软件工作可迅速加速，物理实验仍可能限制总进度；这一差异会影响 Agent 应用优先级和投入回报。</p>
+<p><strong>判断</strong></p>
+<p>尚未观察到工资 / 失业率明显分化，不代表未来没有影响。选型应测真实工作节省、复核负担和失败代价，不把调查预期直接当业务承诺。</p>
+<p><strong>来源</strong></p>
+<p><a href="#source-s42">S42</a> <a href="#source-s43">S43</a>，Anthropic，2026-12-15 / 16。</p>
+<h2 id="36github">36｜GitHub / 开源社区：当前规模与可比差分分开报告</h2>
+<p><strong>事件</strong></p>
+<p>12 月 21 日 UTC 06:50:17～06:50:35，通过 GitHub 官方 API 采集候选仓库；历史前点为 12 月 15 日 UTC 04:11:48～04:11:57。<a href="#source-s44">S44</a></p>
+<p><strong>技术解读</strong></p>
+<p>以下是推理 / 本地基础候选池，不是 GitHub 全站 Trending。两点跨度约 <strong>6 天 2 小时 38 分钟</strong>，前点已在本期开始之后、后点在本期结束之后，不能称 12 月 14～20 日净增 Star 或完整七天增长。</p>
+<p><strong>性能 / 数据</strong></p>
+<div class="table-scroll"><table>
+<thead>
+<tr>
+<th>推理 / 本地基础候选池，按当前总 Star</th>
+<th style="text-align: right;">当前 Star</th>
+<th style="text-align: right;">两快照差</th>
+<th style="text-align: right;">差 / 前点</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>llama.cpp</td>
+<td style="text-align: right;">140,029</td>
+<td style="text-align: right;">+816</td>
+<td style="text-align: right;">+0.586%</td>
+</tr>
+<tr>
+<td>vLLM</td>
+<td style="text-align: right;">99,230</td>
+<td style="text-align: right;">+393</td>
+<td style="text-align: right;">+0.398%</td>
+</tr>
+<tr>
+<td>SGLang</td>
+<td style="text-align: right;">40,060</td>
+<td style="text-align: right;">+209</td>
+<td style="text-align: right;">+0.524%</td>
+</tr>
+<tr>
+<td>MLX</td>
+<td style="text-align: right;">29,571</td>
+<td style="text-align: right;">+64</td>
+<td style="text-align: right;">+0.217%</td>
+</tr>
+<tr>
+<td>semantic-router</td>
+<td style="text-align: right;">6,813</td>
+<td style="text-align: right;">+102</td>
+<td style="text-align: right;">+1.520%</td>
+</tr>
+<tr>
+<td>speculators</td>
+<td style="text-align: right;">1,033</td>
+<td style="text-align: right;">+9</td>
+<td style="text-align: right;">+0.879%</td>
+</tr>
+</tbody>
+</table></div>
+<p>同池按差分绝对量：llama.cpp、vLLM、SGLang；按比例：semantic-router、speculators、llama.cpp。两种排序服务不同问题，不能混用。其他类别另列：TRL 当前 20,056，差 +41（+0.205%）；Diffusers 当前 35,149，没有前点，不给增长。</p>
+<p><strong>为什么值得关注</strong></p>
+<p>当前值得实际测试的是：本地权重 / KV 的完整预算、vLLM 的状态与推荐服务机制、MLX 新开关、HF 的 Harness 和浏览器生成实现。Star 只能提示社区关注，不能证明质量或任务完成。</p>
+<p><strong>判断</strong></p>
+<p>缺少可比 24 小时 / 7 天 / 30 天历史序列，不制作相应飙升榜；不把仓库在本周 pushed 就认作本周重大功能发布。项目取舍仍按实际技术新增与可复现结果判断。</p>
+<p><strong>来源</strong></p>
+<p><a href="#source-s44">S44</a>，GitHub 官方 API 快照；release 的本周具体新增见本报告 MLX、Diffusers.js 等主题。</p>
+<h2 id="_2">本期总结与技术趋势判断</h2>
+<p>以下为基于本期证据的分析。</p>
+<p><strong>第一，Agent 模型与执行系统正在联合优化。</strong> Helium 减少思考与撤销、DeepSeek 并行工具、HF 在 Harness 中训练长度预算，目标都更接近“完成任务用了多少时间和 Token”。同模型在不同 Harness 的差异仍很大，排行榜不能只看模型名称。</p>
+<p><strong>第二，实时交互的竞争转向持续状态与并行控制。</strong> 语音、视频、工具、后台推理同时运行后，取消、打断、fork、compaction 和用户接管比单次生成速度更重要。Inkling 的部分任务提升、部分下降也说明后台协作不是无条件收益。</p>
+<p><strong>第三，长上下文部署必须计算状态，不只算权重。</strong> Glimmer 的 low-bit KV、Kimi 的多类主机状态、vLLM-GR 的副本软亲和，都把状态寿命与归属放到核心位置。内存节省可能换来传输、复杂调度和恢复成本，应一起计入。</p>
+<p><strong>第四，性能优化需要逐事件和逐层归因。</strong> AllReduce 等待、workgroup 不足、scale 排布、图地址变化，可能比峰值算力更决定真实性能。Mock KV、高接受率、单算子或纯 Decode 的结果只能说明对应阶段；业务承诺还需完整入口、排队、错误率与任务换算。</p>
+<p><strong>第五，可靠性评测开始明确区分正常负例与流程失败。</strong> FEAL、结构化决策与真实 GUI 验收都要求识别证据是否可信。科学 Agent 的虚拟环境、机器人 horizon 与实时 benchmark 各自回答不同问题，不能合成一个“通用 Agent 已成熟”的判断。</p>
+<p><strong>第六，产业收益的方向明确，量化仍需谨慎。</strong> 存储财报显示需求扩张，生产率研究观察到行业分化；但价格、产品结构、样本选择与物理瓶颈仍影响结论。应以业务可复测的节省与成本作为投入依据。</p>
+<h2 id="howie">对 Howie 的建议</h2>
+<div class="table-scroll"><table>
+<thead>
+<tr>
+<th>优先级</th>
+<th>值得做的事</th>
+<th>验收口径</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>本地评估 Glimmer 1.5 与现有模型</td>
+<td>同输入 / 任务 / 思考预算；权重、KV、drafter、CPU offload 与峰值物理内存分别记录；不触发 swap；完整任务成功</td>
+</tr>
+<tr>
+<td>1</td>
+<td>在既有 Harness 比较 Helium、DeepSeek 1214、Cascade</td>
+<td>固定工具、最大输出与验收；逐任务成功率、轮数、Token、耗时和失败恢复，不能只看调用成功</td>
+</tr>
+<tr>
+<td>1</td>
+<td>复盘现有推理 trace</td>
+<td>保持原压测脚本与输入；逐次量化 host gap、真实通信、算子排布与关键路径；MFU / MBU 按适用口径单列</td>
+</tr>
+<tr>
+<td>2</td>
+<td>验证真实实时 / GUI 最小任务</td>
+<td>Skydive 已有 Windows；先用单一可见动作验收，再扩展打断、接管、工具失败和长任务</td>
+</tr>
+<tr>
+<td>2</td>
+<td>复测 HF Qwen4 adapter 的成本 / 精度取舍</td>
+<td>同 Harness、同档位、逐任务翻转；avg@3 与 pass@3 分开；带置信区间，不直接宣称无损</td>
+</tr>
+<tr>
+<td>2</td>
+<td>跟踪 StreamDuo 与 360°-JEPA</td>
+<td>视频历史细字与错误 caption；全景旋转、极区、设备输入一致性；不只复现平均分</td>
+</tr>
+<tr>
+<td>3</td>
+<td>小范围尝试 Diffusers.js</td>
+<td>完整冷启动与生成耗时、峰值内存、实际浏览器兼容、多轮素材一致性；模型许可单独核</td>
+</tr>
+<tr>
+<td>持续观察</td>
+<td>π1、跨硬件零 mismatch、结构化决策</td>
+<td>等待公开完整训练 / 任务 / 延迟证据；决策先用同 dev 集锁定阈值对齐</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="_3">覆盖边界与核验说明</h2>
+<ul>
+<li><strong>严格按事件日期去重。</strong> 本周媒体重推但无实质新增的 NexTron（12 月 12 日）、PreMortem（12 月 13 日）、vLLM-Omni Full Duplex（11 月 26 日）不收录为新事件。Apriel 仅见本周报道 / 修改时间，独立首次公开日期证据不足，不单列本周新模型。</li>
+<li><strong>历史内容更正：Qwen-Image-2.1。</strong> 上期覆盖边界将该模型关联到 12 月 15 日；本次核实官方博客显示 <strong>2026-09-20</strong>，Hub 创建 09-14、最后修改 09-30，不能按 12-15 新发布。保留旧报告只读，在此更正；本周仅收录 Diffusers.js 的新适配。<a href="#source-s45">S45</a> <a href="https://howieyin.github.io/weekly/2026-12-14_2026-12-20.html">上期报告</a></li>
+<li><strong>日期证据层级不同。</strong> Gemini Agent 以官方 meta / JSON-LD 确认；Glimmer 官方正文与卡片结合 12-18 发布报道；Fish 官方权重卡与公开发布报道交叉核对，12-11 仓库创建不等于 12-14 产品发布。</li>
+<li><strong>原文访问边界。</strong> Fish 产品博客直接抓取失败，改用完整官方 Thinker / ATD 卡片；PI 官方页面直接访问出现 429，正文经官方页面抓取补读；Inkling 直接 HTML 截断，使用官方完整正文补读。没有把失败响应当来源已读。</li>
+<li><strong>版本与样本不混用。</strong> AA v5.1 与 v5.0.2、OSWorld 82 任务离线与全套、不同 TerminalBench / SWE 版本、生产 endpoint 与开放组件分开。厂商内部与合作方私有测试明确标注。</li>
+<li><strong>性能非本地实测。</strong> 保留 Mock KV、合成接受长度、cached input、单 kernel、量化格式、同 / 不同思考预算、短 GRPO 训练步数、changed-tensor payload 等条件。没有将图表坐标近似读取当严格对照，也没有计算无依据的端到端节省。</li>
+<li><strong>GitHub 不冒充时间窗趋势。</strong> 当前快照采于 12-21，历史前点采于 12-15；只能说明两快照差。没有 24h / 7d / 30d 可靠历史，不补造完整榜单。</li>
+<li><strong>范围内没有核实到值得单列的新融资 / IPO 传闻或确定新芯片出货事件。</strong> 省略未确认传闻、存储订单和重复二手新闻；覆盖 AI Hardware 的实质新增以部署、kernel、缓存和财报为主。</li>
+</ul>
+<h2 id="_4">来源</h2>
+<p><a id="source-s01"></a><strong>S01｜Google Gemini Helium</strong>。2026-12-18。<a href="https://blog.google/innovation-and-ai/models-and-research/gemini-models/introducing-gemini-helium/">https://blog.google/innovation-and-ai/models-and-research/gemini-models/introducing-gemini-helium/</a>。</p>
+<p><a id="source-s02"></a><strong>S02｜DeepSeek V4.1-Flash-1214</strong>。2026-12-14。<a href="https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214">https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214</a>。</p>
+<p><a id="source-s03"></a><strong>S03｜Mistral NemoChonk Nano 模型卡</strong>。2026-12-17 Changelog。<a href="https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview">https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview</a>。</p>
+<p><a id="source-s04"></a><strong>S04｜Mistral NemoChonk Flash 模型卡</strong>。2026-12-17 Changelog。<a href="https://huggingface.co/mistralai/NemoChonk-Flash-422B-A24B-Preview">https://huggingface.co/mistralai/NemoChonk-Flash-422B-A24B-Preview</a>。</p>
+<p><a id="source-s05"></a><strong>S05｜Mistral 5 Ecosystem Open-Weight License</strong>。本次核验 2026-12-21。<a href="https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview/raw/main/LICENSE.md">https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview/raw/main/LICENSE.md</a>。</p>
+<p><a id="source-s06"></a><strong>S06｜Meta Muse Glimmer 1.5 模型卡</strong>。2026-12-18 公开。<a href="https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B">https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B</a>。</p>
+<p><a id="source-s07"></a><strong>S07｜Meta Muse Glimmer 1.5 官方文章</strong>。2026-12-18。<a href="https://research.meta.ai/blog/muse-glimmer-1-5">https://research.meta.ai/blog/muse-glimmer-1-5</a> 、<a href="https://chats-llm.com/en/blog/muse-glimmer-1-5-release">https://chats-llm.com/en/blog/muse-glimmer-1-5-release</a>。</p>
+<p><a id="source-s08"></a><strong>S08｜NVIDIA Cascade 3 模型卡</strong>。2026-12-18。<a href="https://huggingface.co/nvidia/Nemotron-Labs-Cascade-3-30B-A3B">https://huggingface.co/nvidia/Nemotron-Labs-Cascade-3-30B-A3B</a>。</p>
+<p><a id="source-s09"></a><strong>S09｜NVIDIA Cascade 3 官方技术介绍</strong>。2026-12-18。<a href="https://research.nvidia.com/labs/nemotron/nemotron-cascade-3/">https://research.nvidia.com/labs/nemotron/nemotron-cascade-3/</a>。</p>
+<p><a id="source-s10"></a><strong>S10｜Google Gemini Decision 2</strong>。2026-12-15。<a href="https://blog.google/innovation-and-ai/models-and-research/gemini-models/gemini-decision-2/">https://blog.google/innovation-and-ai/models-and-research/gemini-models/gemini-decision-2/</a>。</p>
+<p><a id="source-s11"></a><strong>S11｜NVIDIA Nemotron 3.5 Decision</strong>。2026-12-15。<a href="https://developer.nvidia.com/blog/nvidia-nemotron-3-5-decision-brings-fast-accurate-decisions-to-ai-agents/">https://developer.nvidia.com/blog/nvidia-nemotron-3-5-decision-brings-fast-accurate-decisions-to-ai-agents/</a>。</p>
+<p><a id="source-s12"></a><strong>S12｜OpenAI GPT Live 1.2</strong>。2026-12-18。<a href="https://openai.com/index/introducing-gpt-live-1-2/">https://openai.com/index/introducing-gpt-live-1-2/</a>。</p>
+<p><a id="source-s13"></a><strong>S13｜Google Gemini Live / Duplex 1</strong>。2026-12-16。<a href="https://blog.google/innovation-and-ai/models-and-research/gemini-models/gemini-live-duplex-1/">https://blog.google/innovation-and-ai/models-and-research/gemini-models/gemini-live-duplex-1/</a>。</p>
+<p><a id="source-s14"></a><strong>S14｜Thinking Machines Inkling Interaction</strong>。2026-12-17。<a href="https://thinkingmachines.ai/news/inkling-interaction/">https://thinkingmachines.ai/news/inkling-interaction/</a>。</p>
+<p><a id="source-s15"></a><strong>S15｜Fish Realtime1 Mini Thinker 官方模型卡</strong>。12-14 发布；12-11 仓库创建。<a href="https://huggingface.co/fishaudio/realtime1-mini-thinker">https://huggingface.co/fishaudio/realtime1-mini-thinker</a> 、<a href="https://comfyui-wiki.com/en/news/2026-12-14-fish-realtime1-mini">https://comfyui-wiki.com/en/news/2026-12-14-fish-realtime1-mini</a>。</p>
+<p><a id="source-s16"></a><strong>S16｜Fish Realtime1 Mini ATD 官方模型卡</strong>。12-14 发布；12-11 仓库创建。<a href="https://huggingface.co/fishaudio/realtime1-mini-atd">https://huggingface.co/fishaudio/realtime1-mini-atd</a>。</p>
+<p><a id="source-s17"></a><strong>S17｜Meta Muse Image 2 / Video 2</strong>。2026-12-16，17 更新。<a href="https://about.fb.com/news/2026/12/introducing-muse-image-2-muse-video-2-new-ai-features/">https://about.fb.com/news/2026/12/introducing-muse-image-2-muse-video-2-new-ai-features/</a>。</p>
+<p><a id="source-s18"></a><strong>S18｜Google Lyria 4</strong>。2026-12-15。<a href="https://blog.google/innovation-and-ai/models-and-research/google-deepmind/lyria-4/">https://blog.google/innovation-and-ai/models-and-research/google-deepmind/lyria-4/</a>。</p>
+<p><a id="source-s19"></a><strong>S19｜Physical Intelligence π1</strong>。2026-12-16。<a href="https://www.pi.website/blog/pi1">https://www.pi.website/blog/pi1</a>。</p>
+<p><a id="source-s20"></a><strong>S20｜OpenAI Skydive</strong>。2026-12-14，18 更新 Windows。<a href="https://openai.com/index/meet-skydive/">https://openai.com/index/meet-skydive/</a>。</p>
+<p><a id="source-s21"></a><strong>S21｜Google Gemini Agent</strong>。2026-12-14T17:00:00Z，meta / JSON-LD。<a href="https://blog.google/innovation-and-ai/products/gemini-app/new-gemini-agent/">https://blog.google/innovation-and-ai/products/gemini-app/new-gemini-agent/</a>。</p>
+<p><a id="source-s22"></a><strong>S22｜HF Qwen4 Harness Adapters</strong>。2026-12-18。<a href="https://huggingface.co/blog/qwen4-harness-adapters">https://huggingface.co/blog/qwen4-harness-adapters</a>。</p>
+<p><a id="source-s23"></a><strong>S23｜HF Diffusers.js</strong>。2026-12-15。<a href="https://huggingface.co/blog/diffusersjs">https://huggingface.co/blog/diffusersjs</a>。</p>
+<p><a id="source-s24"></a><strong>S24｜vLLM Atlas 950 / DeepSeek Decode</strong>。2026-12-14。<a href="https://vllm.ai/blog/2026-12-14-atlas-950-superpod-deepseek-v41-flash">https://vllm.ai/blog/2026-12-14-atlas-950-superpod-deepseek-v41-flash</a>。</p>
+<p><a id="source-s25"></a><strong>S25｜vLLM Kimi / MI355X DI</strong>。2026-12-16。<a href="https://vllm.ai/blog/2026-12-16-kimi-k31-pro-di-mi355x">https://vllm.ai/blog/2026-12-16-kimi-k31-pro-di-mi355x</a>。</p>
+<p><a id="source-s26"></a><strong>S26｜vLLM-Ascend EPLB</strong>。2026-12-18。<a href="https://vllm.ai/blog/2026-12-18-vllm-ascend-eplb">https://vllm.ai/blog/2026-12-18-vllm-ascend-eplb</a>。</p>
+<p><a id="source-s27"></a><strong>S27｜vLLM Radeon Attention</strong>。2026-12-14。<a href="https://vllm.ai/blog/2026-12-14-radeon-attention">https://vllm.ai/blog/2026-12-14-radeon-attention</a>。</p>
+<p><a id="source-s28"></a><strong>S28｜AMD HyperLoom Radeon</strong>。2026-12-15。<a href="https://rocm.blogs.amd.com/software-tools-optimization/hyperloom-radeon/README.html">https://rocm.blogs.amd.com/software-tools-optimization/hyperloom-radeon/README.html</a>。</p>
+<p><a id="source-s29"></a><strong>S29｜vLLM When the Trace Blamed AllReduce</strong>。2026-12-15，实验发生于年中。<a href="https://vllm.ai/blog/2026-12-15-when-the-trace-blamed-all-reduce">https://vllm.ai/blog/2026-12-15-when-the-trace-blamed-all-reduce</a>。</p>
+<p><a id="source-s30"></a><strong>S30｜vLLM GB200 / H200 Zero Mismatch</strong>。2026-12-18。<a href="https://vllm.ai/blog/2026-12-18-zero-mismatch-gb200-h200-deepseek-v41">https://vllm.ai/blog/2026-12-18-zero-mismatch-gb200-h200-deepseek-v41</a>。</p>
+<p><a id="source-s31"></a><strong>S31｜vLLM GPU / Atlas 950 Zero Mismatch</strong>。2026-12-15。<a href="https://vllm.ai/blog/2026-12-15-zero-mismatch-gpu-atlas950-deepseek-v41">https://vllm.ai/blog/2026-12-15-zero-mismatch-gpu-atlas950-deepseek-v41</a>。</p>
+<p><a id="source-s32"></a><strong>S32｜vLLM-GR / OneTrans Production Serving</strong>。2026-12-16。<a href="https://vllm.ai/blog/2026-12-16-vllm-gr-onetrans-production-serving">https://vllm.ai/blog/2026-12-16-vllm-gr-onetrans-production-serving</a>。</p>
+<p><a id="source-s33"></a><strong>S33｜PyTorch CUDA Graph kernel / layer mapping</strong>。2026-12-16。<a href="https://pytorch.org/blog/performant-profiling-mapping-cuda-graph-kernels-to-fully-qualified-pytorch-layer-names/">https://pytorch.org/blog/performant-profiling-mapping-cuda-graph-kernels-to-fully-qualified-pytorch-layer-names/</a>。</p>
+<p><a id="source-s34"></a><strong>S34｜MLX v0.33.0 官方 Release</strong>。2026-12-18。<a href="https://github.com/ml-explore/mlx/releases/tag/v0.33.0">https://github.com/ml-explore/mlx/releases/tag/v0.33.0</a>。</p>
+<p><a id="source-s35"></a><strong>S35｜NVIDIA TensorRT-LLM / Rubin RL recipe</strong>。2026-12-14；结果首次发布 11-23。<a href="https://developer.nvidia.com/blog/nvidia-tensorrt-llm-delivers-fastest-mlperf-v6-1-rl-training-on-nvidia-vera-rubin/">https://developer.nvidia.com/blog/nvidia-tensorrt-llm-delivers-fastest-mlperf-v6-1-rl-training-on-nvidia-vera-rubin/</a>。</p>
+<p><a id="source-s36"></a><strong>S36｜NVIDIA Verifiable OCI-packaged Skills</strong>。2026-12-16。<a href="https://developer.nvidia.com/blog/making-agentic-artifact-distribution-more-secure-with-verifiable-oci-packaged-skills/">https://developer.nvidia.com/blog/making-agentic-artifact-distribution-more-secure-with-verifiable-oci-packaged-skills/</a>。</p>
+<p><a id="source-s37"></a><strong>S37｜Harmonizing Past and Present / StreamDuo</strong>。arXiv:2612.26075v1，2026-12-16。<a href="https://arxiv.org/html/2612.26075v1">https://arxiv.org/html/2612.26075v1</a>。</p>
+<p><a id="source-s38"></a><strong>S38｜360°-JEPA</strong>。arXiv:2612.22573v1，2026-12-14。<a href="https://arxiv.org/html/2612.22573v1">https://arxiv.org/html/2612.22573v1</a>。</p>
+<p><a id="source-s39"></a><strong>S39｜REINFORCE-K</strong>。arXiv:2612.27713v1，2026-12-17。<a href="https://arxiv.org/html/2612.27713v1">https://arxiv.org/html/2612.27713v1</a>。</p>
+<p><a id="source-s40"></a><strong>S40｜First Exam for Agentic Laboratories</strong>。arXiv:2612.25628v1，2026-12-15。<a href="https://arxiv.org/abs/2612.25628v1">https://arxiv.org/abs/2612.25628v1</a>。</p>
+<p><a id="source-s41"></a><strong>S41｜Micron FY2027 Q1 Results</strong>。2026-12-17。<a href="https://micron.gcs-web.com/index.php/news-releases/news-release-details/micron-technology-inc-reports-record-results-first-quarter">https://micron.gcs-web.com/index.php/news-releases/news-release-details/micron-technology-inc-reports-record-results-first-quarter</a>。</p>
+<p><a id="source-s42"></a><strong>S42｜Anthropic Economic Index December 2026</strong>。2026-12-15。<a href="https://www.anthropic.com/research/economic-index-december-2026-report">https://www.anthropic.com/research/economic-index-december-2026-report</a>。</p>
+<p><a id="source-s43"></a><strong>S43｜Anthropic Science Working Paper 2026-05</strong>。2026-12-16。<a href="https://www.anthropic.com/research/working-papers/2026-05">https://www.anthropic.com/research/working-papers/2026-05</a>。</p>
+<p><a id="source-s44"></a><strong>S44｜GitHub 官方 API 快照</strong>。2026-12-21 UTC；前点 12-15 UTC。<a href="https://api.github.com/repos/ggml-org/llama.cpp">https://api.github.com/repos/ggml-org/llama.cpp</a> 、<a href="https://api.github.com/repos/vllm-project/vllm">https://api.github.com/repos/vllm-project/vllm</a> 、<a href="https://api.github.com/repos/sgl-project/sglang">https://api.github.com/repos/sgl-project/sglang</a> 、<a href="https://api.github.com/repos/ml-explore/mlx">https://api.github.com/repos/ml-explore/mlx</a> 、<a href="https://api.github.com/repos/vllm-project/semantic-router">https://api.github.com/repos/vllm-project/semantic-router</a> 、<a href="https://api.github.com/repos/vllm-project/speculators">https://api.github.com/repos/vllm-project/speculators</a> 、<a href="https://api.github.com/repos/huggingface/trl">https://api.github.com/repos/huggingface/trl</a> 、<a href="https://api.github.com/repos/huggingface/diffusers">https://api.github.com/repos/huggingface/diffusers</a>。</p>
+<p><a id="source-s45"></a><strong>S45｜Qwen-Image-2.1 日期更正依据</strong>。官方博客 2026-09-20。<a href="https://qwen.ai/blog?id=qwen-image-2.1">https://qwen.ai/blog?id=qwen-image-2.1</a>。</p></article>
+</main>
+<footer class="site-footer"><span>© 2026 Howie Yin</span><div class="footer-links"><a href="./">Back to archive ←</a><a href="../">Home ←</a></div></footer>
+</div>
+</body>
+</html>
