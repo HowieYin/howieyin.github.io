@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark"><meta name="theme-color" content="#0c1016">
+<meta name="description" content="STFT consistency and Griffin–Lim phase reconstruction, with twelve real-speech runs, all-seed metrics and playable audio.">
+<title>频谱幅度一样，为什么语音波形仍然不同？ — Howie Yin</title>
+<link rel="canonical" href="https://howieyin.github.io/lab/griffin-lim-phase.html">
+<link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../assets/article-navigation.css">
+<script src="../assets/article-navigation.js" defer></script>
+<link rel="stylesheet" href="../styles.css?v=3"><style>
+.report { padding: 48px 0; font-size: 16px; line-height: 1.9; overflow-wrap: anywhere; }
+.report h1 { font-size: clamp(28px, 4vw, 42px); letter-spacing: -.6px; line-height: 1.4; margin-bottom: 28px; }
+.report h2 { margin: 52px 0 20px; padding-top: 24px; border-top: 1px solid var(--line); font-size: 25px; }
+.report h3 { font-size: 20px; margin: 28px 0 14px; }
+.report p, .report li { color: var(--secondary); }
+.report strong { color: var(--text); }
+.report a { color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
+.report li { margin: 9px 0; }
+.report code { font-family: var(--mono); font-size: .85em; }
+.report pre { overflow-x: auto; padding: 20px; background: #111720; border: 1px solid var(--line); border-radius: 8px; }
+.report img { display: block; max-width: 100%; height: auto; background: white; padding: 16px; border-radius: 6px; margin: 24px auto; width: 680px; }
+.report .table-scroll { overflow-x: auto; margin: 24px 0; border: 1px solid var(--line); border-radius: 6px; }
+.report table { border-collapse: collapse; width: 100%; min-width: 580px; font-size: 14px; }
+.report th, .report td { border-bottom: 1px solid var(--line); padding: 12px; text-align: left; vertical-align: top; }
+.report th { color: var(--text); background: #111720; }
+.report td { color: var(--secondary); }
+.report .toc { padding: 24px; border: 1px solid var(--line); border-radius: 8px; margin: 32px 0; }
+.report .toc ul { padding-left: 22px; }
+@media(max-width:640px) { .report { font-size: 15px; padding: 32px 0; } .report h2 { font-size: 22px; } .report img { padding: 8px; } }
+
+.formula { padding: 20px; margin: 24px 0; background: #111720; border-left: 3px solid var(--accent); font-family: var(--mono); font-size: 14px; overflow-x: auto; }
+.diagram { display:flex; flex-wrap:wrap; gap:12px; align-items:center; margin:24px 0; padding:20px; border:1px solid var(--line); border-radius:8px; }
+.diagram div { flex:1 1 160px; padding:14px; background:#111720; border:1px solid var(--line); border-radius:6px; }
+.diagram span:not(.diagram-arrow) { display:block; color:var(--secondary); font-size:13px; margin-top:8px; }
+
+figure { margin:28px 0; }
+.figure-scroll { overflow-x:auto; background:white; border-radius:6px; }
+.report .figure-scroll img { display:block; width:680px; min-width:680px; max-width:none; margin:0 auto; padding:20px; }
+.report .figure-scroll.wide img { width:100%; min-width:900px; max-width:1000px; }
+figcaption { color:var(--secondary); font-size:13px; line-height:1.8; margin:12px 0 0; }
+.latex { margin:-12px 0 24px; color:var(--secondary); font-size:13px; }
+.latex summary { cursor:pointer; }
+.latex pre { margin:10px 0; }
+.report .figure-hint { display:none; font-size:12px; margin:0 0 8px; }
+.audio-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); gap:16px; margin:24px 0; }
+.audio-grid > div { min-width:0; border:1px solid var(--line); padding:16px; border-radius:6px; }
+.audio-grid audio { display:block; width:100%; margin:12px 0; }
+.audio-grid a { font-size:13px; }
+@media(max-width:900px) { .report .figure-hint { display:block; } }
+</style></head>
+<body><a class="skip-link" href="#main">Skip to content</a><div class="page">
+<header class="site-header"><a class="wordmark" href="../" aria-label="Howie Yin, home"><span class="brand-mark" aria-hidden="true"></span>howieyin</a>
+<nav aria-label="Main navigation"><a href="../weekly/">Weekly</a><a href="../foundations/" >Foundations</a><a href="../lab/" aria-current="page">Lab</a><a href="../#about">About</a></nav></header>
+<main id="main" class="report"><p class="eyebrow">LAB / SPEECH PHASE RECONSTRUCTION</p><details class="toc"><summary>Contents</summary><ul><li><a href="#section-01">1｜先做一个确定的反例：把整个波形乘−1</a></li><li><a href="#section-02">2｜幅度与相位：每个频率的强度和对齐时刻</a></li><li><a href="#section-03">3｜Griffin–Lim：在“能成波形”和“符合幅度”之间来回投影</a></li><li><a href="#section-04">4｜快速版改了什么：增加动量，也放弃一般收敛保证</a></li><li><a href="#section-05">5｜两段真实语音：固定输入，不拿原相位帮忙</a></li><li><a href="#section-06">6｜实测：幅度更接近，仍可能与原波形很不一样</a></li><li><a href="#section-07">7｜自己听与下载：保持同一增益</a></li><li><a href="#section-08">8｜成本、局限与现代语音模型的关系</a></li><li><a href="#section-09">9｜离线复现与启发</a></li><li><a href="#sources">来源</a></li></ul></details><article><h1>频谱幅度一样，为什么语音波形仍然不同？</h1>
+<p><strong>核心结论：幅度告诉你每个频率有多强，相位决定它们何时叠加。随机给每帧配相位虽能构造同幅度的复数矩阵，却通常拼不成同幅度的真实波形。两段真实语音、各3个种子的实验中，Griffin–Lim减少了重分析幅度误差，快速版进一步降低误差；这仍不等于唯一恢复原波形。</strong></p>
+<p>类型：趣味实验 / 音频逆问题 / Paper解读。发布与实测：2026-12-28。前置：正弦波、复数、短时傅里叶变换。依据 Griffin 与 Lim 1984 的原论文及 Perraudin、Balazs、Søndergaard 2013 的快速算法。[1][2] 不训练模型，不下载声码器；使用普通CPU和真实LibriSpeech语音。</p>
+<h2 id="section-01">1｜先做一个确定的反例：把整个波形乘−1</h2>
+<p>若 y=−x，STFT因线性也整体乘−1，幅度完全相同，波形每个采样点却换了符号。这个全局相位π的歧义已经证明：只凭幅度，无法唯一识别原始有符号波形。它不代表语音质量一定差，也不意味着任意逐帧相位都能得到相同幅度。</p>
+<div class="formula" role="math">A(−x)=−A(x)；|A(−x)|=|A(x)|</div><details class="latex"><summary>LaTeX source</summary><pre><code>A(-x)=-A(x),\qquad |A(-x)|=|A(x)|</code></pre></details>
+<p>A 是固定窗口/步长/边界下的STFT分析算子，x是真实时域信号。下面同时保留原相位基线、整体符号翻转、零相位、随机相位、GL、快速GL，让“确实不可唯一恢复”与“算法有没有改善”分别可验证。</p>
+<h2 id="section-02">2｜幅度与相位：每个频率的强度和对齐时刻</h2>
+<div class="formula" role="math">Cₖ,ₜ = Mₖ,ₜ exp(jθₖ,ₜ)；M=|C|</div><details class="latex"><summary>LaTeX source</summary><pre><code>C_{k,t}=M_{k,t}e^{j\theta_{k,t}},\qquad M_{k,t}=|C_{k,t}|</code></pre></details>
+<p>k是频率bin，t是帧编号，M是线性幅度，θ是相位角，j²=−1。相同强度的两条正弦波，峰值对齐会相加，错开半周期会相消；仅存强度就丢失了这个时间关系。本文输入是完整单边线性STFT幅度，既不是mel频谱，也不是log功率；mel求逆还会多出频率压缩的歧义，不能直接使用本实验结果。</p>
+<div class="diagram"><div><strong>目标幅度 M</strong><span>从真实语音STFT取绝对值；重建不再读取原相位。</span></div><div><strong>候选复谱 C</strong><span>给每个频率/帧补一个相位。</span></div><div><strong>真实波形 y</strong><span>逆变换并处理帧重叠，再STFT重新检查。</span></div></div>
+<p>关键在最后一步。STFT通常有重叠：相邻帧观察同一批时间采样。你不能让某一帧说采样点是0.5、另一帧说同一个点是−0.7，却又要求两帧都完全成立。随机相位矩阵的每格幅度能精确等于M，实际合成后重分析幅度通常就变了。</p>
+<h2 id="section-03">3｜Griffin–Lim：在“能成波形”和“符合幅度”之间来回投影</h2>
+<p>Griffin与Lim（MIT）1984年研究从被修改的STFT恢复信号，先推导最小二乘的加窗重叠合成，再提出迭代。记 A† 为合成逆算子；P_C=A A† 把复谱投到可实现的STFT集合；P_M把各元素幅度换为M，保留相位。</p>
+<div class="formula" role="math">P_C(C)=A(A†C)；P_M(C)=M · phase(C)</div><details class="latex"><summary>LaTeX source</summary><pre><code>P_{\mathcal C}(C)=A(A^\dagger C),\qquad P_M(C)=M\odot\operatorname{phase}(C)</code></pre></details>
+<p>phase(C)是单位复数方向；零幅度候选用约定的方向1，实信号DC和Nyquist频点必须是实数。P_C是线性一致性投影，P_M的集合非凸，因此“交替投影”不能保证找到全局最优或原始相位。经典GL在论文条件下使幅度误差目标不增加，但最多收敛到临界点；不应说它唯一恢复真值。[1]</p>
+<figure><p class="figure-hint">Scroll horizontally to explore the figure →</p><div class="figure-scroll" role="region" tabindex="0" aria-label="Scrollable figure"><img src="../assets/knowledge-2026-12-28/griffin-original-flow.png" alt="Griffin–Lim 原论文 Figure 1，PDF第3页：时域信号→STFT→替换指定幅度→逆变换与合成→下一次迭代。这是原文信号流程，不是本地波形。" loading="lazy"></div><figcaption>Griffin–Lim 原论文 Figure 1，PDF第3页：时域信号→STFT→替换指定幅度→逆变换与合成→下一次迭代。这是原文信号流程，不是本地波形。 <a href="../assets/knowledge-2026-12-28/griffin-original-flow.png" target="_blank" rel="noopener">Full-size figure ↗</a></figcaption></figure>
+<p>本实验用512点周期Hann窗、128点hop，16kHz时每帧32ms、每8ms推进。中心左右补256个零，尾部补到完整帧，固定原信号长度为96000；分析之外的时间采样固定为零。合成先irfft、乘窗，再逐采样重叠求和并除以窗平方和，最后裁回原长度。不是简单把帧首尾拼起来。</p>
+<div class="formula" role="math">y[n] = Σₜ w[n−tH] zₜ[n−tH] / Σₜ w²[n−tH]</div><details class="latex"><summary>LaTeX source</summary><pre><code>y[n]=\frac{\sum_t w[n-tH]z_t[n-tH]}{\sum_t w^2[n-tH]}</code></pre></details>
+<p>H是hop，w是分析/合成窗，zₜ是候选帧谱的逆FFT。这里只在原信号支持范围取值，分母均非零。单边复谱计算误差时DC和Nyquist权重1、内部频点权重2，等价于完整共轭对称谱的Frobenius范数。</p>
+<h2 id="section-04">4｜快速版改了什么：增加动量，也放弃一般收敛保证</h2>
+<p>Perraudin等2013年从GL的梯度式理解出发，加上前后迭代差。我们严格使用原论文Algorithm2的α=.99约定：</p>
+<div class="formula" role="math">t₀=P_M(P_C(c₀))；tₙ=P_C(P_M(cₙ₋₁))<br>cₙ=tₙ+α(tₙ−tₙ₋₁)；yₙ=A†cₙ</div><details class="latex"><summary>LaTeX source</summary><pre><code>t_0=P_M(P_{\mathcal C}(c_0)),\quad t_n=P_{\mathcal C}(P_M(c_{n-1})),\quad c_n=t_n+\alpha(t_n-t_{n-1}),\quad y_n=A^\dagger c_n</code></pre></details>
+<p>c₀是目标幅度加固定随机相位的初值，tₙ是当前一致性投影，α是外推系数；α=0为经典GL。本实现的输出是原论文规定的A†cₙ，不在输出前再加一次幅度替换。初始化t₀也照原式计算，不能直接设零。部分库把momentum重新缩放，数值写“.99”不一定是同一个算法。</p>
+<figure><p class="figure-hint">Scroll horizontally to explore the figure →</p><div class="figure-scroll" role="region" tabindex="0" aria-label="Scrollable figure"><img src="../assets/knowledge-2026-12-28/fastgl-original-algorithm.png" alt="快速GL原论文 Algorithm 2，PDF第3页。P_C1为一致性投影，P_C2为幅度投影；注意初始化与最终x*=G†cₙ。" loading="lazy"></div><figcaption>快速GL原论文 Algorithm 2，PDF第3页。P_C1为一致性投影，P_C2为幅度投影；注意初始化与最终x*=G†cₙ。 <a href="../assets/knowledge-2026-12-28/fastgl-original-algorithm.png" target="_blank" rel="noopener">Full-size figure ↗</a></figcaption></figure>
+<figure><p class="figure-hint">Scroll horizontally to explore the figure →</p><div class="figure-scroll" role="region" tabindex="0" aria-label="Scrollable figure"><img src="../assets/knowledge-2026-12-28/fastgl-original-results.png" alt="快速GL原论文 Figure 1，PDF第3页：在作者的六组音频中比较谱域误差收敛。作者使用周期Gabor变换a=32、M=256，冗余8，与本文有限支持512/128的实现不同。" loading="lazy"></div><figcaption>快速GL原论文 Figure 1，PDF第3页：在作者的六组音频中比较谱域误差收敛。作者使用周期Gabor变换a=32、M=256，冗余8，与本文有限支持512/128的实现不同。 <a href="../assets/knowledge-2026-12-28/fastgl-original-results.png" target="_blank" rel="noopener">Full-size figure ↗</a></figcaption></figure>
+<p>作者明确指出快速版没有一般收敛保证，实验支持其设置中的速度收益。我们只比较同输入、同初相位、同迭代预算；不把“每步必定降低”或“任何音频都更好”写成结论。[2]</p>
+<h2 id="section-05">5｜两段真实语音：固定输入，不拿原相位帮忙</h2>
+<p>从librosa公开示例取得两条LibriSpeech录音：5703-47212-0000（<em>Ashiel Mystery</em>，Garth Comira朗读）与3436-172162-0000（<em>The Age of Chivalry</em>，Anders Lankford朗读）。原始OGG为22.05kHz单声道，SHA256与官方registry一致；预先固定各取前6秒，用resample_poly按320/441重采样到16kHz，评分不归一化。[3]</p>
+<p>每段分别用种子7/19/31初始化，GL与FGL共享同一个c₀，固定256步，在1/4/16/64/256步保存输出。总计12个完整迭代运行，加上真实相位、符号翻转、零相位和随机相位对照，共72个评分输出。原相位只生成目标幅度与基线；迭代输入只有M和随机相位。</p>
+<div class="formula" role="math">e = ‖ |A(y)|−M ‖F / ‖M‖F；SSNR = −20 log₁₀ e</div><details class="latex"><summary>LaTeX source</summary><pre><code>e=\frac{\bigl\|\,|A(y)|-M\,\bigr\|_F}{\|M\|_F},\qquad \mathrm{SSNR}=-20\log_{10}e</code></pre></details>
+<p>e是<strong>实际输出波形重新STFT</strong>的相对幅度误差，不是投影后复数矩阵的零误差；F范数使用上述单边权重。SSNR是同一误差的dB表示，越大越好，不能当作语音识别率或感知质量。对照原相位/符号翻转的e=0，理论SSNR无限；代码以极小正数保护log，所以不把这些保护值当成绩排名。</p>
+<h2 id="section-06">6｜实测：幅度更接近，仍可能与原波形很不一样</h2>
+<figure><p class="figure-hint">Scroll horizontally to explore the figure →</p><div class="figure-scroll wide" role="region" tabindex="0" aria-label="Scrollable figure"><img src="../assets/knowledge-2026-12-28/audio-convergence.svg" alt="两段语音的真实重分析误差。线为3个种子均值，阴影为最小～最大；虚线是随机相位直接合成的均值。横轴迭代数、纵轴相对幅度误差均用对数刻度。" loading="lazy"></div><figcaption>两段语音的真实重分析误差。线为3个种子均值，阴影为最小～最大；虚线是随机相位直接合成的均值。横轴迭代数、纵轴相对幅度误差均用对数刻度。 <a href="../assets/knowledge-2026-12-28/audio-convergence.svg" target="_blank" rel="noopener">Full-size figure ↗</a></figcaption></figure>
+<div class="table-scroll" role="region" aria-label="Scrollable data table" tabindex="0"><table><thead><tr><th>语音</th><th>方法</th><th>幅度相对误差均值±样本SD</th><th>SSNR / dB</th><th>未对齐SI-SDR / dB</th></tr></thead><tbody><tr><td>1</td><td>RANDOM</td><td>0.63369 ± 0.00841</td><td>3.96 ± 0.12</td><td>-39.40 ± 12.45</td></tr><tr><td>1</td><td>GL</td><td>0.08151 ± 0.00187</td><td>21.78 ± 0.20</td><td>-18.39 ± 3.92</td></tr><tr><td>1</td><td>FGL</td><td>0.04019 ± 0.00335</td><td>27.94 ± 0.74</td><td>-24.12 ± 3.63</td></tr><tr><td>2</td><td>RANDOM</td><td>0.63857 ± 0.00519</td><td>3.90 ± 0.07</td><td>-30.16 ± 10.88</td></tr><tr><td>2</td><td>GL</td><td>0.04866 ± 0.00532</td><td>26.29 ± 0.96</td><td>-23.54 ± 9.29</td></tr><tr><td>2</td><td>FGL</td><td>0.01635 ± 0.00373</td><td>35.88 ± 2.00</td><td>-14.05 ± 3.41</td></tr></tbody></table></div>
+<p>SI-SDR先去均值，再把y投到x的最佳单一比例，比较该投影与残差能量；允许整体缩放与符号反转，但不搜索延迟、不对齐局部相位。它是波形诊断，不是本文的优化目标，也不是听觉/可懂度测试。因此较低频谱误差与较高SI-SDR没有必然绑定。</p>
+<div class="table-scroll" role="region" aria-label="Scrollable data table" tabindex="0"><table><thead><tr><th>语音</th><th>方法</th><th>种子</th><th>256步幅度误差</th><th>未对齐SI-SDR / dB</th></tr></thead><tbody><tr><td>1</td><td>GL</td><td>7</td><td>0.082908</td><td>-22.91</td></tr><tr><td>1</td><td>GL</td><td>19</td><td>0.079389</td><td>-16.07</td></tr><tr><td>1</td><td>GL</td><td>31</td><td>0.082236</td><td>-16.19</td></tr><tr><td>1</td><td>FGL</td><td>7</td><td>0.042814</td><td>-22.89</td></tr><tr><td>1</td><td>FGL</td><td>19</td><td>0.041335</td><td>-21.27</td></tr><tr><td>1</td><td>FGL</td><td>31</td><td>0.036413</td><td>-28.21</td></tr><tr><td>2</td><td>GL</td><td>7</td><td>0.053915</td><td>-32.94</td></tr><tr><td>2</td><td>GL</td><td>19</td><td>0.043274</td><td>-23.32</td></tr><tr><td>2</td><td>GL</td><td>31</td><td>0.048797</td><td>-14.36</td></tr><tr><td>2</td><td>FGL</td><td>7</td><td>0.012725</td><td>-17.30</td></tr><tr><td>2</td><td>FGL</td><td>19</td><td>0.016163</td><td>-10.49</td></tr><tr><td>2</td><td>FGL</td><td>31</td><td>0.020170</td><td>-14.37</td></tr></tbody></table></div>
+<figure><p class="figure-hint">Scroll horizontally to explore the figure →</p><div class="figure-scroll wide" role="region" tabindex="0" aria-label="Scrollable figure"><img src="../assets/knowledge-2026-12-28/audio-error-vs-waveform.svg" alt="全部两段×三个种子的随机相位与256步输出；横轴幅度误差，纵轴未对齐SI-SDR。各点都来自真实输出，不能从横轴改善直接推导听感改善。" loading="lazy"></div><figcaption>全部两段×三个种子的随机相位与256步输出；横轴幅度误差，纵轴未对齐SI-SDR。各点都来自真实输出，不能从横轴改善直接推导听感改善。 <a href="../assets/knowledge-2026-12-28/audio-error-vs-waveform.svg" target="_blank" rel="noopener">Full-size figure ↗</a></figcaption></figure>
+<p>例如Speech1的快速版幅度误差在三个种子均下降，但部分种子的SI-SDR反而更低。这不是“算法没执行”：频谱目标与逐点波形目标不同，且相位有歧义。本实验未做ASR、STOI、PESQ或盲听统计，不据此判断文本识别率或主观音质。</p>
+<figure><p class="figure-hint">Scroll horizontally to explore the figure →</p><div class="figure-scroll wide" role="region" tabindex="0" aria-label="Scrollable figure"><img src="../assets/knowledge-2026-12-28/audio-waveforms.svg" alt="固定Speech1、seed7、1.000～1.050秒的波形窗口，原始/随机/GL/FGL使用同一时间轴和纵轴。这是实际采样波形，不是绘制的示意正弦波。" loading="lazy"></div><figcaption>固定Speech1、seed7、1.000～1.050秒的波形窗口，原始/随机/GL/FGL使用同一时间轴和纵轴。这是实际采样波形，不是绘制的示意正弦波。 <a href="../assets/knowledge-2026-12-28/audio-waveforms.svg" target="_blank" rel="noopener">Full-size figure ↗</a></figcaption></figure>
+<h2 id="section-07">7｜自己听与下载：保持同一增益</h2>
+<p>下面是两段6秒音频，迭代输出固定seed7和256步，保留全部其它种子的数值结果。评分使用float64数组；网页播放副本为16kHz PCM16，所有方法与两条语音统一增益1.0，没有逐条提升响度，峰值均未削波。浏览器验证只确认文件、时长与播放进度，没有生成主观听感分数。</p>
+<h3>Speech 1：Ashiel Mystery</h3><div class="audio-grid"><div><strong>原始语音</strong><audio controls preload="metadata" aria-label="Speech 1 original"><source src="../assets/knowledge-2026-12-28/speech1-original.wav" type="audio/wav"></audio><a href="../assets/knowledge-2026-12-28/speech1-original.wav">Download WAV</a></div><div><strong>整体符号翻转</strong><audio controls preload="metadata" aria-label="Speech 1 sign_flip"><source src="../assets/knowledge-2026-12-28/speech1-sign_flip.wav" type="audio/wav"></audio><a href="../assets/knowledge-2026-12-28/speech1-sign_flip.wav">Download WAV</a></div><div><strong>零相位直接合成</strong><audio controls preload="metadata" aria-label="Speech 1 zero_phase"><source src="../assets/knowledge-2026-12-28/speech1-zero_phase.wav" type="audio/wav"></audio><a href="../assets/knowledge-2026-12-28/speech1-zero_phase.wav">Download WAV</a></div><div><strong>随机相位 / seed7</strong><audio controls preload="metadata" aria-label="Speech 1 random"><source src="../assets/knowledge-2026-12-28/speech1-random.wav" type="audio/wav"></audio><a href="../assets/knowledge-2026-12-28/speech1-random.wav">Download WAV</a></div><div><strong>GL / 256步 / seed7</strong><audio controls preload="metadata" aria-label="Speech 1 gl"><source src="../assets/knowledge-2026-12-28/speech1-gl.wav" type="audio/wav"></audio><a href="../assets/knowledge-2026-12-28/speech1-gl.wav">Download WAV</a></div><div><strong>FGL / 256步 / seed7</strong><audio controls preload="metadata" aria-label="Speech 1 fgl"><source src="../assets/knowledge-2026-12-28/speech1-fgl.wav" type="audio/wav"></audio><a href="../assets/knowledge-2026-12-28/speech1-fgl.wav">Download WAV</a></div></div>
+<h3>Speech 2：The Age of Chivalry</h3><div class="audio-grid"><div><strong>原始语音</strong><audio controls preload="metadata" aria-label="Speech 2 original"><source src="../assets/knowledge-2026-12-28/speech2-original.wav" type="audio/wav"></audio><a href="../assets/knowledge-2026-12-28/speech2-original.wav">Download WAV</a></div><div><strong>整体符号翻转</strong><audio controls preload="metadata" aria-label="Speech 2 sign_flip"><source src="../assets/knowledge-2026-12-28/speech2-sign_flip.wav" type="audio/wav"></audio><a href="../assets/knowledge-2026-12-28/speech2-sign_flip.wav">Download WAV</a></div><div><strong>零相位直接合成</strong><audio controls preload="metadata" aria-label="Speech 2 zero_phase"><source src="../assets/knowledge-2026-12-28/speech2-zero_phase.wav" type="audio/wav"></audio><a href="../assets/knowledge-2026-12-28/speech2-zero_phase.wav">Download WAV</a></div><div><strong>随机相位 / seed7</strong><audio controls preload="metadata" aria-label="Speech 2 random"><source src="../assets/knowledge-2026-12-28/speech2-random.wav" type="audio/wav"></audio><a href="../assets/knowledge-2026-12-28/speech2-random.wav">Download WAV</a></div><div><strong>GL / 256步 / seed7</strong><audio controls preload="metadata" aria-label="Speech 2 gl"><source src="../assets/knowledge-2026-12-28/speech2-gl.wav" type="audio/wav"></audio><a href="../assets/knowledge-2026-12-28/speech2-gl.wav">Download WAV</a></div><div><strong>FGL / 256步 / seed7</strong><audio controls preload="metadata" aria-label="Speech 2 fgl"><source src="../assets/knowledge-2026-12-28/speech2-fgl.wav" type="audio/wav"></audio><a href="../assets/knowledge-2026-12-28/speech2-fgl.wav">Download WAV</a></div></div>
+<p>可以先比较原始与整体符号翻转，再比较零/随机相位和迭代结果。单声道整体极性反转常不改变主要听觉内容，但本文没有做听觉实验，实际体验也取决于播放链路。请把“你听到的差异”和“表格测量的幅度误差”分别观察。</p>
+<h2 id="section-08">8｜成本、局限与现代语音模型的关系</h2>
+<p>一段6秒语音有751帧、257个单边频点，单个complex128谱矩阵约2.95MiB；实现同时保留多份谱、时域数组和帧缓冲，峰值内存不能只报这一个矩阵。每次投影约O(TLlogL)，T为帧数、L为FFT长度；256步反复FFT，比单次合成贵。计时覆盖迭代、5次保存与实际评分，12次完整运行耗时1.56～2.70秒（<a href="../assets/knowledge-2026-12-28/audio-timing.csv">全部计时CSV</a>）；是本机CPU墙钟时间，不是声码器一次推理或实时流延迟，快速版的误差收益不等于本测量里每次墙钟都更短。</p>
+<p>GL不需要学习权重，适合逆问题教学、无训练数据的恢复与声学特征调试。现代神经声码器可以学习从mel等特征生成音频的条件先验，通常任务和代价都不同；不能从这两段语音的GL误差推断神经声码器质量。相位重建可能改变音频外观，却没有引入语义理解。</p>
+<p>本实验只有两条朗读语音、固定6秒、同一窗与hop、三个种子，目标幅度来自真实信号而非模型预测。噪声、音乐、稀疏频谱、预测mel、其它采样率或窗函数都需要另外测试。这里不涉及LLM Prefill/Decode，也没有测NPU、GPU或电池开销。</p>
+<h2 id="section-09">9｜离线复现与启发</h2>
+<p><a href="../assets/knowledge-2026-12-28/griffin-lim-reproduce.zip">完整离线复现包</a>包含原始OGG与署名、固定重采样数组、目标幅度、全部72个输出数组与指标、数值校验及独立审计，不需要再次下载录音。包已干净解压并完整重跑12次。原始评分见<a href="../assets/knowledge-2026-12-28/audio-metrics.csv">metrics CSV</a>。</p>
+<pre><code>python -m pip install -r requirements.txt
+python check_numerics.py
+python run_experiments.py --track audio --output rerun
+python audit_results.py --output rerun</code></pre>
+<p>校验包括STFT往返误差&lt;1e−12、一致性投影幂等、原始DFT单帧对照、实频点约束、全局符号歧义，以及原论文首步输出公式。独立审计从原数组重新构造分帧STFT计算72份幅度误差，没有把P_M矩阵的幅度相等当作波形恢复成功。</p>
+<p>最值得带走的直觉：表征保留了什么，决定了什么能被恢复。幅度恢复是一个被约束的逆问题；迭代可以改善约束满足程度，却不能凭空消除信息丢失。相关实验：<a href="deep-image-prior-inpainting.html">Deep Image Prior 补图</a>从图像侧解释结构先验怎样补足观测，两者都需要把目标误差与真值恢复分开。</p>
+<h2 id="sources">来源</h2><ol>
+<li>Griffin, Lim. <em>Signal Estimation from Modified Short-Time Fourier Transform</em>, IEEE ASSP 32(2), 236–243, 1984. <a href="https://musicweb.ucsd.edu/~sdubnov/CATbox/Reader/GriffinLimMSTFT.pdf">UCSD保存的原论文PDF</a>。已读取最小二乘合成、迭代与局限，图1为原文裁图。</li>
+<li>Perraudin, Balazs, Søndergaard. <em>A fast Griffin-Lim algorithm</em>, WASPAA 2013. <a href="https://perraudin.info/publications/perraudin-note-002.pdf">作者提供的论文PDF</a>、<a href="https://perraudin.info/publications_number.php">作者出版目录</a>。本文复现Algorithm2的α约定；原代码入口现跳转通用页面，因此提供经过验证的独立实现。</li>
+<li><a href="https://librosa.org/data/audio/5703-47212-0000.ogg">Speech1原始OGG</a>、<a href="https://librosa.org/data/audio/3436-172162-0000.ogg">Speech2原始OGG</a>、<a href="https://raw.githubusercontent.com/librosa/librosa/main/librosa/util/example_data/registry.txt">librosa官方SHA256 registry</a>、<a href="https://www.openslr.org/12/">LibriSpeech SLR12</a>。两条示例的署名及<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>授权按来源保留；网页音频经过截取/重采样/相位处理。</li>
+<li><a href="https://librosa.org/doc/0.11.0/generated/librosa.griffinlim.html">librosa 0.11.0 griffinlim文档</a>。用于工程接口比较，本文不调用该库的实现或把其momentum参数混同原论文α。</li>
+</ol></article></main>
+<footer class="site-footer"><span>© 2026 Howie Yin</span><div class="footer-links"><a href="./">Back to archive ←</a><a href="../">Home ←</a></div></footer>
+</div></body></html>

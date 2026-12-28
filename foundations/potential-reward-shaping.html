@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark"><meta name="theme-color" content="#0c1016">
+<meta name="description" content="Policy invariance, terminal boundaries and Q-value initialization, with exact gridworld solutions and thirty real Q-learning runs.">
+<title>奖励塑形：怎样多给过程分，又不让 Agent 学会刷分？ — Howie Yin</title>
+<link rel="canonical" href="https://howieyin.github.io/foundations/potential-reward-shaping.html">
+<link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../assets/article-navigation.css">
+<script src="../assets/article-navigation.js" defer></script>
+<link rel="stylesheet" href="../styles.css?v=3"><style>
+.report { padding: 48px 0; font-size: 16px; line-height: 1.9; overflow-wrap: anywhere; }
+.report h1 { font-size: clamp(28px, 4vw, 42px); letter-spacing: -.6px; line-height: 1.4; margin-bottom: 28px; }
+.report h2 { margin: 52px 0 20px; padding-top: 24px; border-top: 1px solid var(--line); font-size: 25px; }
+.report h3 { font-size: 20px; margin: 28px 0 14px; }
+.report p, .report li { color: var(--secondary); }
+.report strong { color: var(--text); }
+.report a { color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
+.report li { margin: 9px 0; }
+.report code { font-family: var(--mono); font-size: .85em; }
+.report pre { overflow-x: auto; padding: 20px; background: #111720; border: 1px solid var(--line); border-radius: 8px; }
+.report img { display: block; max-width: 100%; height: auto; background: white; padding: 16px; border-radius: 6px; margin: 24px auto; width: 680px; }
+.report .table-scroll { overflow-x: auto; margin: 24px 0; border: 1px solid var(--line); border-radius: 6px; }
+.report table { border-collapse: collapse; width: 100%; min-width: 580px; font-size: 14px; }
+.report th, .report td { border-bottom: 1px solid var(--line); padding: 12px; text-align: left; vertical-align: top; }
+.report th { color: var(--text); background: #111720; }
+.report td { color: var(--secondary); }
+.report .toc { padding: 24px; border: 1px solid var(--line); border-radius: 8px; margin: 32px 0; }
+.report .toc ul { padding-left: 22px; }
+@media(max-width:640px) { .report { font-size: 15px; padding: 32px 0; } .report h2 { font-size: 22px; } .report img { padding: 8px; } }
+
+.formula { padding: 20px; margin: 24px 0; background: #111720; border-left: 3px solid var(--accent); font-family: var(--mono); font-size: 14px; overflow-x: auto; }
+.diagram { display:flex; flex-wrap:wrap; gap:12px; align-items:center; margin:24px 0; padding:20px; border:1px solid var(--line); border-radius:8px; }
+.diagram div { flex:1 1 160px; padding:14px; background:#111720; border:1px solid var(--line); border-radius:6px; }
+.diagram span:not(.diagram-arrow) { display:block; color:var(--secondary); font-size:13px; margin-top:8px; }
+
+figure { margin:28px 0; }
+.figure-scroll { overflow-x:auto; background:white; border-radius:6px; }
+.report .figure-scroll img { display:block; width:680px; min-width:680px; max-width:none; margin:0 auto; padding:20px; }
+.report .figure-scroll.wide img { width:100%; min-width:900px; max-width:1000px; }
+figcaption { color:var(--secondary); font-size:13px; line-height:1.8; margin:12px 0 0; }
+.latex { margin:-12px 0 24px; color:var(--secondary); font-size:13px; }
+.latex summary { cursor:pointer; }
+.latex pre { margin:10px 0; }
+.report .figure-hint { display:none; font-size:12px; margin:0 0 8px; }
+.audio-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); gap:16px; margin:24px 0; }
+.audio-grid > div { min-width:0; border:1px solid var(--line); padding:16px; border-radius:6px; }
+.audio-grid audio { display:block; width:100%; margin:12px 0; }
+.audio-grid a { font-size:13px; }
+@media(max-width:900px) { .report .figure-hint { display:block; } }
+</style></head>
+<body><a class="skip-link" href="#main">Skip to content</a><div class="page">
+<header class="site-header"><a class="wordmark" href="../" aria-label="Howie Yin, home"><span class="brand-mark" aria-hidden="true"></span>howieyin</a>
+<nav aria-label="Main navigation"><a href="../weekly/">Weekly</a><a href="../foundations/" aria-current="page">Foundations</a><a href="../lab/" >Lab</a><a href="../#about">About</a></nav></header>
+<main id="main" class="report"><p class="eyebrow">FOUNDATIONS / POTENTIAL-BASED REWARD SHAPING</p><details class="toc"><summary>Contents</summary><ul><li><a href="#section-01">1｜先看刷分：任务还没完成，奖励已经很高</a></li><li><a href="#section-02">2｜原论文解决什么：把“目标不变”写成可检验条件</a></li><li><a href="#section-03">3｜为什么不改变最优策略：一笔能望远镜消去的账</a></li><li><a href="#section-04">4｜手算与边界：靠近有奖，远离不一定同幅扣分</a></li><li><a href="#section-05">5｜先求精确解：错误奖励为什么把终点变成坏选择</a></li><li><a href="#section-06">6｜30次训练：保留最优策略，不等于稳定加速</a></li><li><a href="#section-07">7｜与Q值初始化的关系：好先验也可能误导早期探索</a></li><li><a href="#section-08">8｜工程成本与验收：业务分和过程分分别记账</a></li><li><a href="#section-09">9｜复现与真正应记住的结论</a></li><li><a href="#sources">来源</a></li></ul></details><article><h1>奖励塑形：怎样多给过程分，又不让 Agent 学会刷分？</h1>
+<p><strong>核心结论：过程奖励应写成折扣后的势函数差 γΦ(s′)−Φ(s)。在条件满足时，它给同一起点的策略回报加同一个偏移，因此保留最优策略。本地 9×9 迷宫中，“只奖靠近终点”让 10 个种子全部绕圈；势函数塑形保留了精确最优动作集合，但有限训练没有稳定变快。</strong></p>
+<p>类型：基础知识 / 强化学习 / Paper 解读。发布与实测：2026-12-28。前置：状态、动作、折扣回报、Q-learning。本篇解读 Ng、Harada、Russell 的 ICML 1999 论文 <em>Policy invariance under reward transformations: Theory and application to reward shaping</em>，补充 Wiewiora 2003 的 Q 值初始化等价关系。[1][2] 实验为独立 CPU 教学环境，没有运行 LLM、机器人或真实 Agent 服务。</p>
+<h2 id="section-01">1｜先看刷分：任务还没完成，奖励已经很高</h2>
+<p>一个 Agent 走迷宫，只有到终点才拿到 1 分。为了帮助探索，我们每次靠近终点再给 0.2 分。看起来很合理，问题是“走远一步、再走近一步”也能反复拿到 0.2；Agent 可以在终点旁边来回走，永远不结束任务。</p>
+<div class="diagram"><div><strong>原始目标</strong><span>尽快到终点；没有额外靠近奖励。</span></div><div><strong>只奖靠近</strong><span>走近有奖，走远不扣同等过程分；循环有收益。</span></div><div><strong>势函数差</strong><span>把前后状态统一计账；检查折扣与终止边界。</span></div></div>
+<p>这里不是程序没跑完：在实测中，错误奖励下的精确最优策略也选择循环。奖励设计改变了数学目标，增加训练次数不能让它自动回到原来的任务。对于带工具调用的 Agent，同类现象可能是反复打开页面、重复检查或重复产出中间材料；是否真的发生，需要具体业务轨迹验证。</p>
+<h2 id="section-02">2｜原论文解决什么：把“目标不变”写成可检验条件</h2>
+<p>1999 年论文来自 UC Berkeley。作者关心的是：在不掌握完整转移模型时，怎样变换奖励仍保证最优策略不变？正比例缩放奖励可以保留排序；本文讨论另一种可叠加的变换——Potential-Based Reward Shaping。Φ 给每个状态一个标量潜力，形成：</p>
+<div class="formula" role="math">F(s,a,s′) = γΦ(s′) − Φ(s)；r′ = r + F</div><details class="latex"><summary>LaTeX source</summary><pre><code>F(s,a,s\prime)=\gamma\Phi(s\prime)-\Phi(s),\qquad r\prime=r+F</code></pre></details>
+<p>s 是当前状态，s′ 是下一状态，a 是动作，r 是原始奖励，γ 是原任务折扣因子。Φ 是固定状态函数，不能只凭动作是否“看起来进步”随意发分。动作可以通过下一状态影响 F；本式不需要单独定义动作潜力。</p>
+<p>原文的充分性证明说明这种差分保留最优策略；其必要性讨论的范围是“对未知的任意 MDP 普遍保证”，并非说所有其它奖励在每个特定任务里都会失败。如果原奖励本身不代表你真正关心的业务目标，塑形也不能修好这个错位。</p>
+<figure><p class="figure-hint">Scroll horizontally to explore the figure →</p><div class="figure-scroll wide" role="region" tabindex="0" aria-label="Scrollable figure"><img src="../assets/knowledge-2026-12-28/ng-original-grid.png" alt="Ng 等原论文 Figure 1：横轴训练 trial，纵轴到终点的步数。点线无塑形、点划线半幅势函数、实线完整势函数。图来自原论文 PDF 第6页，展示作者自己的 10×10 与 50×50 实验。" loading="lazy"></div><figcaption>Ng 等原论文 Figure 1：横轴训练 trial，纵轴到终点的步数。点线无塑形、点划线半幅势函数、实线完整势函数。图来自原论文 PDF 第6页，展示作者自己的 10×10 与 50×50 实验。 <a href="../assets/knowledge-2026-12-28/ng-original-grid.png" target="_blank" rel="noopener">Full-size figure ↗</a></figcaption></figure>
+<p>原论文这组实验使用 γ=1、每步 −1、80% 按意图移动而 20% 随机移动，Sarsa、学习率 0.02、ε=0.1，平均 40 次运行。图中势函数明显改善到达步数，但这不是我们下面的环境和算法；不能把原图速度直接当成本地结论。[1]</p>
+<h2 id="section-03">3｜为什么不改变最优策略：一笔能望远镜消去的账</h2>
+<p>沿长度 T 的轨迹，把塑形项按原来的折扣加起来，内部状态会抵消：</p>
+<div class="formula" role="math">Σₜ₌₀…T−1 γᵗFₜ = −Φ(s₀) + γᵀΦ(sT)</div><details class="latex"><summary>LaTeX source</summary><pre><code>\sum_{t=0}^{T-1}\gamma^t\bigl[\gamma\Phi(s_{t+1})-\Phi(s_t)\bigr]=-\Phi(s_0)+\gamma^T\Phi(s_T)</code></pre></details>
+<p>T 是步数，Φ(s₀) 是起点潜力，最后一项是边界。无限折扣任务中，若 0≤γ&lt;1 且 Φ 有界，最后一项趋于零；真实 episodic 终点设 Φ=0 时，有限回合也只剩起点偏移。因此对同一起点，每条策略的折扣回报都加 −Φ(s₀)，好坏排序不变。</p>
+<div class="formula" role="math">Q′π(s,a) = Qπ(s,a) − Φ(s)；argmaxₐ Q′*(s,a) = argmaxₐ Q*(s,a)</div><details class="latex"><summary>LaTeX source</summary><pre><code>Q^\prime_\pi(s,a)=Q_\pi(s,a)-\Phi(s),\qquad \arg\max_a Q^{\prime *}(s,a)=\arg\max_a Q^*(s,a)</code></pre></details>
+<p>Qπ 是执行策略 π 的动作价值，星号代表最优价值；argmax 指完整最优动作集合，不是用浮点数挑出的某一个动作。Φ(s) 对该状态所有动作相同，所以只平移整行 Q 值，动作排序和并列最优关系都保留。</p>
+<h3>一个必须纠正的说法：折扣循环的塑形和不一定为零</h3>
+<p>当 sT=s₀，塑形和为 (γᵀ−1)Φ(s₀)，γ&lt;1 时一般不为零。以 Φ=[−3,−2,−3]、γ=.95 为例，两步 F 分别为 1.10 和 −.85，折扣和 1.10+.95×(−.85)=.2925。保留策略靠的是完整回报的共同偏移，而不是“每个循环额外奖励都是零”。若最后截断却不处理尾项，这笔账就不完整。</p>
+<h2 id="section-04">4｜手算与边界：靠近有奖，远离不一定同幅扣分</h2>
+<p>本实验选 Φ(s)=−0.2d(s)，d 是到终点的曼哈顿距离，终点 d=0。以 d=5 的状态出发，γ=.95：</p>
+<div class="table-scroll" role="region" aria-label="Scrollable data table" tabindex="0"><table><thead><tr><th>移动</th><th>旧Φ</th><th>新Φ</th><th>F=.95新Φ−旧Φ</th></tr></thead><tbody><tr><td>靠近：5→4</td><td>−1.0</td><td>−0.8</td><td>+0.24</td></tr><tr><td>远离：5→6</td><td>−1.0</td><td>−1.2</td><td>−0.14</td></tr><tr><td>撞墙：5→5</td><td>−1.0</td><td>−1.0</td><td>+0.05</td></tr></tbody></table></div>
+<p>撞墙也可能拿到正塑形分！这本身没有推翻定理：折扣尾项和完整原始回报共同决定策略排序。因此不能用“某一步有奖励”判断刷分风险，需要看完整任务目标是否改变。曼哈顿距离也忽略了墙，局部方向未必通向有效路线；定理容许不完美的 Φ，却不保证它让学习更快。</p>
+<p>真正终止与训练上限要区分。到目标时停止 bootstrap，且 Φ(goal)=0；本实验的 200 步 cap 只是外部截断，训练仍用 γmax Q(s′) bootstrap，没有把它误当作环境终点。评测在 cap 停止，有限显示回报与完整理论回报不同；失败轨迹的尾项不会自动消失。[3]</p>
+<div class="formula" role="math">Q(s,a) ← Q(s,a) + η[r′ + γ(1−terminated)maxᵦ Q(s′,b) − Q(s,a)]</div><details class="latex"><summary>LaTeX source</summary><pre><code>Q(s,a)\leftarrow Q(s,a)+\eta\left[r^\prime+\gamma(1-\mathrm{terminated})\max_bQ(s^\prime,b)-Q(s,a)\right]</code></pre></details>
+<p>η 是学习率，terminated 只指真实终止；外部 truncated 不直接乘掉未来价值。这个更新式对应表格 Q-learning；若训练系统定义了真正的有限时域任务，应把时间作为状态的一部分并重新定义边界，不能混用两种语义。</p>
+<h2 id="section-05">5｜先求精确解：错误奖励为什么把终点变成坏选择</h2>
+<p>环境为确定性 9×9 网格，起点 (0,0)、目标 (8,8)，第4列的第0～7行设墙，第6行留门；第8行也能通过。共 74 个可用状态。动作按上、右、下、左排列，撞墙留在原地。到目标奖励 1，其余每步 −.01，γ=.95；最短路线 16 步。</p>
+<p>我们先用 value iteration 解三套奖励的无限折扣 MDP，再运行训练。势函数与原奖励的最优 Q 最大偏差为 1.33e-15（比较 Q′ 与 Q−Φ），完整最优动作集合一致。“只奖靠近”的最优动作集合在 2 个状态改变，已经足够形成循环。</p>
+<figure><p class="figure-hint">Scroll horizontally to explore the figure →</p><div class="figure-scroll wide" role="region" tabindex="0" aria-label="Scrollable figure"><img src="../assets/knowledge-2026-12-28/rl-exact-policies.svg" alt="同一个地图、三种奖励的精确最优贪心轨迹。背景是各自最优价值；第三组到终点附近后在两格间循环，200步评测上限结束。路径由保存的转移数组计算。" loading="lazy"></div><figcaption>同一个地图、三种奖励的精确最优贪心轨迹。背景是各自最优价值；第三组到终点附近后在两格间循环，200步评测上限结束。路径由保存的转移数组计算。 <a href="../assets/knowledge-2026-12-28/rl-exact-policies.svg" target="_blank" rel="noopener">Full-size figure ↗</a></figcaption></figure>
+<div class="table-scroll" role="region" aria-label="Scrollable data table" tabindex="0"><table><thead><tr><th>精确最优策略</th><th>到达</th><th>评测步数</th><th>原始折扣回报</th><th>训练奖励回报</th></tr></thead><tbody><tr><td>原始奖励</td><td>1</td><td>16</td><td>0.355949</td><td>0.355949</td></tr><tr><td>势函数塑形</td><td>1</td><td>16</td><td>0.355949</td><td>3.555949</td></tr><tr><td>只奖靠近</td><td>0</td><td>200</td><td>-0.199993</td><td>2.849594</td></tr></tbody></table></div>
+<p>循环发生在 (6,8)↔(7,8)。距离1处，结束拿 1+.2=1.2；先走远再走回的两步奖励为 −.01 和 .19，循环无限折扣价值为 [−.01+.95×.19]/(1−.95²)=1.748718，比结束高。这个比较直接说明错误奖励让循环成为理性选择。表中的循环回报从起点算且只显示200步，不能拿来与势函数组的不同量纲训练回报比较业务质量。</p>
+<h2 id="section-06">6｜30次训练：保留最优策略，不等于稳定加速</h2>
+<p>三组各10个种子0～9，每次500回合，Q初始为零，η=.2、ε=.2恒定，单回合上限200。训练探索和并列最大值随机选择；评测关闭探索并按动作顺序确定性打破并列。每25回合检查一次固定起点，最后额外测试全部73个非终止起点。不同奖励引起轨迹不同，所以相同种子不代表相同经验流。</p>
+<figure><p class="figure-hint">Scroll horizontally to explore the figure →</p><div class="figure-scroll wide" role="region" tabindex="0" aria-label="Scrollable figure"><img src="../assets/knowledge-2026-12-28/rl-learning.svg" alt="固定起点的贪心评测；左为原始折扣回报均值及种子最小～最大范围，右为10个种子的到达比例。曲线来自每25回合的真实检查，不是训练奖励或置信区间。" loading="lazy"></div><figcaption>固定起点的贪心评测；左为原始折扣回报均值及种子最小～最大范围，右为10个种子的到达比例。曲线来自每25回合的真实检查，不是训练奖励或置信区间。 <a href="../assets/knowledge-2026-12-28/rl-learning.svg" target="_blank" rel="noopener">Full-size figure ↗</a></figcaption></figure>
+<div class="table-scroll" role="region" aria-label="Scrollable data table" tabindex="0"><table><thead><tr><th>奖励</th><th>最终起点到达</th><th>10种子步数</th><th>原始回报均值±样本SD</th><th>训练回报均值±样本SD</th><th>首次检查成功回合中位数</th><th>全部起点到达率均值±SD</th></tr></thead><tbody><tr><td>原始奖励</td><td>10/10</td><td>16 / 16 / 16 / 16 / 16 / 16 / 16 / 16 / 16 / 16</td><td>0.356 ± 0.000</td><td>0.356 ± 0.000</td><td>75</td><td>72.88 ± 6.32%</td></tr><tr><td>势函数塑形</td><td>10/10</td><td>16 / 16 / 16 / 18 / 16 / 16 / 16 / 16 / 16 / 16</td><td>0.351 ± 0.017</td><td>3.551 ± 0.017</td><td>112.5</td><td>71.10 ± 7.81%</td></tr><tr><td>只奖靠近</td><td>0/10</td><td>200 / 200 / 200 / 200 / 200 / 200 / 200 / 200 / 200 / 200</td><td>-0.200 ± 0.000</td><td>2.847 ± 0.009</td><td>20次检查均未成功</td><td>0.14 ± 0.43%</td></tr></tbody></table></div>
+<p>首次成功检查的中位数：原奖励75、势函数112.5；势函数在种子0/2/6上25回合就成功，在1/3上直到175回合才成功。检查粒度是25回合，不能解释成精确的首次成功时刻，更不能据此宣称显著加速。最终势函数种子3走了18步，而精确最优为16步；有限训练确实没有完全收敛。</p>
+<div class="table-scroll" role="region" aria-label="Scrollable data table" tabindex="0"><table><thead><tr><th>种子</th><th>原奖励首次检查成功</th><th>势函数首次检查成功</th><th>势函数最终步数</th></tr></thead><tbody><tr><td>0</td><td>100</td><td>25</td><td>16</td></tr><tr><td>1</td><td>75</td><td>175</td><td>16</td></tr><tr><td>2</td><td>75</td><td>25</td><td>16</td></tr><tr><td>3</td><td>75</td><td>175</td><td>18</td></tr><tr><td>4</td><td>75</td><td>50</td><td>16</td></tr><tr><td>5</td><td>100</td><td>150</td><td>16</td></tr><tr><td>6</td><td>100</td><td>25</td><td>16</td></tr><tr><td>7</td><td>75</td><td>125</td><td>16</td></tr><tr><td>8</td><td>75</td><td>150</td><td>16</td></tr><tr><td>9</td><td>100</td><td>100</td><td>16</td></tr></tbody></table></div>
+<figure><p class="figure-hint">Scroll horizontally to explore the figure →</p><div class="figure-scroll wide" role="region" tabindex="0" aria-label="Scrollable figure"><img src="../assets/knowledge-2026-12-28/rl-allstarts.svg" alt="最终Q表从全部73个非终止状态出发的到达比例，每点一个种子。训练始终从(0,0)开始，未充分访问的状态仍可能失败；固定起点通过不代表整个状态空间已学会。" loading="lazy"></div><figcaption>最终Q表从全部73个非终止状态出发的到达比例，每点一个种子。训练始终从(0,0)开始，未充分访问的状态仍可能失败；固定起点通过不代表整个状态空间已学会。 <a href="../assets/knowledge-2026-12-28/rl-allstarts.svg" target="_blank" rel="noopener">Full-size figure ↗</a></figcaption></figure>
+<p>“只奖靠近”固定起点最终0/10通过；全部起点测试中只有种子7的一处能到达，其余全部失败。原奖励和势函数都在固定起点10/10通过，但全状态表现不相同。这是结果边界，不是需要从图里删掉的失败样本。</p>
+<h2 id="section-07">7｜与Q值初始化的关系：好先验也可能误导早期探索</h2>
+<p>Wiewiora 2003 证明了一个有用等价关系：在相同经验、学习率与更新规则下，“奖励塑形、Q初值为零”等价于“原奖励、Q初值为Φ(s)”，二者始终相差状态常数。[2] 贪心、ε-greedy、softmax这类只依赖相对动作价值的选择规则，也保持行为等价。</p>
+<div class="formula" role="math">Qinit(s,a) = Qshape(s,a) + Φ(s)</div><details class="latex"><summary>LaTeX source</summary><pre><code>Q_{\mathrm{init}}(s,a)=Q_{\mathrm{shape}}(s,a)+\Phi(s)</code></pre></details>
+<p>这里 Qinit 是使用原奖励且按Φ初始化的Q表，Qshape 是使用塑形奖励的Q表。本文用固定转移流校验每次更新后的等价，而不是把不同轨迹的两次训练强行对齐。距离潜力是一个先验，能让部分种子迅速看到进步，也可能让早期估计被墙和未访问状态误导；这解释了为什么理论目标不变与有限学习速度不是同一件事，但具体种子的延迟还需访问/更新轨迹才能完整归因。</p>
+<p>若 Φ 来自不断变化的学习模型，奖励随训练改变，上面的固定状态函数证明不能直接照搬；若状态漏掉历史信息、真实目标不是Markov状态、reward clipping/归一化改变了r+F，策略不变条件也要重新检查。Actor-critic、函数逼近或大模型策略的优化稳定性，更不受这张表格Q的精确结论兜底。</p>
+<h2 id="section-08">8｜工程成本与验收：业务分和过程分分别记账</h2>
+<p>本例每步查询两个Φ、一次乘法与减法；曼哈顿距离计算为O(1)，Q表74×4×8=2368字节。一般存储Φ要O(|S|)，表格Q要O(|S||A|)；若Φ由神经网络计算，其推理延迟、缓存和训练成本另计。一次Q更新还要最大值扫描O(|A|)。没有测GPU/NPU、能耗或真实端侧Agent吞吐。</p>
+<p>最实用的验收是同时保存：真实任务完成/失败、原始业务奖励、塑形奖励、轨迹与真实终止/截断。业务方看原始指标，不能把多出的过程分当成质量提升。对服务型Agent，先在可控环境验证循环、重复调用、提前结束等轨迹，再判断能否迁移。Prefill/Decode属于执行策略模型的计算阶段，本方法改变训练反馈，不自动减少这些阶段的计算。</p>
+<h2 id="section-09">9｜复现与真正应记住的结论</h2>
+<p><a href="../assets/knowledge-2026-12-28/reward-shaping-reproduce.zip">完整离线复现包</a>包含地图/转移/奖励、精确Q和动作集合、30张最终Q表、15000条回合记录、600条评测路径与全部指标。先做数值校验，再运行与审计；包已干净解压并完整重跑。</p>
+<pre><code>python -m pip install -r requirements.txt
+python check_numerics.py
+python run_experiments.py --track rl --output rerun
+python audit_results.py --output rerun</code></pre>
+<p>原始数据另见 <a href="../assets/knowledge-2026-12-28/rl-train.csv">training CSV</a>、<a href="../assets/knowledge-2026-12-28/rl-eval.csv">evaluation CSV</a>。独立审计从保存的转移重算精确价值和600条轨迹，使用最优动作集合避免并列误判；不是只看训练日志没有报错。</p>
+<p>应记住三件事：过程分要与完整目标一致；γ与终点边界不可省略；“保留最优策略”没有承诺样本效率。下次设计Agent过程奖励，先问是否存在更赚分却不完成任务的循环，再用原始任务指标判断效果。</p>
+<h2 id="sources">来源</h2><ol>
+<li>Ng, Harada, Russell. <em>Policy invariance under reward transformations: Theory and application to reward shaping</em>, ICML 1999. <a href="https://people.eecs.berkeley.edu/~russell/papers/icml99-shaping.pdf">Berkeley 原始 PDF</a>。本篇读取定理、证明及实验，Figure1从原文裁图。</li>
+<li>Wiewiora. <em>Potential-Based Shaping and Q-Value Initialization are Equivalent</em>, JAIR 19 (2003), 205–208. <a href="https://jair.org/index.php/jair/article/view/10338/24713">JAIR 原文</a>。相同经验流与状态偏移等价证明；没有把网页viewer当成PDF。</li>
+<li><a href="https://gymnasium.farama.org/tutorials/gymnasium_basics/handling_time_limits/">Gymnasium：Handling Time Limits</a>。真实termination与外部truncation的bootstrap差异。本实验使用自建网格，不依赖Gymnasium环境。</li>
+</ol></article></main>
+<footer class="site-footer"><span>© 2026 Howie Yin</span><div class="footer-links"><a href="./">Back to archive ←</a><a href="../">Home ←</a></div></footer>
+</div></body></html>

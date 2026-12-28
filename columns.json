@@ -105,6 +105,13 @@
       "readLabel": "Read the article",
       "articles": [
         {
+          "title": "奖励塑形：怎样多给过程分，又不让 Agent 学会刷分？",
+          "path": "foundations/potential-reward-shaping.html",
+          "date": "2026-12-28",
+          "description": "Policy invariance, terminal boundaries and Q-value initialization, with exact gridworld solutions and thirty real Q-learning runs.",
+          "topic": "Reinforcement learning & agents"
+        },
+        {
           "title": "对比学习：没有类别标签，模型怎样学会分辨图像？",
           "path": "foundations/simclr-positive-pairs.html",
           "date": "2026-12-21",
@@ -180,6 +187,13 @@
       "emptyText": "No experiments yet.",
       "readLabel": "Explore the experiment",
       "articles": [
+        {
+          "title": "频谱幅度一样，为什么语音波形仍然不同？",
+          "path": "lab/griffin-lim-phase.html",
+          "date": "2026-12-28",
+          "description": "STFT consistency and Griffin–Lim phase reconstruction, with twelve real-speech runs, all-seed metrics and playable audio.",
+          "topic": "Audio & inverse problems"
+        },
         {
           "title": "没有预训练，只看一张残图：随机网络能补回缺失像素吗？",
           "path": "lab/deep-image-prior-inpainting.html",
