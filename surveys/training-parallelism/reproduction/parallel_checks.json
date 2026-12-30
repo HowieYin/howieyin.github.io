@@ -1,0 +1,42 @@
+{
+  "torch": "2.13.0",
+  "backend": "gloo",
+  "ranks": [
+    {
+      "rank": 0,
+      "dp": {
+        "local_mean_ddp": -1.0,
+        "token_weighted_ddp": -1.5,
+        "global_reference": -1.5
+      },
+      "ep": {
+        "sent_by_destination": [
+          1,
+          3
+        ],
+        "output": [
+          1.5,
+          7.0
+        ]
+      }
+    },
+    {
+      "rank": 1,
+      "dp": {
+        "local_mean_ddp": -1.0,
+        "token_weighted_ddp": -1.5,
+        "global_reference": -1.5
+      },
+      "ep": {
+        "sent_by_destination": [
+          3,
+          1
+        ],
+        "output": [
+          8.25,
+          6.0
+        ]
+      }
+    }
+  ]
+}

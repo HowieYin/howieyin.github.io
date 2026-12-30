@@ -45,6 +45,18 @@ AI Surveys · 训练基础设施 · 2026-12-30
 
 **怎么设。** 模型、梯度、激活和优化器能在单卡容纳时，从一台机器纯 DP 开始。有梯度累积时，每个副本连续做多个微批，最后同步一次；使用 PyTorch 的 `no_sync()` 时应将前向和反向一起放进上下文。等长、等权微批取平均时要按累积次数归一化。若各 rank 的非填充目标数不同，简单平均各 rank 的局部均值会改变目标，应按全局有效 token 总数归一化。若单卡主要装不下 Adam 状态，可先评估分布式优化器或 FSDP 的状态分片；它们会引入新的参数收集或梯度分发模式。
 
+### 一次能复现的错误：每张卡的 loss 都算对了，梯度仍然会错
+
+假设两张卡各有一条做过 padding 的样本，第一张只有 1 个有效目标，第二张有 3 个。为看清分母，用最简单的单参数回归代替语言模型：输入都为 1，参数从 0 开始，单个目标的损失为平方误差的一半。第一张卡的目标为 0，第二张卡的三个目标都为 2。单个目标对参数的梯度因此分别是 0、−2、−2、−2。
+
+| 归一化方式 | rank 0 参与 DDP 平均的梯度 | rank 1 参与 DDP 平均的梯度 | 两个 rank 最终各得到 |
+|---|---:|---:|---:|
+| 各自取有效目标平均 | 0 | −2 | −1 |
+| 各自先求梯度和，乘以进程数，再除以全局有效目标数 | 0 | −3 | −1.5 |
+| 单进程把 4 个目标拼起来 | — | — | −1.5 |
+
+这次用 PyTorch 的 CPU/Gloo 后端启动了两个独立进程，实际执行 DDP 反向传播，结果如表。第一行让每张卡各占一半权重，只有一个目标的那张卡就把这个目标放大了。第二行抵消 DDP 自带的按进程数平均，让每个有效目标占四分之一。实际语言模型要先确定 loss 的训练目标究竟按样本还是按有效 token 加权；有多次梯度累积时，分母还得覆盖**整次更新**，包括各微批和各数据副本。[实验脚本](reproduction/parallel_checks.py) · [两个进程的输出](reproduction/parallel_checks.json)
+
 ## TP：跟着一个 token 穿过两次矩阵乘法
 
 考虑前馈网络的两层线性变换。第一层把隐藏维扩展，再逐元素做激活。把第一层权重沿输出维度切成两份，两张卡各算一半中间通道；逐元素激活可在各自卡上做。第二层按输入维度切，两张卡各得到对同一输出的部分贡献，这时才需要相加。
@@ -97,6 +109,27 @@ GPipe 先完成所有前向再开始反向，早期阶段需保留多个微批�
 
 **怎么设。** 确认每个 MoE 层的专家数能被 EP 整除。16 个专家、EP=4 时，每个 EP 位置负责 4 个专家；若还设专家 TP=2，每个位置由两张卡共同持有这 4 个专家的张量分片。top-2 是每个 token 选择的专家数，与 EP=4 含义独立。比较 EP 候选时固定路由策略和容量设置，记录每层每专家的 token 数、最忙 rank 的计算时间、丢弃率，以及 dispatch 和 combine 的尾延迟。即便所有 rank 的平均负载相等，单步热点也可能轮流出现在不同 rank 上。
 
+### 把派发的 token 接回来：两个进程上的一次往返
+
+让 rank 0 持有专家 0、1，rank 1 持有专家 2、3。每个进程起初有两个 token。为能手算，取专家函数 $f_e(x)=(e+1)x$，其中 $e$ 是从 0 开始的专家编号，$x$ 是 token 的标量输入。若每个专家都返回相同的结果，错发给别的专家也可能通过校验；使用不同倍数可以暴露这类错位。
+
+| 输入 token（原位置） | 路由到的专家及权重 | 返回后在原位置合并 |
+|---|---|---|
+| A，rank 0，输入 1 | 专家 0 占 ¾；专家 2 占 ¼ | 本地得 1，远端得 3，加权得 **1.5** |
+| B，rank 0，输入 2 | 专家 2、3 各占 ½ | 两项都在远端计算，6 和 8 合并得 **7** |
+| C，rank 1，输入 3 | 专家 1 占 ¼；专家 2 占 ¾ | 远端得 6，本地得 9，加权得 **8.25** |
+| D，rank 1，输入 4 | 专家 0、1 各占 ½ | 两项都在远端计算，4 和 8 合并得 **6** |
+
+沿 B 走一次：rank 0 先把 B 的两条分配都排进发给 rank 1 的缓冲区。rank 1 收到后，要用专家编号区分 B 在本地的两次计算。返回时，即使同一目的 rank 的数据在内存中相邻，发送端也得保留各分配的原 token 位置和权重，否则就可能把 A 的结果加给 B。
+
+脚本实际交换了每个目的地的计数，再用两次可变长 `all_to_all_single` 完成派发和回传。两个进程的发送计数分别是 `[1, 3]` 和 `[3, 1]`，下标为目的 rank；8 条专家分配中有 6 条跨进程。合并后的四个值逐项等于在原地直接调用专家的参考值。这里统计的是**逻辑分配数**。生产 dispatcher 可以合并同一 token 发往同一设备的重复载荷，再在接收端展开，所以不能把这 6 条直接当成网络上的 6 次发送。这项 CPU 实验检验索引和权重，不测 GPU 交换速度。[脚本与单进程对照](reproduction/parallel_checks.py) · [实际输出](reproduction/parallel_checks.json)
+
+要在本机复查两组结果，下载上面的脚本，在安装了 PyTorch 且支持 Gloo 的环境执行下列命令。输出中的 `sent_by_destination` 以目的 rank 排列，`output` 以本进程最初的 token 顺序排列。
+
+```bash
+python -m torch.distributed.run --standalone --nproc-per-node=2 parallel_checks.py
+```
+
 ## 64 卡算例：同一批卡，两张进程组表
 
 在 8 台各有 8 张卡的节点上，用 24 层 decoder、16 个专家、普通多头注意力；每节点分配连续 8 个全局 rank。令总卡数为 $W$，稠密层的张量、流水、数据并行度分别为 $T,P,D$。专家层的张量并行度为 $T_e$，专家并行度为 $E$，同一专家分片的副本数为 $D_e$。在此例的 CP=1、全机群参与且无独立编码器的条件下，有两种观察同一机群的方式。
@@ -113,6 +146,10 @@ $$W=T\times P\times D=T_e\times E\times P\times D_e$$
 | 专家 TP | 0, 1 | 共同算一组专家的矩阵分片 |
 | EP | 0, 2, 4, 6 | 四个持有不同专家集合的位置交换 token |
 | 专家 DP | 0, 8, 16, 24 | 汇合同一专家分片的梯度 |
+
+![从 rank 0 看六个通信组。每个小框都是同一片 8 节点 × 8 GPU 的机群，实心格标出组成员](assets/rank-groups.svg)
+
+在图上找同一条序列。若它分给包含 rank 0 的稠密副本，在第一段由 rank 0–3 共同算注意力；传到第二段，对应的是 rank 32–35。第一段的稠密 DP 同伴 rank 4 在处理另一份样本。到了 MoE 层，rank 4 又与 rank 0 同属 EP 组，可以接收由这条序列路由过来的 token。**数据副本之间各读各的样本，与专家之间互相派发 token，可以发生在同一步训练里。** 图里星号一直停在 rank 0，改变的是操作所选的通信组。其他路由结果可能让同一条序列的 token 访问不同专家，不能只凭总卡数给每条序列指定一串固定的访问设备。
 
 这些成员来自本次在 CPU 上执行固定版本的 `RankGenerator`，采用默认 `tp-cp-ep-dp-pp` 顺序。两张表的 PP 组逐一相同，每个维度的所有组也都恰好覆盖 64 个 rank。例如 rank 0 与 rank 2 可交换不同专家的 token，而 rank 0 与 rank 8 汇合同一专家分片的梯度。把这两种通信组对调，就会把不同专家的参数更新混在一起。这里 TP 和 EP 均落在一个 8 卡节点内，而 PP 跨节点。真实机器要对照进程绑卡和互联拓扑；上述编号只适用于所写的放置顺序。
 
@@ -144,6 +181,20 @@ torchrun --nnodes=8 --nproc-per-node=8 \
 
 在这一版本，DP 由 world size 和非专家模型切分推导；命令中不用另填 DP=8。`--moe-layer-freq 2` 表示每两层安排一层 MoE，`--sequence-parallel` 满足 TP 与 EP 同时大于 1 时的配置要求。专家 TP 默认跟随普通 TP，此处显式覆盖为 2。dispatcher 默认是 allgather，示例显式选择 alltoall。合成数据适合验证启动、计时和显存；替换为训练语料时还应提供真实分词器、数据路径、划分与 checkpoint 配置。[CLI 参数](https://github.com/NVIDIA/Megatron-LM/blob/c550cf6c41c31cd3ec72e05c25ea0c979f2b6631/megatron/training/arguments.py) · [模型并行约束](https://github.com/NVIDIA/Megatron-LM/blob/c550cf6c41c31cd3ec72e05c25ea0c979f2b6631/megatron/core/model_parallel_config.py#L350-L391)
 
+### 预算 80 GB 显存时，先给三份候选配置算账
+
+换一个便于估算的模型，保持 64 卡布局，设稠密参数合计 40 亿、专家参数合计 480 亿，后者含所有专家。假设层在两段间均分，稠密参数均匀切给 4 路 TP，专家内部用 2 路 TP。为单独观察 EP 的影响，固定稠密 DP=8、PP=2 和每层 16 个专家，改变 EP 后由同一批卡推导专家 DP。
+
+先用一种明确的训练状态记账：每参数 2 字节模型权重、2 字节梯度、4 字节主权重、8 字节 Adam 的两个 FP32 矩，共 16 字节，暂不做优化器分片。每个 rank 的稠密份额是 5 亿参数。专家份额用 480 亿依次除以 PP、专家 TP 和 EP 即可。下表 GB 使用十进制；不同梯度精度、共享参数和分片优化器要用各自的字节数重算。这是独立的容量算例，与上面合成训练命令的模型尺寸不同。
+
+| EP / 专家 DP | 每卡专家参数 | 每卡训练状态（含稠密部分） | 按图中 rank 排序，要付出什么 |
+|---|---:|---:|---|
+| 2 / 8 | 60 亿 | 104 GB | 专家通信局限在节点内，但仅常驻训练状态就超过 80 GB |
+| 4 / 4 | 30 亿 | 56 GB | 专家 TP 与 EP 正好占 8 卡。剩余约 24 GB 要容纳激活、通信缓冲和临时工作区 |
+| 8 / 2 | 15 亿 | 32 GB | 专家 TP 与 EP 共占 16 卡，跨越两台机器。显存余量增加，同时要测跨机派发的代价 |
+
+为什么不用“每个 token 只激活两个专家”去折算 480 亿？因为一次只调用两个专家，下一条 token 仍可能调用其余专家；持有者要保存本地所有专家的权重与训练状态。如果 56 GB 那一档仍 OOM，先分清峰值落在哪里：减小微批或激活重计算可以处理反向前仍存活的激活；优化器状态太大则要核对分片策略；个别 rank 偶发峰值还应记录专家负载。由账本可以直接排除第一档；第二和第三档谁更快，需要在放得下的前提下计时。
+
 ### 较小集群从哪里开始
 
 | 硬件和症状 | 首个可比较的候选（CP=1） | 看什么决定下一步 |
@@ -158,6 +209,18 @@ torchrun --nnodes=8 --nproc-per-node=8 \
 ![三维并行的模型、卡数与吞吐条件，Megatron SC 2021 表 1，PDF 第 8 页](assets/sc-t1.png)
 
 从最后一行倒推：1,008B 参数、128 层、TP=8、PP=64、3,072 张 GPU，对应 DP=6。全局批量 3,072，序列长 2,048。作者在每节点 8 张 A100 80 GB、节点内 NVLink/NVSwitch、跨节点 HDR InfiniBand 的 Selene 集群上，使用混合精度、交错调度和 scatter/gather 优化，报告每卡 163 TFLOP/s，集群约 502 PFLOP/s，约为该精度理论峰值的 52%。表中卡数、模型和批量一起变化，属于弱扩展；这组数据验证组合能支撑该规模，不能推导当前任意 64 卡配置的吞吐或最优切法。[Narayanan 等，§5.1、表 1](https://people.eecs.berkeley.edu/~matei/papers/2021/sc_megatron_lm.pdf#page=8)
+
+### 同样是 64 张 A100，哪条曲线能指导选型？
+
+上面的万亿参数表回答能否扩到某个规模。要选 TP 和 PP 的配比，下面的实验更直接：作者固定 GPU 数和模型，在**同一条曲线内也固定全局批量**，只重新分配这 64 张卡。
+
+![固定 64 张 A100 扫描 PP 与 TP 的配比。Narayanan 等，图 13，PDF 第 10 页](assets/sc-f13.png)
+
+横轴每对数的顺序是 **(PP, TP)**。从左往右，流水段数从 2 增到 32，每段内部的 TP 从 32 减到 2；纵轴是每卡 TFLOP/s。图注给出的 GPT 规模为 162.2B（同文 §5.4.1 正文约写作 161B）。看蓝色圆点，全局批量 32 时，中间的 (8, 8) 最高，继续切成 32 段后明显回落；橙色菱形对应批量 128，右端回落温和得多。集群每节点 8 卡，左端的 TP 需要跨节点做逐层集合通信；右端虽能把 TP 留在节点内，却要填更多流水段。较大批量给后者更多微批可用。曲线测到了整步吞吐，两种开销各占多少还需要 trace 才能分解。[原图及 §5.4.1](https://people.eecs.berkeley.edu/~matei/papers/2021/sc_megatron_lm.pdf#page=10)
+
+![固定 TP=8、PP=8，改变微批大小。Narayanan 等，图 16，PDF 第 10 页](assets/sc-f16.png)
+
+选好布局后，还要选每微批放几条序列。图 16 换成 91B GPT，仍用 64 张 A100，固定 TP=8、PP=8、DP=1。横轴为每微批的序列数，蓝色圆点与橙色菱形分别代表全局批量 128 和 512。两条曲线都在微批大小 2 处达到本图最高点。以蓝线为例，从 2 调到 8，每次更新的微批数从 64 降为 16；单个矩阵变大，流水线能交错处理的微批却变少了。反过来，从 2 调到 1 虽然有更多微批，测得的吞吐也略低。实际调参时，先固定模型、卡数与全局批量选布局，再在每个有希望的布局内扫微批大小。两个实验使用不同模型，不能把两图的纵坐标拼成一条曲线。[原图及 §5.5](https://people.eecs.berkeley.edu/~matei/papers/2021/sc_megatron_lm.pdf#page=10)
 
 **在自己的集群上做一轮可比较的实验。** 先固定模型、优化器、精度、序列长度、全局有效 token 数、输入顺序与硬件放置。记录版本、拓扑和是否启用重计算、优化器分片、通信重叠。预热至编译和缓存稳定，再对同一段训练步计时；同时记录步时中位数与 P95、有效目标 token/s、每个 rank 峰值显存。计时边界需含优化器更新，说明是否包含数据加载、评估和写盘。维度必须凑齐总卡数；一次只比较一组明确的资源重分配，保留相同预算的基线。
 
@@ -185,6 +248,6 @@ torchrun --nnodes=8 --nproc-per-node=8 \
 2. Huang 等，*GPipe: Efficient Training of Giant Neural Networks using Pipeline Parallelism*，2018 年首次公开，NeurIPS 2019 版。微批与气泡，图 2、表 2。<https://proceedings.neurips.cc/paper_files/paper/2019/file/093f65e080a295f8076b1c5722a46aa2-Paper.pdf>
 3. Shoeybi 等，*Megatron-LM: Training Multi-Billion Parameter Language Models Using Model Parallelism*，2019 年首次公开，截图采用 2020 年 v4。层内切分、弱扩展，图 3、5 和表 1。<https://arxiv.org/pdf/1909.08053v4>
 4. Lepikhin 等，*GShard: Scaling Giant Models with Conditional Computation and Automatic Sharding*，2020 年预印本 v1，后发表于 ICLR 2021。专家放置和通信基准，图 3、9。<https://arxiv.org/pdf/2006.16668v1>
-5. Narayanan 等，*Efficient Large-Scale Language Model Training on GPU Clusters Using Megatron-LM*，SC 2021 作者归档版。1F1B 与交错调度、三维并行弱扩展，图 4、表 1。<https://people.eecs.berkeley.edu/~matei/papers/2021/sc_megatron_lm.pdf>
+5. Narayanan 等，*Efficient Large-Scale Language Model Training on GPU Clusters Using Megatron-LM*，SC 2021 作者归档版。1F1B 与交错调度、三维并行弱扩展、等卡数布局对照与微批消融，图 4、13、16 和表 1。<https://people.eecs.berkeley.edu/~matei/papers/2021/sc_megatron_lm.pdf>
 6. NVIDIA，Megatron-LM 官方代码，core_v0.13.0，2025-07-25 对应提交。各组计算、参数与约束见正文对应源码行。<https://github.com/NVIDIA/Megatron-LM/tree/c550cf6c41c31cd3ec72e05c25ea0c979f2b6631>
 7. DeepSeek，DeepEP 官方仓库，固定 README 快照。训练／推理的派发、合并及扩展方向。<https://github.com/deepseek-ai/DeepEP/blob/f6aa38fe06cd4a0489e7730365d4e0114970a2f3/README.md>
