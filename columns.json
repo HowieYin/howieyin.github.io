@@ -271,6 +271,13 @@
       "readLabel": "Read the survey",
       "articles": [
         {
+          "title": "大模型训练的四种并行：DP、EP、PP、TP 怎么选、怎么算、怎么配",
+          "path": "surveys/training-parallelism/index.html",
+          "date": "2026-12-30",
+          "description": "Data, tensor, pipeline and expert parallelism from gradients to token dispatch. A 64-GPU Megatron configuration with verified rank groups, batch arithmetic and profiling guidance.",
+          "topic": "Distributed training"
+        },
+        {
           "title": "GPU 通信：从一次 AllReduce 到跨节点专家分发",
           "path": "surveys/gpu-communication/index.html",
           "date": "2026-12-30",
