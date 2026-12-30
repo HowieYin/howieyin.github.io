@@ -1,4 +1,4 @@
-<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>大模型训练的四种并行：DP、EP、PP、TP 怎么选、怎么算、怎么配 — AI Surveys</title><meta name="description" content="用 64 张 GPU 推导稠密层与专家层的通信组、全局批量和流水线气泡，附 Megatron-LM 配置及诊断方法。"><link rel="canonical" href="https://howieyin.github.io/surveys/training-parallelism/"><link rel="icon" href="../../assets/favicon.svg"><link rel="stylesheet" href="../../styles.css?v=4"><link rel="stylesheet" href="../../assets/article-navigation.css"><style>
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>大模型训练的四种并行：DP、EP、PP、TP 怎么选、怎么算、怎么配 — AI Surveys</title><meta name="description" content="用 64 张 GPU 推导稠密层与专家层的通信组、全局批量和流水线气泡，附 Megatron-LM 配置与 Qwen4-35B-A3B-FP8 在 H20、A100 上的推理部署算例。"><link rel="canonical" href="https://howieyin.github.io/surveys/training-parallelism/"><link rel="icon" href="../../assets/favicon.svg"><link rel="stylesheet" href="../../styles.css?v=4"><link rel="stylesheet" href="../../assets/article-navigation.css"><style>
 .survey { padding: 48px 0 72px; }
 .survey h1 { font-size: clamp(32px,4vw,52px); line-height: 1.25; letter-spacing:-.035em; margin:24px 0; }
 .survey h2 { font-size:26px; line-height:1.45; margin:76px 0 24px; padding-top:20px; border-top:1px solid var(--line); scroll-margin-top:24px; }
@@ -68,7 +68,7 @@ code { font-family:var(--mono); font-size:.88em; }
 .survey pre code{font-size:13px;color:var(--text)}.survey table{min-width:610px}.survey li{overflow-wrap:anywhere}
 .survey .meta{margin:0 0 22px}.survey .intro{font-size:19px;color:var(--text)}
 .survey figure{margin-top:25px}.survey h1{max-width:20em}
-</style></head><body><a class="skip-link" href="#main">Skip to content</a><div class="page"><header class="site-header"><a class="wordmark" href="../../"><span class="brand-mark" aria-hidden="true"></span>howieyin</a><nav aria-label="Main navigation"><a href="../../weekly/">Weekly</a><a href="../../foundations/">Foundations</a><a href="../../lab/">Lab</a><a href="../../papers/">Paper Readings</a><a href="../" aria-current="page">Surveys</a><a href="../../#about">About</a></nav></header><main id="main" class="report survey" tabindex="-1"><details class="toc" open><summary>Contents</summary><ul><li><a href="#overview">从一个训练步看四条路线</a></li><li><a href="#collectives">先画清楚数据和通信</a></li><li><a href="#data">DP：先让每个副本算对同一次更新</a></li><li><a href="#tensor">TP：跟着一个 token 穿过两次矩阵乘法</a></li><li><a href="#pipeline">PP：为什么切成四段还要切批次</a></li><li><a href="#expert">EP：跟踪一个被分给两位专家的 token</a></li><li><a href="#configuration">64 卡算例：同一批卡，两张进程组表</a></li><li><a href="#measurement">实测应该回答什么</a></li><li><a href="#inference">从训练迁移到推理时，哪些判断会变</a></li><li><a href="#sources">参考来源</a></li></ul></details><a href="../">← AI Surveys</a><h1>大模型训练的四种并行：DP、EP、PP、TP 怎么选、怎么算、怎么配</h1><p class="meta">TRAINING INFRASTRUCTURE · 2026-12-30 · <a href="survey.md" download>Markdown</a></p>
+</style></head><body><a class="skip-link" href="#main">Skip to content</a><div class="page"><header class="site-header"><a class="wordmark" href="../../"><span class="brand-mark" aria-hidden="true"></span>howieyin</a><nav aria-label="Main navigation"><a href="../../weekly/">Weekly</a><a href="../../foundations/">Foundations</a><a href="../../lab/">Lab</a><a href="../../papers/">Paper Readings</a><a href="../" aria-current="page">Surveys</a><a href="../../#about">About</a></nav></header><main id="main" class="report survey" tabindex="-1"><details class="toc" open><summary>Contents</summary><ul><li><a href="#overview">从一个训练步看四条路线</a></li><li><a href="#collectives">先画清楚数据和通信</a></li><li><a href="#data">DP：先让每个副本算对同一次更新</a></li><li><a href="#tensor">TP：跟着一个 token 穿过两次矩阵乘法</a></li><li><a href="#pipeline">PP：为什么切成四段还要切批次</a></li><li><a href="#expert">EP：跟踪一个被分给两位专家的 token</a></li><li><a href="#configuration">64 卡算例：同一批卡，两张进程组表</a></li><li><a href="#measurement">实测应该回答什么</a></li><li><a href="#inference">从训练迁移到推理时，哪些判断会变</a></li><li><a href="#inference-deployment">推理部署实战：Qwen4-35B-A3B-FP8 在 A100 和 H20 上怎么分卡</a></li><li><a href="#sources">参考来源</a></li></ul></details><a href="../">← AI Surveys</a><h1>大模型训练的四种并行：DP、EP、PP、TP 怎么选、怎么算、怎么配</h1><p class="meta">TRAINING INFRASTRUCTURE · 2026-12-30 · <a href="survey.md" download>Markdown</a></p>
 
 <p class="intro">拿到 8 台各有 8 张 GPU 的机器，要训练一个有 16 个专家的语言模型。启动了 64 个进程，一个训练样本究竟会经过几张卡？哪几张卡应该读相同的数据，哪几张卡需要交换 token？答案取决于<strong>这一步在共享什么</strong>。数据并行共享一次参数更新，张量并行共同完成一层计算，流水线并行接力计算不同层，专家并行把 token 送到持有对应专家的设备。理解这四件事，就能从模型和机器推导启动参数。</p>
 <h2 id="overview">从一个训练步看四条路线</h2>
@@ -447,6 +447,192 @@ torchrun --nnodes=8 --nproc-per-node=8 \
 <p>在线服务没有反向传播和梯度同步。DP 常表现为多个服务副本各接不同请求；TP 仍须在层内合并输出，逐 token 解码时消息小、固定通信延迟更突出。PP 仍要等待相邻阶段；足够多的并发请求或微批才能把流水填起来。MoE 仍需派发和合并，但低并发解码时各专家分到的 token 更少。训练中最有吞吐优势的布局，应分别在长 prompt 的 prefill 与自回归 decode 上测首 token 延迟、后续 token 间隔、服务端 P95 和给定延迟目标下的每秒 token 数。</p>
 <p>还有两项值得实验的改进。其一是按阶段实际耗时重新分层，或细分虚拟流水段；若空闲减少而点对点通信暴露增多，两者要在同一次端到端 trace 里比较。其二是优化 MoE 的派发、合并及与本地计算的重叠。DeepEP 已提供面向训练与推理的通信内核；通信也会占用 GPU 的执行资源，最快的孤立通信内核未必给出最短的训练步。用同一路由回放和同一专家矩阵工作量比较，才有机会区分网络、排列与计算的影响。<a href="https://github.com/deepseek-ai/DeepEP/blob/f6aa38fe06cd4a0489e7730365d4e0114970a2f3/README.md">DeepEP 官方实现</a></p>
 <p>动手配置时可以按三个问题收尾：<strong>哪份状态放不下？实际是哪组 rank 在等？固定同样的有效 token 后，每次更新快了多少？</strong> 第一问缩小可选切法，第二问决定放置和通信，最后一问检验改动在整次训练中是否值得。</p>
+<h2 id="inference-deployment">推理部署实战：Qwen4-35B-A3B-FP8 在 A100 和 H20 上怎么分卡</h2>
+<p>假设有一台 8 卡服务器，只做文本生成。运维问的是“高峰每秒能完成多少请求”，产品问的是“一个人聊天时，第一个字和后续每个字要等多久”。这两个问题可以得到不同的最优配置。下面先读真实模型和硬件，再用一组 <strong>Qwen4 FP8 在 H20 上的 TP1、TP2、TP4 公开对照</strong>做选择。这里的 DP 指服务副本数；除特别注明，EP 关闭、PP=1。</p>
+<h3>选型前，把四类输入填全</h3>
+<div class="table-wrap" tabindex="0"><table>
+<thead>
+<tr>
+<th>手里有什么</th>
+<th>还要查什么</th>
+<th>它决定哪一步</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>模型总参数、每 token 激活参数</td>
+<td>权重索引的总字节，专家、共享层、查表、视觉塔和草稿层分别放在哪里；加载时会不会重排或反量化</td>
+<td>权重能否装下；DP 多开一份要付多少 GPU 和主存</td>
+</tr>
+<tr>
+<td>config、modeling 和每个子层的 dtype</td>
+<td>分开看存储、乘法、累加、KV 与循环状态的精度；核对 Q/KV 头、专家数、矩阵维度、实际执行的内核</td>
+<td>TP 能切到几路、会不会复制 KV、EP 组多大、临时缓冲和缓存随什么增长</td>
+</tr>
+<tr>
+<td>卡型、卡数、HBM 容量和带宽、不同精度算力</td>
+<td>精确到 PCIe/SXM 和显存 SKU；读实际空闲显存与卡间拓扑，测对应消息尺寸的 AllReduce/AllToAll；查 CPU 主存、NUMA 和 PCIe 路径</td>
+<td>单卡算得快不快，跨卡省下的计算能否盖过通信，host offload 是否会卡住</td>
+</tr>
+<tr>
+<td>线上流量与验收目标</td>
+<td>输入／输出长度的联合分布、到达率与突发、峰值并发、前缀复用率、是否开 MTP 和多模态、精度容差，以及业务的尾延迟要求</td>
+<td>决定该优化首 token、逐 token、总吞吐，还是在延迟达标时的有效吞吐</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>把“性能”写成指标。</strong> TTFT 是请求发出到收到首个输出 token 的时间，在线测量时包括排队；TPOT 是首 token 后平均每个后续 token 的用时，ITL 则保留相邻输出的间隔。离线批处理可最大化整机输出 token/s。交互服务更适合固定请求分布，最大化同时满足 TTFT 和逐 token 延迟目标的请求数/秒（goodput）。同一份 C64 测试里，较高的 token/s 并不足以证明 P95 达标。</p>
+<h3>从 checkpoint 算到能承接的上下文</h3>
+<p>取 Qwen 官方 Apache-2.0 权重，模型 revision 为 <code>96ea0a85</code>。名称里的 35B 是主模型规模，单 token 激活约 3B；官方另列约 20B 的 n-gram 表和约 2B 的 MTP 模块。索引 <code>metadata.total_size</code> 是 <strong>60,156,564,986 字节，约 60.16 GB / 56.03 GiB</strong>。vLLM 的这版配方将约 20.5 GB 的查找表放在主存，约 39.7 GB 为模型权重预算。把 PLE 表留在 GPU 的实现会给出另一份账单。多副本也要核实宿主机是否共享查找表，以及锁页缓冲和 NUMA 放置。<a href="https://huggingface.co/Qwen/Qwen4-35B-A3B-FP8/blob/96ea0a8503cae69ab63ba4710bce595e50d2998e/README.md">模型卡</a> · <a href="https://huggingface.co/Qwen/Qwen4-35B-A3B-FP8/blob/96ea0a8503cae69ab63ba4710bce595e50d2998e/model.safetensors.index.json">权重索引</a> · <a href="https://github.com/vllm-project/vllm/blob/2019f279fe82ce652848c4813beaf65cbf769c1c/recipes/models/Qwen/Qwen4-35B-A3B.yaml">vLLM 固定版配方</a></p>
+<div class="table-wrap" tabindex="0"><table>
+<thead>
+<tr>
+<th>子层或状态</th>
+<th>这份模型的实际结构／精度信息</th>
+<th>部署时怎么用</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>路由专家和共享分支</td>
+<td>40 层，每层 256 个路由专家，top-8，另有 1 个共享专家。隐藏宽 2,048，专家中间宽 512。量化配置为块 FP8，块 128×128，动态激活策略；路由 gate 和共享专家投影列在排除清单中</td>
+<td>先核对引擎选择 W8A8 还是 W8A16 内核。无 EP 时 TP4 已把中间宽切到 128；再加卡要查块大小、内核对齐和矩阵效率</td>
+</tr>
+<tr>
+<td>注意力与其投影</td>
+<td>30 层 Gated DeltaNet，10 层 Qwen Sparse Attention（QSA）。QSA 有 16 个 Q 头、2 个 KV 头，每头宽 256。若干投影、索引投影和输出头也在 FP8 排除清单中，文本默认 dtype 为 BF16</td>
+<td>TP1→2 有两个 KV 头可分；TP4 起须查实现是复制 KV 头还是采用其他布局。不能把所有缓存一律除以 TP</td>
+</tr>
+<tr>
+<td>持久状态</td>
+<td>DeltaNet 有 32 个 value 头，K/V 头宽均 128；config 的 SSM 状态为 FP32。H20 实测命令显式改用 BF16 状态及 FP8 索引器</td>
+<td>用<strong>运行参数</strong>算状态大小。FP8 权重、索引器缓存、主 KV 缓存是三个可独立变化的项目</td>
+</tr>
+<tr>
+<td>查表、激活和工作区</td>
+<td>n-gram 表在指定层查行；残差有 4 路、隐藏宽 2,048。prefill 的活跃行数可能远大于一次 decode</td>
+<td>例如 8,192 个活跃 token 的一份四路 BF16 隐状态就是 <strong>128 MiB</strong>。这是一个张量；峰值还含同时存活的中间量、图捕获、通信区、页碎片。实测要跑过最大 prefill 和稳态 decode</td>
+</tr>
+</tbody>
+</table></div>
+<p>精度排除项可在 <code>modules_to_not_convert</code> 查到。执行时还要核对加载日志与 profiler；例如 A100 的 Marlin 路径能保留 8 位权重、以 16 位激活计算，不能据 checkpoint 名称把所有算子记成 FP8。<a href="https://huggingface.co/Qwen/Qwen4-35B-A3B-FP8/blob/96ea0a8503cae69ab63ba4710bce595e50d2998e/config.json">config 与量化清单</a> · <a href="https://github.com/huggingface/transformers/blob/c7965fa96761e91b547751dadd3c65fb6d50dbb3/src/transformers/models/qwen4_moe/modeling_qwen4_moe.py">Transformers 模型实现</a></p>
+<p><strong>算一个缓存边界。</strong> 按 TP1、BF16 主 KV、全部历史 K/V 留在 GPU、无前缀复用，10 个 QSA 层每个历史 token 共占 <strong>20 KiB</strong>（10 层，每层 K、V 各有 2 个头，每头 256 个两字节元素）。32 个请求若各已有 32,768 个 token，光这部分就是 <strong>20 GiB</strong>。另按每层一份循环矩阵算，30 个 DeltaNet 层对每序列需要约 <strong>60 MiB（FP32）或 30 MiB（BF16）</strong>；卷积历史、索引池和 MTP 验证状态另计。QSA 每步选约 2,048 个 token 参与注意力，参考实现仍先更新 K/V 历史再选位置。把读取预算当存储上限会严重低估长上下文显存。压缩 KV、CPU 分层缓存、共享前缀都要另建账本，不能把此 BF16 算例当引擎峰值。<a href="https://github.com/huggingface/transformers/blob/c7965fa96761e91b547751dadd3c65fb6d50dbb3/src/transformers/models/qwen4_moe/modeling_qwen4_moe.py">模型实现</a> · <a href="https://github.com/vllm-project/vllm/blob/2019f279fe82ce652848c4813beaf65cbf769c1c/recipes/models/Qwen/Qwen4-35B-A3B.yaml">缓存与主存放置选项</a></p>
+<h3 id="gpu-selection">A100 与 H20：先确认算子路径，再谈卡数</h3>
+<div class="table-wrap" tabindex="0"><table>
+<thead>
+<tr>
+<th>本例 SKU</th>
+<th>容量、带宽和算力参照</th>
+<th>对这份 FP8 权重的影响</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A100 PCIe 80 GB，SM80</td>
+<td>AIConfigurator 的该 SKU 规格输入为 1.935 TB/s、312 BF16 Tensor TFLOP/s；同容量 SXM 的带宽输入为 2.039 TB/s</td>
+<td>缺少原生 FP8 Tensor Core 路径。先验证专家重排、QSA decode、PLE 放置、图捕获和输出正确性，再测 TP。多一张卡不能补上缺失内核</td>
+</tr>
+<tr>
+<td>H20 96 GB，SM90</td>
+<td>公开工程记录给出约 4 TB/s HBM 带宽、148 BF16 TFLOP/s；具体互联看整机拓扑</td>
+<td>Hopper 可用块 FP8 专家内核。小批 decode 对权重流量和启动延迟敏感；大批 prefill、专家矩阵和跨卡通信可能换成别的瓶颈</td>
+</tr>
+</tbody>
+</table></div>
+<p>带宽和算力是上限量级。举例说，若某算子确定要从 HBM 读 1 GB，忽略缓存命中、计算与其他操作，单按上表带宽，理想读取时间约为 A100 PCIe <strong>0.52 ms</strong>、H20 <strong>0.25 ms</strong>。需要再用实际 dtype 的计算量除以相应有效算力，并看未被重叠的通信，才能估计关键路径。这个读数不能按比例换算成 TTFT 或整机吞吐。<a href="https://github.com/ai-dynamo/aiconfigurator/blob/6cd6f9686ab7de6e8fb28171d6e350ee0aa4ed39/aic-core/src/aiconfigurator_core/systems/a100_pcie.yaml">A100 PCIe 建模规格</a> · <a href="https://github.com/ai-dynamo/aiconfigurator/blob/6cd6f9686ab7de6e8fb28171d6e350ee0aa4ed39/aic-core/src/aiconfigurator_core/systems/a100_sxm.yaml">A100 SXM</a> · <a href="https://github.com/Tencent/hpc-ops/issues/80">H20 带宽记录</a> · <a href="https://github.com/sgl-project/sglang/pull/58665">H20 算力记录</a></p>
+<p>把这个办法用到专家层：一次普通 decode 若只有一个 token，40 层各访问 8 个路由专家，每个专家的 gate/up/down 三个矩阵各有 2,048 × 512 个 FP8 权重。合计约 <strong>1.01 GB</strong> 的路由专家权重参与运算；仅计原始权重，未加 scale、共享专家、注意力或 LM head。相同专家被批内多个 token 选中时，权重有机会复用而矩阵计算随 token 增加。小批先看访存和调度，大批再看矩阵利用率与专家负载分布。对一个候选布局，可分别用“该 rank 的字节数 ÷ 有效带宽”和“该 rank 的运算量 ÷ 实测同形状算力”取较大者作为单算子的乐观耗时，然后沿关键路径加上暴露的集合通信、派发与排队。只有 FLOPS 铭牌时，这个模型适合排除不合理的候选。</p>
+<p><strong>A100 有一个可核验的起点。</strong> SGLang 的一份贡献者报告在 <strong>1 张 A100 PCIe 80 GB、TP1</strong> 上用 Marlin W8A16 运行这个 FP8 checkpoint，PLE 留在 GPU、QSA 走 Triton、NEXTN 开 2 步／3 个 draft token。短提示、单流、温度 0 时报告约 <strong>192 个解码 token/s</strong>；另一次 200 题 GSM8K 得 195/200。截至 2026-12-30，该报告使用的 SM80 改动仍在未合并的 PR 中；报告也没有同一台机器的 TP1/2/4 完整对照。部署到 A100 时，先用能再现这些路径的构建做单卡参照，再用同一负载比较 TP2；不宜把这个单流值拿来和 H20 的无 MTP 结果排名。<a href="https://github.com/sgl-project/sglang/pull/57721">A100 构建、正确性与实测速率</a></p>
+<h3 id="h20-measurements">H20 实测：同一个模型，三个“最佳”答案</h3>
+<p>SGLang 的公开实验在一台 <strong>8×H20 96 GB</strong> 上比较了单个副本占用 1、2 或 4 张卡的表现。下表取同一份优化后内核表（原报告 B 组），FP8、CUDA Graph 开、MTP 关、EP 关、PP1。ShareGPT 回放种子为 1，并发 1、16、64 分别跑 64、256、1,024 个提示；交换 GPU 集合后重复，两次取平均。环境含 PyTorch 2.14.1+cu130、Triton 3.8.0。以下为<strong>社区端到端实测</strong>；最后一列由实测吞吐除以 TP 卡数得到。<a href="https://github.com/sgl-project/sglang/pull/56573">SGLang #56573，End to end</a></p>
+<div class="table-wrap" tabindex="0"><table>
+<thead>
+<tr>
+<th style="text-align: right;">每副本 TP</th>
+<th style="text-align: right;">并发 1 TPOT</th>
+<th style="text-align: right;">并发 16 TPOT</th>
+<th style="text-align: right;">并发 64 TPOT</th>
+<th style="text-align: right;">并发 64，每副本输出 token/s</th>
+<th style="text-align: right;">每张卡输出 token/s</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: right;">1</td>
+<td style="text-align: right;">6.05 ms</td>
+<td style="text-align: right;">17.05 ms</td>
+<td style="text-align: right;">44.49 ms</td>
+<td style="text-align: right;">1,384</td>
+<td style="text-align: right;"><strong>1,384</strong></td>
+</tr>
+<tr>
+<td style="text-align: right;">2</td>
+<td style="text-align: right;">5.40 ms</td>
+<td style="text-align: right;">13.26 ms</td>
+<td style="text-align: right;">31.29 ms</td>
+<td style="text-align: right;">1,958</td>
+<td style="text-align: right;">979</td>
+</tr>
+<tr>
+<td style="text-align: right;">4</td>
+<td style="text-align: right;"><strong>5.04 ms</strong></td>
+<td style="text-align: right;"><strong>11.30 ms</strong></td>
+<td style="text-align: right;"><strong>25.61 ms</strong></td>
+<td style="text-align: right;"><strong>2,383</strong></td>
+<td style="text-align: right;">596</td>
+</tr>
+</tbody>
+</table></div>
+<figure><a aria-label="Open full-size image · 同一组 H20 测量。并发 64 时，TP4 的单副本吞吐最高，TP1 的每卡吞吐最高；下图由上图按卡数归一化" class="map-link" href="assets/qwen4-h20-throughput.png"><img alt="同一组 H20 测量。并发 64 时，TP4 的单副本吞吐最高，TP1 的每卡吞吐最高；下图由上图按卡数归一化" src="assets/qwen4-h20-throughput.png"/></a><figcaption>同一组 H20 测量。并发 64 时，TP4 的单副本吞吐最高，TP1 的每卡吞吐最高；下图由上图按卡数归一化</figcaption></figure>
+<ul>
+<li><strong>求一个交互请求的解码延迟。</strong> 在这三种候选和这套无 MTP 设置里，TP4 的 TPOT 最低。TP2 比 TP1 省 0.65 ms/token，TP4 比 TP2 再省 0.36 ms/token。若业务只要求该单流口径低于 5.5 ms，TP2 是表中满足要求且用卡最少的一档。表里没有 P95 TTFT，首字延迟或尾延迟优先的服务还需单独验收。</li>
+<li><strong>求一个副本在高并发下的最高吞吐。</strong> C64 时 TP4 胜出。把卡数从 1 增到 4，副本速率只变成约 1.72 倍。一个计算步骤被拆开后还有同步、较小的矩阵和未切分的工作，因此单副本加速与整机扩容是两个问题。</li>
+<li><strong>求固定 8 张卡的饱和总吞吐。</strong> 先测 <strong>8 个 TP1 独立副本</strong>，再测 <strong>4 个 TP2</strong> 和 <strong>2 个 TP4</strong>。若每个副本都能维持 C64、流量均匀且互不争用，线性外推分别为 <strong>11,072、7,832、4,766 输出 token/s</strong>。这是三个不同总并发（512、256、128）的容量推算；实际只有整机 64 个在途请求时，三个布局平均每副本约分到 8、16、32 个请求，必须用这个真实负载重测。某一档若超了 TTFT、逐 token 延迟或显存目标，就不能拿它的饱和 token/s 当达标吞吐。</li>
+</ul>
+<p>若允许投机解码，同一报告还测了 NEXTN 3 步、top-1、4 个 draft token：TP4 单流 TPOT 从 <strong>5.04 降至 2.33 ms</strong>，C64 单副本输出从 <strong>2,383 升至 2,977 token/s</strong>。这比无 MTP 时从 TP2 加到 TP4 的单流收益更大。应在真实代码、中文对话和结构化输出上分别测接受长度与质量；ShareGPT 的接受率无法代替线上分布。<a href="https://github.com/sgl-project/sglang/pull/56573">同一硬件的 MTP 对照</a></p>
+<h3 id="deployment-benchmark">把候选变成一轮能做决定的压测</h3>
+<p><strong>先起一个有依据的基线。</strong> 下面是 H20 公开实验使用的 SGLang 参数组合，取 TP2、单副本、不启用 MTP。复测时用包含上述优化表的构建，固定 checkpoint 和软件版本，核实启动日志里的 FP8 专家实现、索引器、KV dtype、状态 dtype、GPU 缓存容量。再只改可见卡和 TP 取 1 或 4。复制副本时给每个进程分配互不重叠的 GPU 和端口，请求由负载均衡器分发。<a href="https://github.com/sgl-project/sglang/pull/56573">上游参数及调优版本</a></p>
+<pre><code class="language-bash">CUDA_VISIBLE_DEVICES=0,1 python -m sglang.launch_server \
+  --model-path Qwen/Qwen4-35B-A3B-FP8 \
+  --revision 96ea0a8503cae69ab63ba4710bce595e50d2998e \
+  --trust-remote-code --tp 2 \
+  --qsa-indexer-dtype fp8_e4m3 \
+  --linear-attn-prefill-backend flashinfer \
+  --linear-attn-decode-backend flashinfer \
+  --mamba-ssm-dtype bfloat16 --reasoning-parser auto --tool-call-parser auto
+</code></pre>
+<div class="table-wrap" tabindex="0"><table>
+<thead>
+<tr>
+<th>遇到的情况</th>
+<th>第一轮候选</th>
+<th>哪项测量会改变选择</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>单卡放得下，请求彼此独立，等待队列持续增长</td>
+<td>复制 TP1 服务；用同一台 8 卡机对照 TP2×4 副本</td>
+<td>固定整机到达率和前缀命中率。若拆散后的 batch 太小、主存查表争用或热点前缀无法共享，TP1 多副本可能达不到外推值</td>
+</tr>
+<tr>
+<td>单用户逐 token 太慢，或者长 prompt 首字太慢</td>
+<td>分别测试 TP2、TP4；前者场景另做 MTP 对照，后者扫描 chunked prefill 的批 token 上限</td>
+<td>分开记录冷前缀 TTFT、排队时间和流式 ITL；较大 prefill 批量若挤占 decode，要看混合流量的 P95</td>
+</tr>
+<tr>
+<td>热点集中在路由专家，或单份专家放置限制并发</td>
+<td>固定同样的卡组，做专家张量切分与专家按 EP 放置的对照；例如用 4 卡比较 EP 关闭与 EP4（引擎支持时）</td>
+<td>EP4 均分时每个位置持有 64 个路由专家。先看每层最忙专家的 token 数、dispatch/combine 耗时和最小本地矩阵。小批时交换往往难摊薄；大批时 EP 才有机会用更完整的专家矩阵抵消交换成本</td>
+</tr>
+<tr>
+<td>一台机器放不下或跨机 TP 集合通信成了瓶颈</td>
+<td>引擎与该模型支持分段时，先试机内 TP、机间 PP2，并测足够并发填流水</td>
+<td>量每段权重、缓存与耗时，单列嵌入和输出端。PP 对单个请求增加串行阶段和边界传输。上述 H20 表没有 PP 或 EP 扫描，无法据此给两者判第一</td>
+</tr>
+</tbody>
+</table></div>
+<p>独立副本 DP 与引擎内部的 attention-DP 要分别记录。后者可以让注意力分摊不同请求，同时让 MoE 在同一组卡上做 EP。例如，同模型的另一份 <strong>BF16</strong> H20 报告在 8 卡上同时写 TP8、attention-DP8、EP8，这三项共用这 8 张卡。该报告在 C32 打开 MTP 后，总输出由 1,419 增到 1,882 token/s，P50 TPOT 却由 8.88 增到 12.49 ms；输入为 1,024、输出为 128 的合成请求，单轮测试。这个反例说明目标为何要写清，也不能混入上面的 FP8 排名。<a href="https://github.com/sgl-project/sglang/pull/63090">8 卡分组与测量条件</a></p>
+<p><strong>验收时保持整机负载一致。</strong> 用同一份带到达时间的请求轨迹、同样的输入／输出长度和采样参数。分别测冷缓存和稳定命中后的表现，预热编译与图捕获，逐档增加到达率，重复运行。每档记录整机输出 token/s、达标请求/s、P50/P95 TTFT、逐请求 TPOT、流式 ITL、每卡峰值显存、抢占／换页及失败率，并用固定样例核对输出质量。最终应能写出这样的结论：“在这台 8 卡机、这份流量与指定 P95 目标下，哪一档能承接最高到达率”；换卡型、上下文或引擎版本时，保留同一套验收方法，重新挑赢家。</p>
 <h2 id="sources">参考来源</h2>
 <ol>
 <li>Li 等，<em>PyTorch Distributed: Experiences on Accelerating Data Parallel Training</em>，PVLDB 2020。梯度归约与桶容量消融，图 4、7。<a href="https://www.vldb.org/pvldb/vol13/p3005-li.pdf">https://www.vldb.org/pvldb/vol13/p3005-li.pdf</a></li>
@@ -456,4 +642,7 @@ torchrun --nnodes=8 --nproc-per-node=8 \
 <li>Narayanan 等，<em>Efficient Large-Scale Language Model Training on GPU Clusters Using Megatron-LM</em>，SC 2021 作者归档版。1F1B 与交错调度、三维并行弱扩展、等卡数布局对照与微批消融，图 4、13、16 和表 1。<a href="https://people.eecs.berkeley.edu/~matei/papers/2021/sc_megatron_lm.pdf">https://people.eecs.berkeley.edu/~matei/papers/2021/sc_megatron_lm.pdf</a></li>
 <li>NVIDIA，Megatron-LM 官方代码，core_v0.13.0，2025-07-25 对应提交。各组计算、参数与约束见正文对应源码行。<a href="https://github.com/NVIDIA/Megatron-LM/tree/c550cf6c41c31cd3ec72e05c25ea0c979f2b6631">https://github.com/NVIDIA/Megatron-LM/tree/c550cf6c41c31cd3ec72e05c25ea0c979f2b6631</a></li>
 <li>DeepSeek，DeepEP 官方仓库，固定 README 快照。训练／推理的派发、合并及扩展方向。<a href="https://github.com/deepseek-ai/DeepEP/blob/f6aa38fe06cd4a0489e7730365d4e0114970a2f3/README.md">https://github.com/deepseek-ai/DeepEP/blob/f6aa38fe06cd4a0489e7730365d4e0114970a2f3/README.md</a></li>
+<li>Qwen 官方 FP8 模型、配置与张量索引，固定 revision 96ea0a85。<a href="https://huggingface.co/Qwen/Qwen4-35B-A3B-FP8/tree/96ea0a8503cae69ab63ba4710bce595e50d2998e">https://huggingface.co/Qwen/Qwen4-35B-A3B-FP8/tree/96ea0a8503cae69ab63ba4710bce595e50d2998e</a></li>
+<li>SGLang，H20 上的同模型 FP8 TP1/2/4 对照实验、端到端设置及 MTP 消融。<a href="https://github.com/sgl-project/sglang/pull/56573">https://github.com/sgl-project/sglang/pull/56573</a></li>
+<li>SGLang，A100 PCIe 80 GB 的 SM80 Marlin 路径与单流验证。<a href="https://github.com/sgl-project/sglang/pull/57721">https://github.com/sgl-project/sglang/pull/57721</a></li>
 </ol></main></div><script src="../../assets/article-navigation.js" defer></script></body></html>
