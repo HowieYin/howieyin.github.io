@@ -105,6 +105,13 @@
       "readLabel": "Read the article",
       "articles": [
         {
+          "title": "CTC 怎样只看转写文本，就学会把声音和字对齐？",
+          "path": "foundations/ctc-sequence-alignment.html",
+          "date": "2026-12-30",
+          "description": "How CTC sums monotonic alignments, handles repeated labels and separates path probability from transcript probability.",
+          "topic": "Sequence modeling & recognition"
+        },
+        {
           "title": "奖励塑形：怎样多给过程分，又不让 Agent 学会刷分？",
           "path": "foundations/potential-reward-shaping.html",
           "date": "2026-12-28",
@@ -187,6 +194,13 @@
       "emptyText": "No experiments yet.",
       "readLabel": "Explore the experiment",
       "articles": [
+        {
+          "title": "360 个答案一个没改，为什么能多放行 151 张图片？",
+          "path": "lab/temperature-confidence.html",
+          "date": "2026-12-30",
+          "description": "Move a temperature slider over real digit predictions and measure how a 95% acceptance rule changes while every top-1 answer stays fixed.",
+          "topic": "Calibration & decision thresholds"
+        },
         {
           "title": "频谱幅度一样，为什么语音波形仍然不同？",
           "path": "lab/griffin-lim-phase.html",

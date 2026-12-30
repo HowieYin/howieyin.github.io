@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark"><meta name="theme-color" content="#0c1016">
+<meta name="description" content="How CTC sums monotonic alignments, handles repeated labels and separates path probability from transcript probability.">
+<title>CTC 怎样只看转写文本，就学会把声音和字对齐？ — Howie Yin</title>
+<link rel="canonical" href="https://howieyin.github.io/foundations/ctc-sequence-alignment.html">
+<link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../assets/article-navigation.css">
+<script src="../assets/article-navigation.js" defer></script>
+<link rel="stylesheet" href="../styles.css?v=3"><style>
+.report { padding: 48px 0; font-size: 16px; line-height: 1.9; overflow-wrap: anywhere; }
+.report h1 { font-size: clamp(28px, 4vw, 42px); letter-spacing: -.6px; line-height: 1.4; margin-bottom: 28px; }
+.report h2 { margin: 52px 0 20px; padding-top: 24px; border-top: 1px solid var(--line); font-size: 25px; }
+.report h3 { font-size: 20px; margin: 28px 0 14px; }
+.report p, .report li { color: var(--secondary); }
+.report strong { color: var(--text); }
+.report a { color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
+.report li { margin: 9px 0; }
+.report code { font-family: var(--mono); font-size: .85em; }
+.report pre { overflow-x: auto; padding: 20px; background: #111720; border: 1px solid var(--line); border-radius: 8px; }
+.report img { display: block; max-width: 100%; height: auto; background: white; padding: 16px; border-radius: 6px; margin: 24px auto; width: 680px; }
+.report .table-scroll { overflow-x: auto; margin: 24px 0; border: 1px solid var(--line); border-radius: 6px; }
+.report table { border-collapse: collapse; width: 100%; min-width: 580px; font-size: 14px; }
+.report th, .report td { border-bottom: 1px solid var(--line); padding: 12px; text-align: left; vertical-align: top; }
+.report th { color: var(--text); background: #111720; }
+.report td { color: var(--secondary); }
+.report .toc { padding: 24px; border: 1px solid var(--line); border-radius: 8px; margin: 32px 0; }
+.report .toc ul { padding-left: 22px; }
+@media(max-width:640px) { .report { font-size: 15px; padding: 32px 0; } .report h2 { font-size: 22px; } .report img { padding: 8px; } }
+
+.formula { padding: 20px; margin: 24px 0; background: #111720; border-left: 3px solid var(--accent); font-family: var(--mono); font-size: 14px; overflow-x: auto; }
+.diagram { display:flex; flex-wrap:wrap; gap:12px; align-items:center; margin:24px 0; padding:20px; border:1px solid var(--line); border-radius:8px; }
+.diagram div { flex:1 1 160px; padding:14px; background:#111720; border:1px solid var(--line); border-radius:6px; }
+.diagram span:not(.diagram-arrow) { display:block; color:var(--secondary); font-size:13px; margin-top:8px; }
+</style></head>
+<body><a class="skip-link" href="#main">Skip to content</a><div class="page">
+<header class="site-header"><a class="wordmark" href="../" aria-label="Howie Yin, home"><span class="brand-mark" aria-hidden="true"></span>howieyin</a>
+<nav aria-label="Main navigation"><a href="../weekly/">Weekly</a><a href="../foundations/" aria-current="page">Foundations</a><a href="../lab/" >Lab</a><a href="../#about">About</a></nav></header>
+<main id="main" class="report"><p class="eyebrow">FOUNDATIONS / SEQUENCE ALIGNMENT</p><details class="toc"><summary>Contents</summary><ul><li><a href="#collapse">一段文本可以有多少种读法？</a></li><li><a href="#sum">最可能的逐帧路径为什么会输？</a></li><li><a href="#dp">用一行状态代替指数条路径</a></li><li><a href="#engineering">训练、解码与上线各要付什么代价？</a></li><li><a href="#limits">什么任务适合这种对齐？</a></li><li><a href="#replay">复现与小结</a></li><li><a href="#sources">来源</a></li></ul></details><article><h1>CTC 怎样只看转写文本，就学会把声音和字对齐？</h1>
+<p>给模型一段录音和转写“人人”，你可能知道两个字都出现过，却说不出第二个“人”从哪一帧开始。CTC（Connectionist Temporal Classification）把所有能读成“人人”的逐帧路径的概率加起来，用这个总数训练。<strong>模型可以把概率分给多种合理的对齐，训练数据只需给出标签顺序。</strong></p>
+<p>基础知识 · 序列识别 · 2026-12-30。下文用下划线 <code>_</code> 表示 blank，用 A、B 表示可读标签。例子中的概率是教学输入，读者可以逐项验算。</p>
+<h2 id="collapse">一段文本可以有多少种读法？</h2>
+<p>编码器把声音变成一串特征。每个输出时刻，分类头给字表中的每个标签以及一个额外的 blank 分配概率。blank 表示这一步不新增可读标签，也可以出现在有声音的位置。把一条逐帧路径读成文本有两个有顺序的动作：先把<strong>连续相同</strong>的符号合并，再删 blank。[1]</p>
+<div class="diagram"><div><strong>A A _ A</strong><span>四帧逐帧输出</span></div><div><strong>A _ A</strong><span>相邻重复合并</span></div><div><strong>AA</strong><span>移除 blank，保留两个字</span></div></div>
+<p>如果先删 blank，上例就会错误地缩成一个 A。连续两个相同标签需要一帧 blank 隔开，相邻的不同标签可以直接相接。设目标长度为 U，其中相邻相同的标签对共有 R 对，则最少需要 U + R 个编码器输出时刻。比如 BOOK 的 OO 占一对，至少需要 5 步。这里数的是下采样<strong>之后</strong>的步数。</p>
+<h2 id="sum">最可能的逐帧路径为什么会输？</h2>
+<p>只取两帧，假设每帧输出 blank 的概率均为 0.60，A 均为 0.40。固定整段输入 x 后，CTC 按帧概率的乘积给路径打分。即使编码器能看到上下文，这种输出分解依然是模型假设。</p>
+<div class="table-scroll" tabindex="0"><table><thead><tr><th>路径</th><th>折叠后的文本</th><th>路径概率</th></tr></thead><tbody><tr><td>_ _</td><td>空串</td><td>0.36</td></tr><tr><td>A _</td><td>A</td><td>0.24</td></tr><tr><td>_ A</td><td>A</td><td>0.24</td></tr><tr><td>A A</td><td>A</td><td>0.16</td></tr></tbody></table></div>
+<p>贪心解码在两帧都选 blank，得到空串。可输出 A 的三条路径合计 0.64，比空串的 0.36 高。若训练标签是 A，损失是 −ln(0.64) ≈ 0.446。只保留一条最佳对齐，会扔掉另两条对正确答案的支持。</p>
+<h2 id="dp">用一行状态代替指数条路径</h2>
+<p>若每帧有 K 个选项，T 帧共有 K<sup>T</sup> 条路径。针对给定文本 AB，可以先写出扩展序列 <code>_ A _ B _</code>。令 α(t,s) 为读入前 t 帧并停在扩展序列位置 s 的合法路径概率总和。每来一帧，只需问这一步从哪里来。[1]</p>
+<ul><li><strong>留在原位</strong>，表示当前符号继续占一帧。</li><li><strong>从前一格过来</strong>，沿扩展序列前进一步。</li><li><strong>从前两格跳来</strong>，只在当前是可读标签、且与前两格的标签不同的时候允许。这样 A 可以直接接 B，A 不能直接跳到另一个 A。</li></ul>
+<div class="formula" role="math">α(t,s) = pₜ(zₛ | x) × [α(t−1,s) + α(t−1,s−1) + Iₛ α(t−1,s−2)]</div>
+<p>z 是扩展序列，Iₛ 表示上述跳跃是否合法，越界位置按零算。第零帧前只给起始 blank 状态质量 1。处理完最后一帧，把末尾可读标签与末尾 blank 的质量相加即可，空目标只有一个 blank 状态。训练以这个总概率的负对数为损失，反向传播会按各条路径对目标总概率的贡献分配梯度。</p>
+<figure><a href="../assets/knowledge-2026-12-30/ctc.png"><img src="../assets/knowledge-2026-12-30/ctc.png" width="504" height="306" alt="CAT 的 CTC 状态图，横轴是帧，白色为空白，允许的相邻时间转移用箭头连接"></a><figcaption>原论文图 3（PDF 第 5 页）。从左向右读，每条箭头消耗一帧。黑点是 C、A、T，白点是不同位置的 blank。C 可以沿斜箭头直接走到 A，因为两者是不同的标签。[1]</figcaption></figure>
+<p>例如目标 AA 的最短合法路径只有 <code>A _ A</code>。若这三个时刻对应输出概率为 0.3、0.2、0.2，答案就是 0.012。文末脚本枚举一个三帧三符号例子的全部 27 条路径，再逐个将折叠文本的概率与前向递推核对，包含 AA、空串和不同字相邻的情形。</p>
+<h2 id="engineering">训练、解码与上线各要付什么代价？</h2>
+<p>给定目标的递推有 2U+1 个状态，时间 O(TU)，只算前向损失时滚动两行即可，状态空间 O(U)。训练还需给反向计算保留中间量或重算。长序列的概率乘积会下溢，实际实现一般在 log 域用 logsumexp 合并各项。PyTorch 的 CTCLoss 接收 log-probabilities，常用布局是时间 × 批大小 × 类别，调用方还要传每条样本的输入与目标长度。[2]</p>
+<p>一条录音若在四倍下采样后只剩四步，对 BOOK 就没有合法对齐，损失为正无穷。<code>zero_infinity=True</code> 可以把这种损失与关联梯度置零；排查时应单独统计这类样本，否则平均损失下降可能只是因为部分样本不再提供梯度。</p>
+<p>识别时并不知道目标串。逐帧 argmax 加折叠最省事，但前面的两帧已展示它会错过概率最高的串。Prefix beam search 按前缀汇总多条路径，并分别记录以 blank 和非 blank 收尾的质量，以便正确处理重复标签。扩大 beam 可以保留更多候选，也会增加状态和计算，有限 beam 仍可能剪掉正确前缀。</p>
+<p>原论文表 1 在 TIMIT 音素识别任务上报告了同一 CTC 系统的两种解码结果：最佳路径的标签错误率为 31.47 ± 0.21%，前缀搜索为 30.51 ± 0.19%（五次运行的均值 ± 标准误）。这里的标签错误率按编辑距离计入插入、删除与替换。这个对照展示了搜索对转写的影响，具体收益还取决于模型、数据和搜索预算。[1]</p>
+<h2 id="limits">什么任务适合这种对齐？</h2>
+<p>语音转写、按阅读顺序展开的单行 OCR，都常有“顺序已知，边界未知”的样本。CTC 允许发音时长不同，但要求对齐保持单调。有大幅词序重排的翻译任务，或必须学习强输出标签依赖的任务，单用这一目标就有局限。编码器能利用上下文缓解歧义，解码时接语言模型也能改变候选排序，两者的成本与效果应分别测量。</p>
+<p>流式部署还要检查编码器的前瞻窗口。CTC 解码能逐帧推进，双向编码器却可能要等整句。若需要时间戳，可以在已知文本条件下求最优对齐，或检查各位置后验；仅看贪心路径的概率尖峰，不能直接认定为准确的发音边界。</p>
+<h2 id="replay">复现与小结</h2>
+<p>下载后运行 <code>python3 ctc.py</code>，无需安装依赖。先把两帧的 blank 概率从 0.60 改到 0.80，同时把 A 调到 0.20，再预测空串和 A 谁会赢。两帧参数相同时，空串概率等于 blank 概率的平方，因此胜负恰在 blank 概率超过 1/√2 时翻转。<a href="../assets/knowledge-2026-12-30/ctc.py" download>下载穷举与前向递推脚本</a></p>
+<p>实际选型时可以先回答两个问题：数据是否保留输出顺序？下采样后是否还有足够的对齐位置？两者都满足，才值得进一步比较不同解码预算下的错误率与延迟。</p>
+<h2 id="sources">来源</h2>
+<ol><li>Graves、Fernández、Gomez、Schmidhuber，ICML 2006。路径折叠、序列概率、前向递推和解码定义见原论文。<a href="https://doi.org/10.1145/1143844.1143891">Connectionist Temporal Classification</a></li><li>PyTorch 文档。输入布局、长度约束与 zero_infinity 的定义。<a href="https://docs.pytorch.org/docs/stable/generated/torch.nn.CTCLoss.html">torch.nn.CTCLoss</a></li></ol>
+</article></main>
+<footer class="site-footer"><span>© 2026 Howie Yin</span><div class="footer-links"><a href="./">Back to archive ←</a><a href="../">Home ←</a></div></footer>
+</div></body></html>
