@@ -271,6 +271,13 @@
       "readLabel": "Read the survey",
       "articles": [
         {
+          "title": "GPU 通信：从一次 AllReduce 到跨节点专家分发",
+          "path": "surveys/gpu-communication/index.html",
+          "date": "2026-12-30",
+          "description": "从四卡输入输出读懂集合通信，沿 PCIe、NVLink、HCCS 与 RDMA 追踪数据路径，比较 NCCL、vLLM、FlashInfer 和 DeepEP 的选择条件。",
+          "topic": "Distributed systems"
+        },
+        {
           "title": "OpenAI Skydive 深度调研：从截图式操作到实时桌面协作",
           "path": "surveys/openai-skydive/index.html",
           "date": "2026-12-16",

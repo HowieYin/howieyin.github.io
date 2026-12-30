@@ -1,0 +1,486 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#0c1016"><meta name="color-scheme" content="dark">
+<title>GPU 通信：从一次 AllReduce 到跨节点专家分发 — AI Surveys</title>
+<meta name="description" content="从四卡输入输出理解集合通信，沿 GPU、交换机与网卡追踪数据路径，比较通用通信库、推理专用内核与 MoE 专家分发。">
+<link rel="canonical" href="https://howieyin.github.io/surveys/gpu-communication/"><link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="../../styles.css?v=4"><link rel="stylesheet" href="../../assets/article-navigation.css"><style>
+.survey { padding: 48px 0 72px; }
+.survey h1 { font-size: clamp(32px,4vw,52px); line-height: 1.25; letter-spacing:-.035em; margin:24px 0; }
+.survey h2 { font-size:26px; line-height:1.45; margin:76px 0 24px; padding-top:20px; border-top:1px solid var(--line); scroll-margin-top:24px; }
+.survey h3 { font-size:21px; line-height:1.5; margin:40px 0 18px; }
+.survey p,.survey li { font-size:16px; line-height:1.95; color:var(--secondary); }
+.survey strong { color:var(--text); font-weight:600; }
+.survey p { margin:18px 0; }
+.survey a { color:var(--accent); text-underline-offset:4px; overflow-wrap:anywhere; }
+.survey .eyebrow,.survey .meta { font:12px/1.8 var(--mono); letter-spacing:.06em; }
+.survey .lede { font-size:20px; color:var(--text); }
+.survey figure { margin:32px 0 26px; min-width:0; }
+.paper-image { display:block; width:100%; border:1px solid #28313e; border-radius:8px; background:#fff; padding:12px; cursor:zoom-in; }
+.paper-image img { width:100%; height:auto; max-height:580px; object-fit:contain; display:block; }
+figcaption { font-size:13px; line-height:1.8; color:var(--secondary); padding:12px 0; }
+figcaption strong { display:block; font-size:14px; margin-bottom:5px; }
+figcaption details { margin-top:8px; font-size:12px; overflow-wrap:anywhere; }
+figcaption summary { cursor:pointer; color:var(--accent); }
+.original-caption { margin:10px 0; white-space:pre-wrap; }
+.table-wrap,.math-block { overflow-x:auto; max-width:100%; scrollbar-width:thin; }
+.table-wrap { margin:24px 0; border:1px solid var(--line); border-radius:8px; }
+table { width:100%; border-collapse:collapse; font-size:14px; line-height:1.8; min-width:620px; }
+th,td { text-align:left; vertical-align:top; padding:12px 14px; border-bottom:1px solid var(--line); }
+th { color:var(--text); background:#131a24; font-weight:600; }
+td { color:var(--secondary); } tr:last-child td { border:0; }
+.math-block { padding:22px 14px; background:#101720; border:1px solid var(--line); border-radius:8px; margin:24px 0; text-align:center; }
+math { font-size:1.08em; color:var(--text); }
+.math-inline { display:inline-block; max-width:100%; overflow-x:auto; vertical-align:middle; scrollbar-width:thin; }
+.math-block math { display:block; width:max-content; min-width:100%; }
+.math-source { font-size:12px; margin-top:16px; text-align:left; }
+pre { overflow-x:auto; padding:18px; background:#101720; border:1px solid var(--line); border-radius:6px; font:13px/1.7 var(--mono); }
+code { font-family:var(--mono); font-size:.88em; }
+.diagram-frame { background:#111823; border:1px solid var(--line); padding:8px; border-radius:8px; overflow-x:auto; }
+.diagram-frame svg { display:block; width:100%; min-width:600px; height:auto; }
+.source-entry { border-bottom:1px solid var(--line); padding:18px 0; scroll-margin-top:24px; }
+.source-entry p { font-size:13px; margin:8px 0; }
+.source-entry code { overflow-wrap:anywhere; word-break:break-all; }
+.source-entry h3 { font-size:15px; margin:0; }
+.source-url { font:12px/1.7 var(--mono); }
+.lightbox { width:96vw; height:94dvh; max-width:96vw; max-height:94dvh; padding:16px; background:#101720; color:var(--text); border:1px solid var(--line); border-radius:8px; }
+.lightbox::backdrop { background:#000c; }
+.lightbox header { display:flex; justify-content:space-between; gap:16px; align-items:center; margin-bottom:12px; font-size:13px; }
+.lightbox button { color:var(--text); background:#182332; border:1px solid var(--line); border-radius:4px; padding:8px 12px; cursor:pointer; }
+.zoom-stage { overflow:auto; height:calc(100% - 52px); background:white; display:grid; place-items:start center; }
+.zoom-stage img { display:block; max-width:100%; max-height:100%; width:auto; height:auto; object-fit:contain; }
+.zoom-stage img.is-native { max-width:none; max-height:none; }
+.skip-link { z-index:100; }
+@media (max-width:600px) {
+ .reading-page .page { width:calc(100% - 32px); }
+ .survey { padding-top:20px; } .survey h2 { font-size:23px; margin-top:54px; } .survey h3 { font-size:19px; }
+ .survey p,.survey li { font-size:16px; line-height:1.95; } .paper-image { padding:6px; }
+ .paper-image img { max-height:520px; } .math-block { padding:18px 10px; } .lightbox { padding:10px; }
+}
+
+.survey{overflow-x:clip}.survey h1{text-wrap:balance}.survey h1>span{display:block}
+.math-inline{display:inline;overflow:visible;max-width:none}
+.zoom-title{max-width:65%;line-height:1.5}.lightbox header div{white-space:nowrap}
+.diagram-frame svg{min-width:720px}
+.original-direct{background:transparent;border:1px solid var(--line);border-radius:4px;color:var(--accent);padding:6px 10px;margin-top:8px;cursor:pointer}
+.code-source{margin:28px 0;padding-top:16px;border-top:1px solid var(--line)}
+@media(max-width:600px){.zoom-title{max-width:55%;font-size:11px}.lightbox button{padding:7px 8px}}
+
+.survey h1 .title-sub{font-size:.73em;margin-top:.22em}.survey main .table-wrap:focus-visible{outline:2px solid var(--accent)}
+
+.survey .evolution{margin:25px 0}.evolution ol{margin:0;padding:0;list-style:none;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.evolution li{display:flex;flex-direction:column;gap:4px;background:#101822;padding:16px 18px;border:1px solid #2c3944;border-top:2px solid #79b9b0;border-radius:5px}.evolution li:nth-child(n+3){border-top-color:#a3b5d6}.evolution small{font:12px/1.6 var(--mono);color:#a5cbc3}.evolution span{font-size:14px;line-height:1.7}.evolution strong{font-size:17px}.survey h1{margin-bottom:12px}.survey .meta{margin:0 0 28px}.survey .eyebrow{color:var(--accent)}.survey h2{margin-top:50px}.survey p,.survey td{overflow-wrap:anywhere}.survey .paper-image{background:white}.survey li strong{letter-spacing:0}.reading-sidebar a{font-size:13px}.reading-sidebar li{margin:0}.survey h3{scroll-margin-top:24px}.survey figure img{height:auto}.survey p a:focus-visible,.paper-image:focus-visible{outline:2px solid var(--accent);outline-offset:3px}.reading-page pre{white-space:pre;overflow:auto}.survey .paper-image img{max-height:610px}.survey .refs p{font-size:13px}.path-map {display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:12px;background:#101822;border:1px solid var(--line);padding:18px;border-radius:6px}.path-map div{display:grid;gap:5px}.path-map span,.path-map small{font-size:13px;color:var(--secondary)}.path-map b{color:#a5cbc3}.path-map i{font:12px var(--mono);color:#bacbee}
+@media(max-width:600px){.evolution ol{grid-template-columns:1fr}.evolution li{gap:2px;padding:12px}.reading-page .page{width:calc(100% - 28px)}.survey pre{font-size:12px}.survey h1{font-size:32px}.path-map{grid-template-columns:1fr}.survey h2{margin-top:42px}}
+</style></head>
+<body><a class="skip-link" href="#main">Skip to content</a><div class="page"><header class="site-header"><a class="wordmark" href="../../"><span class="brand-mark" aria-hidden="true"></span>howieyin</a><nav aria-label="Main navigation"><a href="../../weekly/">Weekly</a><a href="../../foundations/">Foundations</a><a href="../../lab/">Lab</a><a href="../../papers/">Paper Readings</a><a href="../" aria-current="page">Surveys</a><a href="../../#about">About</a></nav></header>
+<main id="main" class="report survey"><details class="toc" open><summary>Contents</summary><ul><li><a href="#section-1">从接口约定到按负载选路</a></li><li><a href="#section-2">四个 rank 的输入输出</a></li><li><a href="#section-3">Ring、Tree 与消息大小</a></li><li><a href="#section-4">一次传输会经过哪些设备</a></li><li><a href="#section-5">哪一段可以交给交换芯片做归约</a></li><li><a href="#section-6">两篇论文里的通信现场</a></li><li><a href="#section-7">通信库与推理框架怎样选后端</a></li><li><a href="#section-8">从工作负载反推通信量</a></li><li><a href="#section-9">怎样测出真正的瓶颈</a></li><li><a href="#section-10">下一步值得验证的问题</a></li><li><a href="#section-11">参考来源</a></li></ul></details><p class="eyebrow">AI SURVEYS / DISTRIBUTED SYSTEMS</p><h1><span>GPU 通信</span><span class="title-sub">从一次 AllReduce 到跨节点专家分发</span></h1><p class="meta">HOWIE YIN · 2026-12-30</p>
+<p>四张卡各算出同一个 token 的一部分输出。下一层用到完整向量，谁负责把四份结果逐元素相加？换成混合专家模型，同一个 token 又要送去两位专家，各张卡接收的长度都可能不同。这两次等待都叫“通信”，输入、输出和瓶颈却不同。<strong>先画出每个 rank 最终需要的数据，再沿它经过的设备、链路和软件追踪字节</strong>，才能判断该测哪一段。rank 是通信组中的成员编号，下文的例子让一个 rank 对应一张卡。</p>
+<h2 id="section-1">从接口约定到按负载选路</h2>
+<figure aria-label="GPU 通信技术发展总览" class="evolution"><ol>
+<li><small>1994–1995 · MPI</small><strong>约定结果属于谁</strong><span>Gather、Reduce 等集合语义使同一计算可以移植；标准把选路留给实现。</span></li>
+<li><small>GPU 集群 · NCCL / HCCL</small><strong>让数据靠近设备</strong><span>节点内利用对等访问，节点间利用网卡。设备位置、缓冲区与共享上行开始决定耗时。</span></li>
+<li><small>2023 · TACCL</small><strong>把拓扑写进调度</strong><span>用通信草图约束搜索，生成具体分块与转发安排。换消息大小或机器，调度也要重新验证。</span></li>
+<li><small>2024 · DeepSeek-V3 / 2025 · DeepEP</small><strong>把路由和计算一起排程</strong><span>MoE 的分发、节点内转发和专家计算互相制约；平均带宽之外，还要测最忙的目的卡。</span></li>
+</ol></figure>
+<p>按 MPI、GPU 集群、TACCL、专家分发的顺序读这张图，前一层的约定一直有效。TACCL 和专家分发代表两条可并行使用的路线：前者主要改变既定集合操作怎样执行，后者还能改变每个 token 需要访问的节点以及通信与计算重叠的机会。时间标记对应标准或代表工作，GPU 互连、网络和软件库则各自持续演进。<a href="https://www.mpi-forum.org/docs/mpi-1.1/mpi-11-html/mpi-report.html">MPI 1.1 标准与历史</a></p>
+<p>本文以集群训练和生成式推理中的张量通信界定范围，资料核对截至 <strong>2026-12-30</strong>。标准用于核对操作语义，厂商文档和固定版本源码用于核对能力与启用条件，两篇系统论文用于观察特定机器上的结果。文中同时讨论 NVIDIA GPU 和昇腾 NPU，后者用于说明同一集合语义如何映射到另一套互连与运行时。站内已有文章从矩阵切分推导张量并行通信，本篇继续追踪切分之后的数据路径。<a href="../../foundations/tensor-parallel-communication.html">张量并行为什么需要通信</a></p>
+<div aria-label="Scrollable comparison table" class="table-wrap" role="region" tabindex="0"><table>
+<thead>
+<tr>
+<th>阅读一段日志时先问什么</th>
+<th>术语所在的层</th>
+<th>从这里能判断什么</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>哪些 rank 需要哪几块数据？</td>
+<td>AllReduce、AllGatherV、All2All 等集合操作</td>
+<td>输出布局、是否归约、长度能否变化</td>
+</tr>
+<tr>
+<td>数据按什么步骤流动？</td>
+<td>Ring、Tree、分层算法、NVLS、SHARP</td>
+<td>分块、轮数、哪些设备承担归约</td>
+</tr>
+<tr>
+<td>谁把操作排进执行流？</td>
+<td>NCCL、HCCL、vLLM PyNccl / CustomAllreduce、FlashInfer、DeepEP</td>
+<td>可用 API、后端分派、启动与缓冲区开销</td>
+</tr>
+<tr>
+<td>两个地址如何互相访问？</td>
+<td>P2P、CUDA IPC、GPUDirect RDMA</td>
+<td>对等访问、跨进程映射、网卡访问显存的条件</td>
+</tr>
+<tr>
+<td>数据实际经过哪里？</td>
+<td>PCIe、NVLink / NVSwitch、HCCS、InfiniBand、RoCE、TCP/IP</td>
+<td>链路、交换结构、网络传输及回退路径</td>
+</tr>
+<tr>
+<td>路径有多远？</td>
+<td>PIX、PXB、PHB、NODE、SYS</td>
+<td>PCIe / NUMA 路径类别；速率和实际可达性还要测量</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="section-2">四个 rank 的输入输出</h2>
+<p>把四个 rank 的本地向量依次写为 <strong>A = [1,2,3,4]、B = [11,12,13,14]、C = [21,22,23,24]、D = [31,32,33,34]</strong>。下表的 root 固定为 rank 0，拼接按 rank 编号排列，归约运算取求和。表中“未定义”表示调用方不能指望这个操作在该位置产生结果。</p>
+<div aria-label="Scrollable comparison table" class="table-wrap" role="region" tabindex="0"><table>
+<thead>
+<tr>
+<th>操作</th>
+<th>输入如何流动</th>
+<th>最终谁持有什么</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Broadcast（广播）</td>
+<td>root 把 A 复制给组内成员</td>
+<td>四个 rank 都持有 A</td>
+</tr>
+<tr>
+<td>Scatter（分发）</td>
+<td>root 把 A 切成四个标量</td>
+<td>各自依序持有 1、2、3、4</td>
+</tr>
+<tr>
+<td>Gather（汇集）</td>
+<td>每个 rank 提交自己的整行</td>
+<td>root 持有 A、B、C、D 拼成的 16 项；其他 rank 的接收结果未定义</td>
+</tr>
+<tr>
+<td>AllGather（全汇集）</td>
+<td>每个 rank 提交等长整行</td>
+<td>所有人都持有相同的 16 项；原数值保留</td>
+</tr>
+<tr>
+<td>AllGatherV（变长全汇集）</td>
+<td>各自只交本行前 1、0、2、1 项；按前缀和指定紧凑布局</td>
+<td>所有人都得到 [1,21,22,31]；空贡献的 rank 也参与</td>
+</tr>
+<tr>
+<td>Reduce（归约）</td>
+<td>四行按列求和</td>
+<td>root 得到 [64,68,72,76]</td>
+</tr>
+<tr>
+<td>AllReduce（全归约）</td>
+<td>四行按列求和，组内共享</td>
+<td>每个 rank 都得到 [64,68,72,76]</td>
+</tr>
+<tr>
+<td>ReduceScatter（归约分散）</td>
+<td>按列求和后按 rank 切块</td>
+<td>各自只持有 64、68、72、76 中的一项</td>
+</tr>
+<tr>
+<td>AlltoAll / All2All（全交换）</td>
+<td>每个源把第 j 个元素发给 rank j</td>
+<td>rank 0 收到 [1,11,21,31]，rank 1 收到 [2,12,22,32]，其余依此类推</td>
+</tr>
+</tbody>
+</table></div>
+<p>把 ReduceScatter 的四个输出再做一次 AllGather，恰好恢复 AllReduce 的结果。如果下一层只用本地那一片，可以推迟甚至省掉全汇集。浮点求和的结合顺序会影响舍入，两条数学等价的执行路径不保证逐位相等。Gather 与 Reduce 都汇向 root，前者保留四份输入，后者只保留逐元素归约值。AlltoAll 则像在 rank 与分块两个维度上做矩阵转置。这三个区别足以从输出反推大部分调用。<a href="https://github.com/NVIDIA/nccl/blob/v2.28.3-1/src/nccl.h.in">NCCL 2.28.3 集合接口</a></p>
+<p><strong>“V”决定了接收缓冲区怎样分配。</strong> MPI_Allgatherv 允许各源贡献不同长度，接收端给出各源的计数和位移；表里选择了紧凑排列。MoE 更常需要 AlltoAllV，每个源发给每个目的的长度都可能不同。实现可以先交换计数、计算偏移、再按对端收发，也可以填充到共同上限，以额外显存和流量换简单布局。NCCL 2.28.3 头文件中有 ncclGather、ncclScatter 和 ncclAlltoAll，ncclAllGather 的 sendcount 对各 rank 等长。框架支持变长操作时，还要查看对应后端怎样组合调用。<a href="https://www.mpi-forum.org/docs/mpi-4.1/mpi41-report/node126.htm">MPI 4.1 Gather-to-all</a> · <a href="https://www.mpi-forum.org/docs/mpi-4.1/mpi41-report/node128.htm">MPI 4.1 All-to-All Scatter/Gather</a> · <a href="https://github.com/NVIDIA/nccl/blob/v2.28.3-1/src/nccl.h.in">NCCL 2.28.3 头文件</a></p>
+<p>通信组决定 rank 的编号范围。各成员须按一致顺序在相应通信组发起匹配的集合调用，计数、数据类型与 root 等参数要遵循接口约定。在 CUDA 中，将调用排入 stream 后，主机函数返回与 GPU 完成是两个计时边界；消费方应遵循同一 stream 的顺序或用 event 建立依赖。只用 CPU 时钟包住异步提交，无法据此报告一次通信的完成延迟。<a href="https://github.com/NVIDIA/nccl/blob/v2.28.3-1/src/nccl.h.in">NCCL 2.28.3 API 契约</a></p>
+<h2 id="section-3">Ring、Tree 与消息大小</h2>
+<p>用四个 rank 组成一个逻辑环。每个向量切成四块，每一轮各 rank 给后继发一块，从前驱收一块并按需累加。第一阶段经过三轮，每块都累加了所有来源，并且四个结果分散在四处。第二阶段再转三轮，把已归约块发给缺它的 rank。这是 Ring AllReduce 的一种安排；逻辑上的邻居要映射到机器上实际可用的路径。环上一条共享慢链路即可拖慢流水线。<a href="https://github.com/NVIDIA/nccl-tests/blob/v2.16.4/doc/PERFORMANCE.md">nccl-tests 带宽定义</a></p>
+<p>对于等长切块、各链路同速且可同时传输的单环，可以用以下教学近似拆开启动与传输：</p>
+<div class="math-block"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><mrow><msub><mi>T</mi><mrow><mrow><mi mathvariant="normal">r</mi><mi mathvariant="normal">i</mi><mi mathvariant="normal">n</mi><mi mathvariant="normal">g</mi></mrow></mrow></msub><mo>&#x02248;</mo><mn>2</mn><mo stretchy="false">&#x00028;</mo><mi>p</mi><mo>&#x02212;</mo><mn>1</mn><mo stretchy="false">&#x00029;</mo><mi>&#x003B1;</mi><mo>&#x0002B;</mo><mfrac><mrow><mn>2</mn><mo stretchy="false">&#x00028;</mo><mi>p</mi><mo>&#x02212;</mo><mn>1</mn><mo stretchy="false">&#x00029;</mo></mrow><mrow><mi>p</mi></mrow></mfrac><mfrac><mrow><mi>S</mi></mrow><mrow><mi>B</mi></mrow></mfrac></mrow></math></div>
+<p><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><mi>p</mi></mrow></math> 是 rank 数，<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><mi>S</mi></mrow></math> 是每个 rank 的完整输入字节数，<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><mi>&#x003B1;</mi></mrow></math> 是每轮固定耗时（秒），<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><mi>B</mi></mrow></math> 是瓶颈方向的有效带宽（字节/秒）。两个阶段各有 <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><mi>p</mi><mo>&#x02212;</mo><mn>1</mn></mrow></math> 轮，每轮沿发送方向搬一块 <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><mi>S</mi><mo>&#x0002F;</mo><mi>p</mi></mrow></math>。四卡每卡输入 4 MiB 时，共发 6 MiB，同时另收 6 MiB；不能把双向流量直接当作单向计时的分子。公式省略归约计算、实际分块流水、协议头、链路争用和计算重叠。它解释了为什么小消息对轮数很敏感，不能拿来预测某台机器的切换阈值。</p>
+<p>Tree 让叶子向父节点归约，再向下广播。平衡树的路径深度随 rank 数近似对数增长，因此小消息可以减少串行等待；单棵树的根部可能限制大消息吞吐。把不同块交给多棵树、让各 rank 分担转发，或先在节点内归约、再交换节点间结果，可改善不同瓶颈。分层方案也要看网卡数与 GPU 的位置：如果每台机器有多条独立出网路径，把所有工作交给一个代表 rank 可能闲置其余路径。<a href="https://github.com/NVIDIA/nccl/blob/v2.28.3-1/src/graph/trees.cc">NCCL 的双树构造</a></p>
+<h2 id="section-4">一次传输会经过哪些设备</h2>
+<p>设两台服务器各有四张 GPU，每张卡上一个进程。一次八卡求和至少涉及三件事：本地 GPU 能否访问对方的显存，网卡能否直接读写显存，以及八个进程按什么顺序交换哪些分块。前两件事改变搬运成本，第三件事决定流量会压到哪些链路上。同一个 AllReduce 可以在节点内用 NVLink，在节点间用 RoCE，并让网络接口卡（NIC）直接访问 GPU 缓冲区。<a href="https://github.com/NVIDIA/nccl/blob/v2.27.3-1/src/graph/paths.cc">NCCL 的拓扑与选路实现</a></p>
+<figure aria-label="两个节点之间的通信路径"><div class="path-map"><div><b>源节点</b><strong>GPU 显存 → 本地网卡</strong><span>选用 GDR 时，网卡读取已注册的显存。</span></div><i>IB / RoCE →</i><div><b>目的节点</b><strong>本地网卡 → GPU 显存</strong><span>数据到达后，若多个本地专家要用，同一份 token 可以再经 NVLink 转发。</span></div></div><figcaption>按箭头读一次跨节点投递。左右两侧的 GPU 与网卡各有自己的 PCIe / NUMA 距离。中间的网络类型和两端是否启用显存直达，可以分别核验。</figcaption></figure>
+<h3>从拓扑矩阵读出一条候选路径</h3>
+<p>PCI Express（PCIe）把 GPU、网卡等设备接入主机。PCIe switch 能在其下游设备之间转发流量，host bridge 把 PCIe 层级接到主机侧。NVLink 是另一种高速互连，GPU 可以直接通过链路相连，也可以接入 NVSwitch，由交换芯片连接更多 GPU。读一台 NVIDIA 服务器时，先在 <code>nvidia-smi topo -m</code> 的矩阵里选定一行和一列，再看两端之间穿过了哪些设备。NUMA 表示非一致内存访问，同一服务器可以有多个 NUMA 域。<a href="https://man.archlinux.org/man/nvidia-smi.1.en#Displays~7">nvidia-smi 手册中的完整图例</a> · <a href="https://github.com/NVIDIA/go-nvml/blob/d8926450596cd05419bc23354cccea439d663680/pkg/nvml/nvml.h#L599-L612">NVIDIA 的拓扑层级定义</a> · <a href="https://github.com/NVIDIA/nccl/blob/v2.27.3-1/src/graph/topo.h#L60-L92">NCCL 路径分类</a></p>
+<div aria-label="Scrollable comparison table" class="table-wrap" role="region" tabindex="0"><table>
+<thead>
+<tr>
+<th>输出标记</th>
+<th>两端之间经过什么</th>
+<th>据此能追问什么</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>X / NV#</td>
+<td>X 是自身。NV 后的数字指这条连接聚合的 NVLink 链路数</td>
+<td>代际和实际流量还会影响吞吐。交换式拓扑中的这一格也可能通过 NVSwitch</td>
+</tr>
+<tr>
+<td>PIX</td>
+<td>至多一个 PCIe bridge</td>
+<td>两张卡能否启用 peer access？同一交换机的上行会被哪些并发传输共用？</td>
+</tr>
+<tr>
+<td>PXB</td>
+<td>多个 PCIe bridge，沿途无需穿过 PCIe host bridge</td>
+<td>交换机之间的链路是否成为多路流量的共同出口？</td>
+</tr>
+<tr>
+<td>PHB</td>
+<td>经过 PCIe host bridge，通常集成在 CPU 上</td>
+<td>穿过根端不等于载荷已写入主存。需要核实 P2P 可用性和实际数据路径</td>
+</tr>
+<tr>
+<td>NODE</td>
+<td>在同一 NUMA 域内，经过不同 PCIe host bridge 之间的互连</td>
+<td>一台主机的同一 NUMA 域仍可能有多棵 PCIe 树</td>
+</tr>
+<tr>
+<td>SYS</td>
+<td>经过 PCIe，也跨越 NUMA 域之间的处理器互连，例如 UPI</td>
+<td>通信仍可发生在单台主机内。检查 rank、CPU 和 NIC 的亲和性</td>
+</tr>
+</tbody>
+</table></div>
+<p>假设 GPU 0 到网卡 A 为 PIX、到网卡 B 为 SYS。映射 A 是一个可检验的候选：在相同消息大小、方向和并发下分别测两条路径，再观察四张 GPU 是否都在争用 A。矩阵描述设备距离；访问权限要用 CUDA 能力查询确认，吞吐需要实测。NCCL 甚至可以在适配的拓扑上先经过中间 GPU，再借与该 GPU 更近的网卡出站，这在 NCCL 源码中称为 PXN。<a href="https://github.com/NVIDIA/nccl/blob/v2.27.3-1/src/graph/topo.h#L66-L91">路径及 PXN 定义</a> · <a href="https://github.com/NVIDIA/cuda-samples/blob/v12.5/Samples/0_Introduction/simpleP2P/simpleP2P.cu">NVIDIA CUDA P2P 示例</a></p>
+<h3>显存由谁访问：CUDA P2P、IPC 与 GPUDirect RDMA</h3>
+<p><strong>GPU 访问另一张 GPU。</strong> CUDA peer-to-peer（P2P）允许一张 GPU 在受支持的设备对上直接访问对端显存，载荷可以经过 NVLink，也可能经过 PCIe。CUDA 的 <code>simpleP2P</code> 示例先逐方向调用 <code>cudaDeviceCanAccessPeer</code>，再分别启用 peer access。一个方向的检查只回答该方向的问题。上层通信接口里 P2P 还可能只表示一发一收的点对点语义；它并不指定载荷如何搬运。<a href="https://github.com/NVIDIA/cuda-samples/blob/v12.5/Samples/0_Introduction/simpleP2P/simpleP2P.cu">CUDA simpleP2P</a></p>
+<p><strong>另一个进程如何找到这块显存。</strong> 同一主机上，进程 A 可把可共享的 CUDA 分配导出为 IPC handle，经主机侧通道交给进程 B。B 用 <code>cudaIpcOpenMemHandle</code> 建立本进程可用的映射，再由 GPU 访问数据。交换的是一个句柄，不必把整个张量装进进程间消息。生产者何时写完、消费者何时可读仍需同步；CUDA 示例另外共享事件、让 stream 等待，并在结束时关闭映射。因此“PCIe IPC”同时描述了两个维度：跨进程取得映射，以及设备实际使用的互连。<a href="https://github.com/NVIDIA/cuda-samples/blob/v12.5/Samples/0_Introduction/simpleIPC/simpleIPC.cu">CUDA simpleIPC</a></p>
+<p><strong>网卡访问 GPU。</strong> 跨节点时，源端网卡可直接从已注册的 GPU 缓冲区取数据，目的端网卡可把数据写入目标显存。这就是 GPUDirect RDMA（GDR）所解决的主机侧搬运问题。RDMA 的内存注册规定地址范围和访问权限；在 NVIDIA 的实现中，具体栈可以经 DMA-BUF 或 peer-memory 接口让网卡使用 GPU 内存。即使 RDMA 网络已通，某一侧仍可能需要主机缓冲区中转。NCCL 会分别检查 GPU、网卡能力、拓扑距离和读写方向；一次初始化、提交和完成处理也仍可能有 CPU 参与。<a href="https://github.com/linux-rdma/rdma-core/blob/v54.0/libibverbs/man/ibv_reg_mr.3">内存注册手册</a> · <a href="https://github.com/NVIDIA/nccl/blob/v2.27.3-1/src/graph/paths.cc#L388-L454">NCCL 的 GDR 选择</a> · <a href="https://github.com/NVIDIA/nccl/blob/v2.27.3-1/src/transport/net.cc">NCCL 网络缓冲区注册</a></p>
+<h3>跨节点：InfiniBand、RoCE 与 TCP</h3>
+<p>RDMA（Remote Direct Memory Access）是一组远程数据访问机制。以远程写为例，发送方提交已注册内存相关的操作，网卡可向获得授权的对端内存区域交付数据。RDMA 也支持 Send/Receive，不必把所有实现都想成单边写。InfiniBand（IB）是可承载这些操作的网络体系；RoCE（RDMA over Converged Ethernet）在以太网上承载 RDMA，v1 的转发范围受二层网络约束，v2 采用 UDP/IP 封装，可以跨三层路由。RoCEv2 中的 UDP 是报文封装的一层，应用依然可以用 verbs 提交 RDMA 工作请求。<a href="https://github.com/linux-rdma/rdma-core/blob/v54.0/libibverbs/man/ibv_reg_mr.3">rdma-core 内存与权限</a> · <a href="https://github.com/torvalds/linux/blob/v6.12/drivers/infiniband/sw/rxe/rxe_net.c">Linux RoCEv2 封装</a> · <a href="https://github.com/NVIDIA/nccl/blob/v2.27.3-1/src/transport/net_ib.cc">NCCL 对 IB 与 RoCE 链路的识别</a></p>
+<p>TCP 则向应用提供有序字节流。NCCL 可以使用 Socket 数据后端，也可以在初始化期间借 socket 交换连接信息，再选择 RDMA 后端搬运张量。排查时要看日志所属阶段：<code>Bootstrap</code> 指向初始化，数据通道中的 <code>via NET/…</code> 才能定位此次通道选择；启用 GDR 的通道还可能出现 <code>/GDRDMA</code>。同样，日志中的 <code>NET/IB</code> 是后端名，该实现既识别原生 InfiniBand，也识别 RoCE 的 Ethernet link layer。有网卡名称时，可用 <code>ibv_devinfo</code> 交叉核对端口的 link layer。<a href="https://github.com/NVIDIA/nccl/blob/v2.27.3-1/src/bootstrap.cc">NCCL bootstrap</a> · <a href="https://github.com/NVIDIA/nccl/blob/v2.27.3-1/src/transport/net.cc#L208-L227">NET 通道日志</a> · <a href="https://github.com/NVIDIA/nccl/blob/v2.27.3-1/src/misc/socket.cc">NCCL socket 实现</a></p>
+<h2 id="section-5">哪一段可以交给交换芯片做归约</h2>
+<p>回到八张卡求和的例子。如果只负责转发，交换芯片把分块送到指定 GPU，再由 GPU 读入并相加。具有归约能力的交换网络还可以在兼容的操作上合并途中相遇的部分和，减少某些链路上传输的重复数据和端点的工作量。讨论收益时先区分两类硬件域。</p>
+<div aria-label="Scrollable comparison table" class="table-wrap" role="region" tabindex="0"><table>
+<thead>
+<tr>
+<th>路线</th>
+<th>归约发生在哪里</th>
+<th>要验证的条件</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>NVLink SHARP（NVLS）</td>
+<td>在支持该能力的 NVLink/NVSwitch 域内。NCCL 建立 multicast group 并绑定各参与 GPU 的内存，借相应多播及归约操作组合数据</td>
+<td>GPU、交换硬件、驱动、多播内存与具体集合操作均需支持。源码还区分 NVLS 与 NVLSTree</td>
+</tr>
+<tr>
+<td>网络 SHARP</td>
+<td>在支持 SHARP（Scalable Hierarchical Aggregation and Reduction Protocol）的网络交换设施中聚合，从子节点收部分和，向上送归约后的结果</td>
+<td>要有配套网络、SHARP 软件和集合通信集成。可通过 NCCL 的集合网络插件接入。普通 RDMA 连通仅证明能传数据</td>
+</tr>
+</tbody>
+</table></div>
+<p>若每张卡提交一段相同形状的梯度，交换网络可以对已对齐的元素求和；MoE 中发往不同专家的 token 各自携带独立内容，简单相加会破坏 token 身份。这解释了为何归约卸载适用于某些 AllReduce，而稀疏路由仍主要优化打包、发往哪些目的地和负载均衡。跨两个域的作业可分层组织本地与远端阶段；某个阶段具备硬件支持，不能据此推断所有阶段均已卸载。<a href="https://github.com/NVIDIA/nccl/blob/v2.27.3-1/src/transport/nvls.cc">NCCL NVLS 资源建立</a> · <a href="https://github.com/NVIDIA/nccl/blob/v2.27.3-1/src/device/all_reduce.h">NCCL 的 AllReduce 设备实现</a> · <a href="https://github.com/Mellanox/nccl-rdma-sharp-plugins/blob/fe091ab661fc05c529a16070a673b0987a19daca/README.md">网络 SHARP 插件</a></p>
+<p>NCCL 在一次调用中要分别选择算法（如 Ring、Tree 或 NVLS）、协议（如 Simple、LL 或 LL128），以及各通信通道的路径。在 v2.27.3-1 的性能模型中，它按操作和候选算法／协议读取带宽与时延估计，再把消息字节数、流水线和特定拓扑修正纳入估算。小消息经常对启动和同步成本敏感，大消息则更容易暴露持续带宽瓶颈。两种算法的交叉点会随机器、消息与版本移动；可用 <code>NCCL_ALGO</code> 固定候选做受控对照，并同时保留自动选择的结果。<a href="https://github.com/NVIDIA/nccl/blob/v2.27.3-1/src/graph/tuning.cc#L545-L570">固定版本的 NCCL 调优模型</a></p>
+<h3>一个可复用的定位顺序</h3>
+<ol>
+<li>保存节点数、GPU 与 NIC 型号和它们的 PCI 地址，记录驱动、CUDA、NCCL 版本、进程到 GPU 的映射和 <code>nvidia-smi topo -m</code>。选择两条具体路径，再用单对 GPU 拷贝验证 P2P、带宽和方向差异。</li>
+<li>在同一台机器测目标集合操作，再用每节点一张卡跨机测，最后恢复全规模。保持消息长度、数据类型和计时边界一致。若单对跨机正常、全卡明显变慢，优先查共享上联、各 NIC 的流量分配和慢 rank。</li>
+<li>收集各 rank 的 <code>NCCL_DEBUG=INFO</code> 日志，分别核对 bootstrap、data channel、网卡、GDR 状态和实际后端。以一次只改一个因素的方式比较 rank 映射或传输选择；某条日志描述的连接仅代表相应通道和方向。<a href="https://github.com/NVIDIA/nccl/blob/v2.27.3-1/src/transport/net.cc#L208-L269">NCCL 通道建立与日志</a></li>
+</ol>
+<h2 id="section-6">两篇论文里的通信现场</h2>
+<h3>TACCL：让同一个 AllGather 适应两种瓶颈</h3>
+<p>设想两台服务器各有一份被切开的向量，每块 GPU 最终要拿到所有分片。同一节点的 GPU 可以并行交换本地数据，但发往另一台服务器的分片要争用网卡。对于一个很短的消息，尽早启动跨机传输有利；消息很大时，多条传输挤在同一个出口，可能拖慢整轮操作。TACCL 把工程师对机器的判断写成 <em>communication sketch</em>（通信草图），再为给定集合操作合成指令。工作于 2021 年公开预印本，下面的图与测量均取自 NSDI 2023 会议版。<a href="https://www.usenix.org/system/files/nsdi23-shah.pdf">TACCL 出版方原文</a></p>
+<figure><a aria-label="Open original figure · TACCL 图 1，草图、实测拓扑与目标操作进入路由、排序、调度和后端" class="paper-image" href="assets/taccl-fig1.png"><img alt="TACCL 图 1，草图、实测拓扑与目标操作进入路由、排序、调度和后端" loading="lazy" src="assets/taccl-fig1.png"/></a><figcaption>TACCL 图 1，草图、实测拓扑与目标操作进入路由、排序、调度和后端</figcaption></figure>
+<p><strong>图 1 怎样从接口走到指令。</strong> 从左读，三项输入分别规定允许哪些链路或共享方式、实测传输代价，以及最后哪些卡要有哪些分片。虚线框是合成器：先选每个分片经过的 GPU，再用启发式确定竞争者的次序，最后排定发送时间，并判断相邻分片能否合并发送。右侧后端把计划落实为 GPU 上的收发及同步操作。回到两机例子，工程师可以限定一对共享网卡的 GPU 分工收发，仍由合成器决定每个分片在什么时刻先走本机、何时过网。减少搜索范围能让问题可解，也会排除草图之外的计划。原图位于 PDF 第 3 页，印刷页 594，Fig. 1。<a href="https://www.usenix.org/system/files/nsdi23-shah.pdf#page=3">原图与 §5–6</a></p>
+<figure><a aria-label="Open original figure · TACCL 图 6，上下两组分别绘出 DGX-2 和 Azure NDv2 上 AllGather 算法带宽与加速比" class="paper-image" href="assets/taccl-fig6.png"><img alt="TACCL 图 6，上下两组分别绘出 DGX-2 和 Azure NDv2 上 AllGather 算法带宽与加速比" loading="lazy" src="assets/taccl-fig6.png"/></a><figcaption>TACCL 图 6，上下两组分别绘出 DGX-2 和 Azure NDv2 上 AllGather 算法带宽与加速比</figcaption></figure>
+<p><strong>图 6 为什么要读两根纵轴。</strong> 横轴是每个 rank 最终 AllGather 输出缓冲区大小。蓝／橙柱对照 NCCL 和该大小下表现最好的 TACCL 方案，左轴为算法带宽 GB/s；黑色折线按右轴读取相对 NCCL 的倍数。上图是两台各有 16 块 V100 的 DGX-2，下图换成两台各有 8 块 V100 的 Azure NDv2。上图小消息的带宽柱很矮，加速比仍可很高，因为同样长的输出提前完成。作者在 DGX-2 的 1 KB–1 MB 区间给出 4.9–6.7 倍，在 256 MB–1 GB 区间由另一张草图带来 20%–25% 提升。基线为 NCCL 2.8.4-1，曲线逐尺寸择优，边界不能直接移植到今天的服务器。PDF 第 11 页，印刷页 602，Fig. 6。<a href="https://www.usenix.org/system/files/nsdi23-shah.pdf#page=11">原图与 §7.1.1</a></p>
+<figure><a aria-label="Open original figure · TACCL 图 9，改变逻辑连接数、合成块大小、分片数、交换策略和运行时实例数的五组消融" class="paper-image" href="assets/taccl-fig9.png"><img alt="TACCL 图 9，改变逻辑连接数、合成块大小、分片数、交换策略和运行时实例数的五组消融" loading="lazy" src="assets/taccl-fig9.png"/></a><figcaption>TACCL 图 9，改变逻辑连接数、合成块大小、分片数、交换策略和运行时实例数的五组消融</figcaption></figure>
+<p><strong>图 9 把收益拆开。</strong> 这五组都是两台 DGX-2 上的 AllGather，纵轴都是算法带宽，部分子图用对数刻度。图 (a) 在三种块大小下分别改变可用的跨机逻辑连接数，红线标记对应 NCCL 基线；1 KB、32 KB、1 MB 三组的最佳连接数分别为 8、4、1。这里的连接数指调度允许使用的对端数，物理网卡数量保持相同。短消息能以并行摊薄启动成本，长消息很快就占满共享出口。图 (b) 比较合成阶段假设的块大小与执行时实际块大小，二者匹配程度会改写排序。(c) 在该大缓冲区实验中将每卡一块改为两块，有更多调度机会。(d) 的 uc-max 和 uc-min 分别偏向启用更多或更少的交换机逻辑直连，两种策略在小块和大块时发生优劣互换。(e) 对比 1、4、8 个执行实例，更多线程块可以推动大消息传输，也会给小消息带来启动与同步代价。即使此处 AllGather 有收益，同一研究中 DGX-2 的 AllReduce 在 512 MB 及以上仍可比基线慢至 9%；作者指出该版后端缺少 NCCL 中融合的接收、归约、复制、发送指令。PDF 第 13 页，印刷页 604，Fig. 9。<a href="https://www.usenix.org/system/files/nsdi23-shah.pdf#page=13">消融原图与 §7.2</a> · <a href="https://www.usenix.org/system/files/nsdi23-shah.pdf#page=12">反例与 §7.1.3</a></p>
+<p>若要复现这条路线，作者的 TACCL 仓库提供拓扑和草图的 JSON 样例。用 Gurobi 求解器生成收发步骤，再将执行格式交给兼容的 MSCCL 运行栈。复用 DGX-2 草图前，需要重新测目标机器的链路代价，并保留同机同尺寸的 NCCL 基线。<a href="https://github.com/microsoft/taccl/blob/426bd1e30b7a170713f04f4cf20ace57e8c07251/README.md">TACCL 官方代码与运行示例</a></p>
+<h3>DeepSeek-V3：把专家分发接进训练流水线</h3>
+<p>一次专家层前向包含两次方向相反的交换。dispatch 按门控结果把 token 的隐藏向量送到入选专家；专家各自计算后，combine 把结果交还 token 所属 GPU，再按路由权重合成输出。原报告的 H800 训练使用跨 8 个节点的 64 路专家并行、16 路流水线并行。路由器限制一个 token 最多送往 4 个节点：若同一目标节点上有多个专家入选，源卡先经 InfiniBand 将该 token 送到目的节点上相同本地编号的 GPU，再由 NVLink 转发到专家。此举把对同一 token 的一部分复制留在了节点内。报告给出的两段带宽口径为 50 与 160 GB/s；这是作者设计转发比例所用的集群条件。报告首发于 2024 年 12 月，此处核验 2025 年 2 月的 v2。<a href="https://howieyin.github.io/papers/deepseek-v3/sources/2412.19437v2.pdf">站内原文归档</a> · <a href="https://arxiv.org/pdf/2412.19437v2#page=13">DeepSeek-V3 §3.2.2</a></p>
+<figure><a aria-label="Open original figure · DeepSeek-V3 图 4，同一时间轴上两行分别标出计算和通信，区分前向、反向与同步屏障" class="paper-image" href="assets/deepseek-v3-fig4.png"><img alt="DeepSeek-V3 图 4，同一时间轴上两行分别标出计算和通信，区分前向、反向与同步屏障" loading="lazy" src="assets/deepseek-v3-fig4.png"/></a><figcaption>DeepSeek-V3 图 4，同一时间轴上两行分别标出计算和通信，区分前向、反向与同步屏障</figcaption></figure>
+<p><strong>图 4 看单卡上的一段时间。</strong> 横向向右是时间，上行做专家 MLP 或注意力计算，下行分发、回收 token 或进行流水线通信；空心三角和实心三角区分前向、反向，橙色是前向，绿色与蓝色把反向拆成对输入、对权重的求导。紫色是流水线阶段间通信，红条是屏障。左端同一列同时出现反向 MLP 与前向 dispatch，因为它们来自可交错的工作块；同一个 token 的专家输出依然必须等分发和计算完成。安排这种重叠能缩短等待，但通信核仍消耗执行资源，作者在这套 H800 实现中给通信分了 132 个流式多处理器（SM）中的 20 个。彩条表示调度关系，未给出按微秒计的时间刻度。PDF 与印刷第 12 页，Fig. 4。<a href="https://arxiv.org/pdf/2412.19437v2#page=12">原图与 §3.2.1</a> · <a href="https://arxiv.org/pdf/2412.19437v2#page=20">资源用量 §3.5.1</a></p>
+<figure><a aria-label="Open original figure · DeepSeek-V3 图 5，八个流水线 rank 的横向时间线上从两头注入微批并重叠前后向" class="paper-image" href="assets/deepseek-v3-fig5.png"><img alt="DeepSeek-V3 图 5，八个流水线 rank 的横向时间线上从两头注入微批并重叠前后向" loading="lazy" src="assets/deepseek-v3-fig5.png"/></a><figcaption>DeepSeek-V3 图 5，八个流水线 rank 的横向时间线上从两头注入微批并重叠前后向</figcaption></figure>
+<p><strong>图 5 看整个流水线能否供应这些工作块。</strong> 每行是一个流水线 rank，同一列代表同时执行；数字是微批编号，反向注入的一组省略了编号。例图给定 8 个 rank、两个方向共 20 个微批。分别从首尾启动后，正反两路微批在中段相遇。共用黑色边框的两格对应图 4 可交错的一对工作块，边缘留白则显示流水线尚未填满或正在排空。为了得到这张排程，原报告表 2 的 DualPipe 需要保存两份模型参数，峰值激活占用也比表中的 1F1B 基线多一个阶段单位。线上逐 token 解码缺少相同的反向工作块，其延迟要另测。PDF 与印刷第 13 页，Fig. 5、Table 2。<a href="https://arxiv.org/pdf/2412.19437v2#page=13">原图与资源对照</a></p>
+<p>这两项工作可以用不同的计时边界验证。TACCL 问固定输出何时在所有 rank 上就绪；DeepSeek-V3 再问就绪之前，训练流水线有多少独立工作可做。前者可从集合操作耗时和带宽曲线判断，后者需要把 dispatch、专家计算、combine 和跨阶段传输放到同一条时间线上，观察最后一个依赖何时解除。</p>
+<h2 id="section-7">通信库与推理框架怎样选后端</h2>
+<h3>相同的 AllReduce，在 vLLM 里走哪条路？</h3>
+<p>设张量并行组有四个 rank。解码一步时，各卡各自算出输出投影的一部分，把相同位置的四个部分和相加，每张卡都需要完整结果。vLLM 的通信器收到一次 AllReduce 调用后，会按配置和输入检查多条路径。通用路径中的 <strong>PyNccl</strong>（也常写作 PYNCCL）特指这里的 Python 包装器。各进程先取得共同的 NCCL unique ID，再以各自 rank 建立通信器；调用时将输入、输出的显存指针、元素数、类型、归约操作和 CUDA stream 交给 NCCL。NCCL 再选择算法、协议和数据路径。一个有意思的例子是 <strong>AllGatherV</strong>：这一版 PyNccl 依据每个 rank 的贡献长度划出输出切片，在一个 NCCL group 内轮流以每个 rank 为 root 做 Broadcast。框架暴露的变长语义可以由多个底层调用实现。 <a href="https://github.com/vllm-project/vllm/blob/4fe34243e1a58d74dfa06100300859996dff04f1/vllm/distributed/device_communicators/pynccl.py">E1</a> <a href="https://github.com/vllm-project/vllm/blob/4fe34243e1a58d74dfa06100300859996dff04f1/vllm/distributed/device_communicators/cuda_communicator.py">E2</a></p>
+<p><strong>CustomAllreduce</strong> 为适合的小张量提供专用 CUDA kernel。一阶段做法是每张卡直接读所有 peer 对应位置的贡献，在本地写出完整结果。两阶段做法先分配元素范围，每张卡只归约自己负责的范围，再从各 peer 拉取已完成的分片，拼出完整结果。少一道阶段间同步与减少重复读取，是这两个方案之间的取舍。同机传统路径在超过两张卡且缺乏全连接高速互连时会退出；还要通过实际 P2P 检查，并满足输入类型、16 字节长度对齐、存储连续性和策略限制。四张 PCIe 卡即使都能做 peer access，也不能据此判断已进入 vLLM 传统 CustomAllreduce。 <a href="https://github.com/vllm-project/vllm/blob/4fe34243e1a58d74dfa06100300859996dff04f1/vllm/distributed/device_communicators/custom_all_reduce.py">E3</a> <a href="https://github.com/vllm-project/vllm/blob/4fe34243e1a58d74dfa06100300859996dff04f1/csrc/custom_all_reduce.cuh">E4</a></p>
+<p><strong>FlashInfer PCIe IPC</strong> 针对另一种机器。每个 rank 分配固定容量的显存工作区，通过 CUDA IPC 让其他进程映射，然后由专用 kernel 在 peer 可访问的 PCIe 路径上交换数据。初始化、调优和运行要让各 rank 同步参与；调用顺序、形状与启动配置须一致，一个工作区在同一时刻由一条有序 stream 使用。容量覆盖预期最大消息，在实际机器上按形状调优，能把初始化成本从热路径移开。FlashInfer 另有独立的 PCIe IPC AllGather、ReduceScatter 工作区：例如有序 4+4 拓扑的 ReduceScatter 可先在每组四卡内求部分和，再只跨组交换要交给对端 owner 的部分；跨组带宽较弱时，rank 的排列会影响收益。 <a href="https://github.com/flashinfer-ai/flashinfer/blob/cc8fce04be6d1948d0705fd8fec6a755db8f7688/flashinfer/comm/pcie_ipc_ar.py">E5</a> <a href="https://github.com/flashinfer-ai/flashinfer/blob/cc8fce04be6d1948d0705fd8fec6a755db8f7688/docs/design_docs/pcie_ipc_ag_rs.rst">E8</a></p>
+<p><strong>具体到 vLLM 的接入版本</strong>，先检查 TP 配置及开关，再检查同机、成对 P2P 实际可用、工作区大小、CUDA Graph 预热和输入布局。其白名单只列出计算能力 12.0（SM120）上 TP2、TP4、TP8 三组，每 rank 输入上限依次为 8 MiB、16 KiB、1 MiB；工作区接受 BF16/FP16。以四卡、隐藏维 4096、BF16 为例，每个 token 占 8192 字节，两 token 刚好到这张表的 16 KiB 上限。三 token 即使位于同一 PCIe 交换机也会超过该路径的容量门槛，调度器继续检查其他后端。这个例子说明为什么应把 GPU 型号、进程数和消息尺寸一起写进性能报告。 <a href="https://github.com/vllm-project/vllm/blob/4fe34243e1a58d74dfa06100300859996dff04f1/vllm/distributed/device_communicators/cuda_communicator.py">E2</a> <a href="https://github.com/vllm-project/vllm/blob/4fe34243e1a58d74dfa06100300859996dff04f1/vllm/distributed/device_communicators/flashinfer_pcie_ipc_all_reduce.py">E6</a> <a href="https://github.com/vllm-project/vllm/blob/4fe34243e1a58d74dfa06100300859996dff04f1/vllm/distributed/device_communicators/all_reduce_utils.py">E7</a></p>
+<h3>DeepEP：专家路由决定每条消息有多大</h3>
+<p>混合专家（MoE）层中，路由器给每个 token 选出若干专家。假设一个 token 被选到两个不同 rank 的专家，<strong>dispatch</strong> 按目的 rank 打包其隐藏向量和路由信息，接收端按专家排列后执行矩阵乘；<strong>combine</strong> 把专家输出送回来源 rank，按 token 对齐并依路由权重合成结果。相邻两批 token 即使形状相同，热专家和跨节点流量也可能不同。DeepEP 为这两段数据交换提供内核，调用方还要处理专家计算、等待事件与有效 token 数。端到端瓶颈可能落在最忙的专家、拓扑边界或等待最慢 rank 的同步点。 <a href="https://github.com/deepseek-ai/DeepEP/blob/009ee50ae7f076c2e73a15318a4429a442971c5f/README.md">E10</a></p>
+<div aria-label="Scrollable comparison table" class="table-wrap" role="region" tabindex="0"><table>
+<thead>
+<tr>
+<th>DeepEP 早期作者测试</th>
+<th>Dispatch</th>
+<th>Combine</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>单机 EP8，常规吞吐内核</td>
+<td>153 GB/s，NVLink 瓶颈带宽</td>
+<td>158 GB/s，NVLink 瓶颈带宽</td>
+</tr>
+<tr>
+<td>跨机 EP16，同一常规设置</td>
+<td>43 GB/s，RDMA 瓶颈带宽</td>
+<td>43 GB/s，RDMA 瓶颈带宽</td>
+</tr>
+<tr>
+<td>EP16，低延迟纯 RDMA 内核</td>
+<td>173 µs；43 GB/s</td>
+<td>329 µs；44 GB/s</td>
+</tr>
+</tbody>
+</table></div>
+<p>原表硬件为 H800、每卡配一张 ConnectX-7 InfiniBand 400 Gb/s 网卡。前两行用 4096 tokens/batch、隐藏维 7168、top-4 专家组及 top-8 专家；第三行改用 128 tokens/batch、隐藏维 7168、top-8 专家。两组都用 FP8 dispatch 和 BF16 combine。读表时注意，EP16 的吞吐与低延迟实验都报告约 43 GB/s 的 dispatch 带宽，但工作量和计时口径不同；不能相除得到内核加速比。原表没有端到端模型耗时、NCCL 对照组、置信区间或完整运行时版本。这里保留作者测量的范围。 <a href="https://github.com/deepseek-ai/DeepEP/blob/26fa72d80f2ec3de21a596b0e47ffa1c19dc6ac4/README.md">E9</a></p>
+<p>早期版本为训练或 prefill 提供 NVLink 与 RDMA 转发的常规内核，为 decode 提供纯 RDMA 低延迟内核；接收 hook 可让后台网络传输与另一微批的计算重叠。项目的 V2 系列转向 NCCL Gin 设备侧通信，V2.5 移除 V1 的 NVSHMEM 后端，V2.6 的 EP 路径通过统一的 EPBuffer 调用 dispatch 和 combine，并明确说明二者需要 GPU 流式多处理器（SM）。此版 NVIDIA 路径要求 Hopper 或更新 GPU，节点内 NVLink、跨节点 RDMA；其说明列出 CUDA 13.1+、PyTorch 2.10+ 和 NCCL 2.32.3+。迁移复现时，先选定提交，再核对依赖、使用的缓冲区 API、SM 占用、每个 rank 的容量和事件等待点。 <a href="https://github.com/deepseek-ai/DeepEP/blob/26fa72d80f2ec3de21a596b0e47ffa1c19dc6ac4/README.md">E9</a> <a href="https://github.com/deepseek-ai/DeepEP/blob/009ee50ae7f076c2e73a15318a4429a442971c5f/README.md">E10</a></p>
+<h3>昇腾：从 HCCL 接口追到 HCCS 链路</h3>
+<p>在昇腾 AI 处理器上，应用经 CANN 的 <strong>HCCL</strong>（Huawei Collective Communication Library）发起集合通信。源码把 AllReduce、AllGatherV、ReduceScatter、AlltoAllV 等算子和算法选择器分开。HCCL 可使用 Ring、Mesh、递归折半／倍增等算法；其底层 <strong>HCOMM</strong> 管理通信域、资源、拓扑和数据通道。<strong>HCCS</strong> 是昇腾设备间的高速互连，HCCL 还支持使用 PCIe、RoCE 或 UB，实际可用组合取决于昇腾产品与系统配置。对比一套 NVIDIA 和一套昇腾机器，先匹配 rank 组、算子、输入字节数和拓扑，再分别记录实际库、链路与版本。CANN 仓库要求源码 tag 与已装软件版本匹配，开发分支不能代替这一项核对。 <a href="https://gitcode.com/cann/hccl/blob/b28819f69ca191219e6e2d9f85e8e2bacecbec32/README_en.md">E11</a> <a href="https://gitcode.com/cann/hcomm/blob/b0424e8a3d0149da0420c21197531a3eab0dd0dd/README_en.md">E12</a></p>
+<h2 id="section-8">从工作负载反推通信量</h2>
+<p><strong>数据并行（DP）看梯度就绪时间。</strong> 每个副本用不同样本计算梯度，为得到相同的参数更新，通常需要跨副本归约梯度。按层把梯度装进桶，桶满就能开始通信，并与更早层的反向计算重叠。过小的桶付出更多启动成本，过大的桶推迟首次发送。分片优化器可先归约分散，让每个 rank 只更新一段参数，再在需要时汇集。观察最后一个桶何时完成，比只看最大桶的带宽更能解释一步训练花了多久。</p>
+<p><strong>张量并行（TP）看下一层要哪种布局。</strong> 以按输入维度切分权重的线性层为例，每张卡只算一个局部乘积，输出的同一元素有多份贡献。若下一算子需要完整复制的结果，就要相加并让每卡得到结果；若下一算子接受分片，则可做 ReduceScatter。按输出维度切分时，局部结果对应不同列，若需要完整列集合则用 AllGather。因而“一个线性层后接哪种 collective”由权重、激活和下一算子的布局共同决定。<a href="../../foundations/tensor-parallel-communication.html">站内张量并行推导</a></p>
+<p><strong>逐 token 解码看短消息启动。</strong> 假设一个同步点归约形状为“当前步 token 数 × 8192”的 BF16 张量，每元素 2 字节。当前步仅处理一个 token 时，每卡 payload 是 16 KiB；同一同步点若一次处理 512 个 token，变成 8 MiB。两者都叫 AllReduce，前者可能受启动和同步支配，后者对可持续带宽更敏感。这里的 token 数是实际进入该算子的行数。服务并发、连续批处理和预填充分块都会改变它，不能只凭模型名字选后端。</p>
+<p><strong>专家并行（EP）看谁最后收到 token。</strong> 设四个 rank 各持一个专家，各自发出一个 token，每个 token 选两个不同专家。下表计入发给本地专家的逻辑投递，因此总数相同不代表网线上传输字节也相同。我们用 CPU 整数脚本核验了表中的计数，以及前文的 AlltoAll、AllGatherV 和 ReduceScatter 后接 AllGather 的结果。</p>
+<div aria-label="Scrollable comparison table" class="table-wrap" role="region" tabindex="0"><table>
+<thead>
+<tr>
+<th>四个源依次选择的专家</th>
+<th>各目的 rank 收到的 token 副本数</th>
+<th>最忙专家的工作量</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>01、12、23、30</td>
+<td>2、2、2、2</td>
+<td>2 份</td>
+</tr>
+<tr>
+<td>01、02、03、01</td>
+<td>4、2、1、1</td>
+<td>4 份</td>
+</tr>
+</tbody>
+</table></div>
+<p>第二组仍是八次投递，但专家 0 的输入翻倍。每个源先按目标打包并记录 token 的原序号，dispatch 后各专家计算，combine 再把输出送回源 rank，按原序号和路由权重合并。真实流量还要考虑同节点去重、精度、元数据和对齐。把等长 AlltoAll 的均匀微基准直接代入这两组输入，会漏掉目的端负载差异。若跨机拥塞来自少数热门专家，增大单卡发送带宽也可能几乎不改变整层尾延迟。</p>
+<p><strong>流水线并行（PP）则先看相邻阶段。</strong> 前向通常把激活发给下一阶段，训练反向将梯度送回上一阶段，主要是成对的 Send/Recv。链路很快仍可能出现气泡，例如下一阶段缺可以执行的微批。判断时把计算、传输和等待分开计时。这样就能解释为什么同一个模型会同时出现 P2P、AllReduce 和变长专家交换。</p>
+<h2 id="section-9">怎样测出真正的瓶颈</h2>
+<p>nccl-tests 输入的是合成缓冲区，不依赖训练集或测试集。性能实验的自变量是操作、每卡消息大小、参与的 rank、进程布局与拓扑。报告中先看输出是否正确，再读 time、algbw 和 busbw。以下命令以 nccl-tests v2.16.4 为例，假设已编译相应二进制且本机有四块可用 GPU。前两行记录环境，第三行从 8 B 到 128 MiB 按倍数扫描，预热 10 次、计时 50 次并开启结果校验。这是一份复测配方，本文的 CPU 小例子不产生 GPU 带宽数据。<a href="https://github.com/NVIDIA/nccl-tests/blob/v2.16.4/README.md">nccl-tests v2.16.4 使用说明</a></p>
+<pre><code class="language-bash">nvidia-smi -L
+nvidia-smi topo -m
+./build/all_reduce_perf -b 8 -e 128M -f 2 -g 4 -d float -w 10 -n 50 -c 1
+</code></pre>
+<p>上面的 <code>-g 4</code> 让一个进程管理四张卡，可以建立单机集合基线。要覆盖跨进程的缓冲区映射，再用 <code>MPI=1</code> 构建同版 nccl-tests，保持四张卡、消息分布与测试参数相同，在同机改成四个进程、每进程一张卡。两次都记录 NCCL 数据通道日志，进程数的变化还会改变启动与同步开销。要验证 FlashInfer 或 vLLM 自己的 IPC 后端，仍须在框架入口确认实际分派。</p>
+<pre><code class="language-bash">mpirun -np 4 ./build/all_reduce_perf -b 8 -e 128M -f 2 -g 1 -d float -w 10 -n 50 -c 1
+</code></pre>
+<p>设 <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><mi>t</mi></mrow></math> 为一次操作完成耗时（秒），<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><mi>S</mi></mrow></math> 为测试定义的逻辑数据量（字节）。AllReduce 用每卡完整输入，AllGather 用每卡完整输出，ReduceScatter 用每卡完整输入。以下为 nccl-tests 对 AllReduce 的换算，若要读 GB/s，再除以十亿：</p>
+<div class="math-block"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><mrow><msub><mi>B</mi><mrow><mrow><mi mathvariant="normal">a</mi><mi mathvariant="normal">l</mi><mi mathvariant="normal">g</mi></mrow></mrow></msub><mo>&#x0003D;</mo><mfrac><mrow><mi>S</mi></mrow><mrow><mi>t</mi></mrow></mfrac><mo>&#x0002C;</mo><mspace width="2em" /><msub><mi>B</mi><mrow><mrow><mi mathvariant="normal">b</mi><mi mathvariant="normal">u</mi><mi mathvariant="normal">s</mi></mrow></mrow></msub><mo>&#x0003D;</mo><msub><mi>B</mi><mrow><mrow><mi mathvariant="normal">a</mi><mi mathvariant="normal">l</mi><mi mathvariant="normal">g</mi></mrow></mrow></msub><mfrac><mrow><mn>2</mn><mo stretchy="false">&#x00028;</mo><mi>p</mi><mo>&#x02212;</mo><mn>1</mn><mo stretchy="false">&#x00029;</mo></mrow><mrow><mi>p</mi></mrow></mfrac></mrow></math></div>
+<p>四卡时换算系数是 1.5。若每卡输入 4,000,000 B、操作正好用时 1 ms，则 algbw 为 4 GB/s，busbw 为 6 GB/s。这是手算示例。busbw 是按集合操作归一化后的派生值；采用交换机归约、多轨或分层路径时，无法据此读出某一端口的实际字节数。检查硬件利用率还需同方向、同一计时窗口的计数器，并分清网卡标称的 Gb/s 与工具输出的 GB/s。对 AllGather 或 ReduceScatter，换算系数变为 <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><mo stretchy="false">&#x00028;</mo><mi>p</mi><mo>&#x02212;</mo><mn>1</mn><mo stretchy="false">&#x00029;</mo><mo>&#x0002F;</mo><mi>p</mi></mrow></math>。<a href="https://github.com/NVIDIA/nccl-tests/blob/v2.16.4/doc/PERFORMANCE.md">nccl-tests 指标推导</a></p>
+<div aria-label="Scrollable comparison table" class="table-wrap" role="region" tabindex="0"><table>
+<thead>
+<tr>
+<th>要验证的问题</th>
+<th>固定条件与对照</th>
+<th>能解释现象的记录</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>慢在节点内还是跨机？</td>
+<td>先跑同机，再用支持 MPI 的构建在每节点一个 rank、最后每卡一个 rank 下测相同尺寸；逐次记录映射</td>
+<td>设备对的 P2P 测试、NIC 亲和、NET 日志、端口吞吐及错误计数</td>
+</tr>
+<tr>
+<td>慢在启动还是搬运？</td>
+<td>保持 dtype、算法选择策略与放置一致，分别记录小消息延迟和大消息平台区</td>
+<td>微秒级延迟曲线、GB/s、重复运行波动、CUDA Graph 模式与 warm-up</td>
+</tr>
+<tr>
+<td>自定义归约改善了服务吗？</td>
+<td>相同模型、TP、精度、token 长度和并发，关闭或开启目标后端，确认真正命中</td>
+<td>输出误差、同步点时长、首 token 延迟（TTFT）、相邻输出 token 间隔、p50/p99 与吞吐</td>
+</tr>
+<tr>
+<td>MoE 通信能藏进计算吗？</td>
+<td>固定专家放置和输入路由，分别测均匀与偏斜；切换重叠开关并保持相同 SM 预算，或单列预算变化</td>
+<td>每目的 rank 的计数、dispatch / combine 完成时刻、专家计算、最晚完成 rank 和端到端层时长</td>
+</tr>
+</tbody>
+</table></div>
+<p>发布测量时还应给出 GPU / NIC 型号、互连代际、节点数、CUDA / 驱动 / 通信库版本、每节点进程与 GPU 绑定，以及 in-place 或 out-of-place 列。微基准的均值无法还原服务的 p99；在没有相同硬件、相同消息分布和相同计时边界的公开对照时，本文只引用可核验的代表结果。</p>
+<h2 id="section-10">下一步值得验证的问题</h2>
+<p><strong>同一请求跨过多个消息区间，后端切换值得吗？</strong> 解码批量在请求加入、结束或被抢占时改变。可以按真实请求回放每层的消息大小，在固定后端与动态分派之间比较 p99，并把捕图、缓冲区注册与首次调用单列。静态阈值是否还能复用，取决于命中频次与转换开销。</p>
+<p><strong>高带宽和低占用能否同时成立？</strong> 同一通信内核在独占设备时跑得快，也可能在专家计算并发时争抢 SM 或显存带宽。可在同一时间线上逐档调整通信资源，观察归约变慢多少、计算恢复多少，以及最后一个 token 何时可用。TACCL 的跨机连接数消融和 DeepSeek-V3 的 SM 分配分别说明了两类资源约束，二者尚不能导出通用的最佳比例。</p>
+<p>部署前可以从一个实际张量开始：写出各 rank 的输入和下一算子需要的输出，给出每个目的的字节数；然后在拓扑图上标出本地、跨桥、跨节点的边；最后用日志、微基准和端到端时间线依次确认所选路径。走完这三步，通常就能说明为何该看链路、改布局，或换一个更适合这批消息的执行后端。</p>
+<h2 id="section-11">参考来源</h2>
+<p><strong>MPI 1.1 标准与历史</strong><br/>
+<a href="https://www.mpi-forum.org/docs/mpi-1.1/mpi-11-html/mpi-report.html">https://www.mpi-forum.org/docs/mpi-1.1/mpi-11-html/mpi-report.html</a></p>
+<p><strong>NCCL 2.28.3 集合接口</strong><br/>
+<a href="https://github.com/NVIDIA/nccl/blob/v2.28.3-1/src/nccl.h.in">https://github.com/NVIDIA/nccl/blob/v2.28.3-1/src/nccl.h.in</a></p>
+<p><strong>MPI 4.1 Gather-to-all</strong><br/>
+<a href="https://www.mpi-forum.org/docs/mpi-4.1/mpi41-report/node126.htm">https://www.mpi-forum.org/docs/mpi-4.1/mpi41-report/node126.htm</a></p>
+<p><strong>MPI 4.1 All-to-All Scatter/Gather</strong><br/>
+<a href="https://www.mpi-forum.org/docs/mpi-4.1/mpi41-report/node128.htm">https://www.mpi-forum.org/docs/mpi-4.1/mpi41-report/node128.htm</a></p>
+<p><strong>nccl-tests 带宽定义</strong><br/>
+<a href="https://github.com/NVIDIA/nccl-tests/blob/v2.16.4/doc/PERFORMANCE.md">https://github.com/NVIDIA/nccl-tests/blob/v2.16.4/doc/PERFORMANCE.md</a></p>
+<p><strong>NCCL 的双树构造</strong><br/>
+<a href="https://github.com/NVIDIA/nccl/blob/v2.28.3-1/src/graph/trees.cc">https://github.com/NVIDIA/nccl/blob/v2.28.3-1/src/graph/trees.cc</a></p>
+<p><strong>NCCL 的拓扑与选路实现</strong><br/>
+<a href="https://github.com/NVIDIA/nccl/blob/v2.27.3-1/src/graph/paths.cc">https://github.com/NVIDIA/nccl/blob/v2.27.3-1/src/graph/paths.cc</a></p>
+<p><strong>nvidia-smi 手册中的完整图例</strong><br/>
+<a href="https://man.archlinux.org/man/nvidia-smi.1.en">https://man.archlinux.org/man/nvidia-smi.1.en</a></p>
+<p><strong>NVIDIA 的拓扑层级定义</strong><br/>
+<a href="https://github.com/NVIDIA/go-nvml/blob/d8926450596cd05419bc23354cccea439d663680/pkg/nvml/nvml.h">https://github.com/NVIDIA/go-nvml/blob/d8926450596cd05419bc23354cccea439d663680/pkg/nvml/nvml.h</a></p>
+<p><strong>NCCL 路径分类</strong><br/>
+<a href="https://github.com/NVIDIA/nccl/blob/v2.27.3-1/src/graph/topo.h">https://github.com/NVIDIA/nccl/blob/v2.27.3-1/src/graph/topo.h</a></p>
+<p><strong>NVIDIA CUDA P2P 示例</strong><br/>
+<a href="https://github.com/NVIDIA/cuda-samples/blob/v12.5/Samples/0_Introduction/simpleP2P/simpleP2P.cu">https://github.com/NVIDIA/cuda-samples/blob/v12.5/Samples/0_Introduction/simpleP2P/simpleP2P.cu</a></p>
+<p><strong>CUDA simpleIPC</strong><br/>
+<a href="https://github.com/NVIDIA/cuda-samples/blob/v12.5/Samples/0_Introduction/simpleIPC/simpleIPC.cu">https://github.com/NVIDIA/cuda-samples/blob/v12.5/Samples/0_Introduction/simpleIPC/simpleIPC.cu</a></p>
+<p><strong>内存注册手册</strong><br/>
+<a href="https://github.com/linux-rdma/rdma-core/blob/v54.0/libibverbs/man/ibv_reg_mr.3">https://github.com/linux-rdma/rdma-core/blob/v54.0/libibverbs/man/ibv_reg_mr.3</a></p>
+<p><strong>NCCL 网络缓冲区注册</strong><br/>
+<a href="https://github.com/NVIDIA/nccl/blob/v2.27.3-1/src/transport/net.cc">https://github.com/NVIDIA/nccl/blob/v2.27.3-1/src/transport/net.cc</a></p>
+<p><strong>Linux RoCEv2 封装</strong><br/>
+<a href="https://github.com/torvalds/linux/blob/v6.12/drivers/infiniband/sw/rxe/rxe_net.c">https://github.com/torvalds/linux/blob/v6.12/drivers/infiniband/sw/rxe/rxe_net.c</a></p>
+<p><strong>NCCL 对 IB 与 RoCE 链路的识别</strong><br/>
+<a href="https://github.com/NVIDIA/nccl/blob/v2.27.3-1/src/transport/net_ib.cc">https://github.com/NVIDIA/nccl/blob/v2.27.3-1/src/transport/net_ib.cc</a></p>
+<p><strong>NCCL bootstrap</strong><br/>
+<a href="https://github.com/NVIDIA/nccl/blob/v2.27.3-1/src/bootstrap.cc">https://github.com/NVIDIA/nccl/blob/v2.27.3-1/src/bootstrap.cc</a></p>
+<p><strong>NCCL socket 实现</strong><br/>
+<a href="https://github.com/NVIDIA/nccl/blob/v2.27.3-1/src/misc/socket.cc">https://github.com/NVIDIA/nccl/blob/v2.27.3-1/src/misc/socket.cc</a></p>
+<p><strong>NCCL NVLS 资源建立</strong><br/>
+<a href="https://github.com/NVIDIA/nccl/blob/v2.27.3-1/src/transport/nvls.cc">https://github.com/NVIDIA/nccl/blob/v2.27.3-1/src/transport/nvls.cc</a></p>
+<p><strong>NCCL 的 AllReduce 设备实现</strong><br/>
+<a href="https://github.com/NVIDIA/nccl/blob/v2.27.3-1/src/device/all_reduce.h">https://github.com/NVIDIA/nccl/blob/v2.27.3-1/src/device/all_reduce.h</a></p>
+<p><strong>网络 SHARP 插件</strong><br/>
+<a href="https://github.com/Mellanox/nccl-rdma-sharp-plugins/blob/fe091ab661fc05c529a16070a673b0987a19daca/README.md">https://github.com/Mellanox/nccl-rdma-sharp-plugins/blob/fe091ab661fc05c529a16070a673b0987a19daca/README.md</a></p>
+<p><strong>固定版本的 NCCL 调优模型</strong><br/>
+<a href="https://github.com/NVIDIA/nccl/blob/v2.27.3-1/src/graph/tuning.cc">https://github.com/NVIDIA/nccl/blob/v2.27.3-1/src/graph/tuning.cc</a></p>
+<p><strong>TACCL 出版方原文</strong><br/>
+<a href="https://www.usenix.org/system/files/nsdi23-shah.pdf">https://www.usenix.org/system/files/nsdi23-shah.pdf</a></p>
+<p><strong>TACCL 官方代码与运行示例</strong><br/>
+<a href="https://github.com/microsoft/taccl/blob/426bd1e30b7a170713f04f4cf20ace57e8c07251/README.md">https://github.com/microsoft/taccl/blob/426bd1e30b7a170713f04f4cf20ace57e8c07251/README.md</a></p>
+<p><strong>站内原文归档</strong><br/>
+<a href="https://howieyin.github.io/papers/deepseek-v3/sources/2412.19437v2.pdf">https://howieyin.github.io/papers/deepseek-v3/sources/2412.19437v2.pdf</a></p>
+<p><strong>DeepSeek-V3 §3.2.2</strong><br/>
+<a href="https://arxiv.org/pdf/2412.19437v2">https://arxiv.org/pdf/2412.19437v2</a></p>
+<p><strong>E1 · vLLM · PyNcclCommunicator</strong><br/>
+<a href="https://github.com/vllm-project/vllm/blob/4fe34243e1a58d74dfa06100300859996dff04f1/vllm/distributed/device_communicators/pynccl.py">https://github.com/vllm-project/vllm/blob/4fe34243e1a58d74dfa06100300859996dff04f1/vllm/distributed/device_communicators/pynccl.py</a></p>
+<p><strong>E2 · vLLM · CudaCommunicator</strong><br/>
+<a href="https://github.com/vllm-project/vllm/blob/4fe34243e1a58d74dfa06100300859996dff04f1/vllm/distributed/device_communicators/cuda_communicator.py">https://github.com/vllm-project/vllm/blob/4fe34243e1a58d74dfa06100300859996dff04f1/vllm/distributed/device_communicators/cuda_communicator.py</a></p>
+<p><strong>E3 · vLLM · CustomAllreduce</strong><br/>
+<a href="https://github.com/vllm-project/vllm/blob/4fe34243e1a58d74dfa06100300859996dff04f1/vllm/distributed/device_communicators/custom_all_reduce.py">https://github.com/vllm-project/vllm/blob/4fe34243e1a58d74dfa06100300859996dff04f1/vllm/distributed/device_communicators/custom_all_reduce.py</a></p>
+<p><strong>E4 · vLLM · 两种 CUDA 归约内核</strong><br/>
+<a href="https://github.com/vllm-project/vllm/blob/4fe34243e1a58d74dfa06100300859996dff04f1/csrc/custom_all_reduce.cuh">https://github.com/vllm-project/vllm/blob/4fe34243e1a58d74dfa06100300859996dff04f1/csrc/custom_all_reduce.cuh</a></p>
+<p><strong>E5 · FlashInfer · PCIe IPC AllReduce 工作区</strong><br/>
+<a href="https://github.com/flashinfer-ai/flashinfer/blob/cc8fce04be6d1948d0705fd8fec6a755db8f7688/flashinfer/comm/pcie_ipc_ar.py">https://github.com/flashinfer-ai/flashinfer/blob/cc8fce04be6d1948d0705fd8fec6a755db8f7688/flashinfer/comm/pcie_ipc_ar.py</a></p>
+<p><strong>E8 · FlashInfer · PCIe IPC AG / RS 设计</strong><br/>
+<a href="https://github.com/flashinfer-ai/flashinfer/blob/cc8fce04be6d1948d0705fd8fec6a755db8f7688/docs/design_docs/pcie_ipc_ag_rs.rst">https://github.com/flashinfer-ai/flashinfer/blob/cc8fce04be6d1948d0705fd8fec6a755db8f7688/docs/design_docs/pcie_ipc_ag_rs.rst</a></p>
+<p><strong>E6 · vLLM · FlashInfer PCIe IPC 后端</strong><br/>
+<a href="https://github.com/vllm-project/vllm/blob/4fe34243e1a58d74dfa06100300859996dff04f1/vllm/distributed/device_communicators/flashinfer_pcie_ipc_all_reduce.py">https://github.com/vllm-project/vllm/blob/4fe34243e1a58d74dfa06100300859996dff04f1/vllm/distributed/device_communicators/flashinfer_pcie_ipc_all_reduce.py</a></p>
+<p><strong>E7 · vLLM · PCIe IPC 尺寸表</strong><br/>
+<a href="https://github.com/vllm-project/vllm/blob/4fe34243e1a58d74dfa06100300859996dff04f1/vllm/distributed/device_communicators/all_reduce_utils.py">https://github.com/vllm-project/vllm/blob/4fe34243e1a58d74dfa06100300859996dff04f1/vllm/distributed/device_communicators/all_reduce_utils.py</a></p>
+<p><strong>E10 · DeepEP · V2.6 需求与接口</strong><br/>
+<a href="https://github.com/deepseek-ai/DeepEP/blob/009ee50ae7f076c2e73a15318a4429a442971c5f/README.md">https://github.com/deepseek-ai/DeepEP/blob/009ee50ae7f076c2e73a15318a4429a442971c5f/README.md</a></p>
+<p><strong>E9 · DeepEP · 早期 H800 基准</strong><br/>
+<a href="https://github.com/deepseek-ai/DeepEP/blob/26fa72d80f2ec3de21a596b0e47ffa1c19dc6ac4/README.md">https://github.com/deepseek-ai/DeepEP/blob/26fa72d80f2ec3de21a596b0e47ffa1c19dc6ac4/README.md</a></p>
+<p><strong>E11 · CANN · HCCL</strong><br/>
+<a href="https://gitcode.com/cann/hccl/blob/b28819f69ca191219e6e2d9f85e8e2bacecbec32/README_en.md">https://gitcode.com/cann/hccl/blob/b28819f69ca191219e6e2d9f85e8e2bacecbec32/README_en.md</a></p>
+<p><strong>E12 · CANN · HCOMM</strong><br/>
+<a href="https://gitcode.com/cann/hcomm/blob/b0424e8a3d0149da0420c21197531a3eab0dd0dd/README_en.md">https://gitcode.com/cann/hcomm/blob/b0424e8a3d0149da0420c21197531a3eab0dd0dd/README_en.md</a></p>
+<p><strong>nccl-tests v2.16.4 使用说明</strong><br/>
+<a href="https://github.com/NVIDIA/nccl-tests/blob/v2.16.4/README.md">https://github.com/NVIDIA/nccl-tests/blob/v2.16.4/README.md</a></p></main><footer class="site-footer"><a href="../">All surveys</a></footer></div><script src="../../assets/article-navigation.js"></script></body></html>
