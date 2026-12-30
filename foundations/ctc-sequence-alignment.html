@@ -37,7 +37,7 @@
 <body><a class="skip-link" href="#main">Skip to content</a><div class="page">
 <header class="site-header"><a class="wordmark" href="../" aria-label="Howie Yin, home"><span class="brand-mark" aria-hidden="true"></span>howieyin</a>
 <nav aria-label="Main navigation"><a href="../weekly/">Weekly</a><a href="../foundations/" aria-current="page">Foundations</a><a href="../lab/" >Lab</a><a href="../#about">About</a></nav></header>
-<main id="main" class="report"><p class="eyebrow">FOUNDATIONS / SEQUENCE ALIGNMENT</p><details class="toc"><summary>Contents</summary><ul><li><a href="#collapse">一段文本可以有多少种读法？</a></li><li><a href="#sum">最可能的逐帧路径为什么会输？</a></li><li><a href="#dp">用一行状态代替指数条路径</a></li><li><a href="#engineering">训练、解码与上线各要付什么代价？</a></li><li><a href="#limits">什么任务适合这种对齐？</a></li><li><a href="#replay">复现与小结</a></li><li><a href="#sources">来源</a></li></ul></details><article><h1>CTC 怎样只看转写文本，就学会把声音和字对齐？</h1>
+<main id="main" class="report"><p class="eyebrow">FOUNDATIONS / SEQUENCE ALIGNMENT</p><details class="toc"><summary>Contents</summary><ul><li><a href="#collapse">一段文本可以有多少种读法？</a></li><li><a href="#sum">最可能的逐帧路径为什么会输？</a></li><li><a href="#dp">用一行状态代替指数条路径</a></li><li><a href="#worked">把一遍前向递推算完，最后为什么要加两格？</a></li><li><a href="#gradient">没有帧标签，梯度从哪里来？</a></li><li><a href="#engineering">训练、解码与上线各要付什么代价？</a></li><li><a href="#ocr">让模型只看两位数转写，它会把字读在哪一列？</a></li><li><a href="#beam">把完全相同的帧分数交给另一种解码器</a></li><li><a href="#stride">把时间轴再压短，会先丢掉什么？</a></li><li><a href="#limits">什么任务适合这种对齐？</a></li><li><a href="#replay">复现与小结</a></li><li><a href="#sources">来源</a></li></ul></details><article><h1>CTC 怎样只看转写文本，就学会把声音和字对齐？</h1>
 <p>给模型一段录音和转写“人人”，你可能知道两个字都出现过，却说不出第二个“人”从哪一帧开始。CTC（Connectionist Temporal Classification）把所有能读成“人人”的逐帧路径的概率加起来，用这个总数训练。<strong>模型可以把概率分给多种合理的对齐，训练数据只需给出标签顺序。</strong></p>
 <p>基础知识 · 序列识别 · 2026-12-30。下文用下划线 <code>_</code> 表示 blank，用 A、B 表示可读标签。例子中的概率是教学输入，读者可以逐项验算。</p>
 <h2 id="collapse">一段文本可以有多少种读法？</h2>
@@ -55,19 +55,51 @@
 <p>z 是扩展序列，Iₛ 表示上述跳跃是否合法，越界位置按零算。第零帧前只给起始 blank 状态质量 1。处理完最后一帧，把末尾可读标签与末尾 blank 的质量相加即可，空目标只有一个 blank 状态。训练以这个总概率的负对数为损失，反向传播会按各条路径对目标总概率的贡献分配梯度。</p>
 <figure><a href="../assets/knowledge-2026-12-30/ctc.png"><img src="../assets/knowledge-2026-12-30/ctc.png" width="504" height="306" alt="CAT 的 CTC 状态图，横轴是帧，白色为空白，允许的相邻时间转移用箭头连接"></a><figcaption>原论文图 3（PDF 第 5 页）。从左向右读，每条箭头消耗一帧。黑点是 C、A、T，白点是不同位置的 blank。C 可以沿斜箭头直接走到 A，因为两者是不同的标签。[1]</figcaption></figure>
 <p>例如目标 AA 的最短合法路径只有 <code>A _ A</code>。若这三个时刻对应输出概率为 0.3、0.2、0.2，答案就是 0.012。文末脚本枚举一个三帧三符号例子的全部 27 条路径，再逐个将折叠文本的概率与前向递推核对，包含 AA、空串和不同字相邻的情形。</p>
+<h2 id="worked">把一遍前向递推算完，最后为什么要加两格？</h2>
+<p>取三帧，字表只有 A、B、blank。按这三个符号的顺序，第 1 帧概率为 (0.3, 0.2, 0.5)，第 2 帧为 (0.5, 0.3, 0.2)，第 3 帧为 (0.2, 0.4, 0.4)。固定转写 AB，只保留能沿 <code>_ A _ B _</code> 前进的轨迹。下面每个格子都同时指定了“已经看了几帧”和“走到转写的哪个位置”。三个 blank 长得一样，却代表三个不同的进度，不能把列合并。</p>
+<div class="table-scroll" tabindex="0"><table><thead><tr><th>读入帧数</th><th>首 blank</th><th>A</th><th>中 blank</th><th>B</th><th>尾 blank</th></tr></thead><tbody><tr><td>0</td><td>1</td><td>0</td><td>0</td><td>0</td><td>0</td></tr><tr><td>1</td><td>0.50</td><td>0.30</td><td>0</td><td>0</td><td>0</td></tr><tr><td>2</td><td>0.10</td><td>0.40</td><td>0.06</td><td>0.09</td><td>0</td></tr><tr><td>3</td><td>0.04</td><td>0.10</td><td>0.184</td><td>0.22</td><td>0.036</td></tr></tbody></table></div>
+<p>沿表算两个格子。第 2 帧的 A 可以接在首 blank 后，也可以延续已有的 A，因此质量是 (0.50 + 0.30) × 0.50 = 0.40。第 3 帧的 B 可以从 A 直接跳来，从中间 blank 跨来，也可以留在 B；所以是 (0.40 + 0.06 + 0.09) × 0.40 = 0.22。最后一列 0.036 对应 <code>A B _</code>，这条路径已经提前一帧读完了文本。若只取 B 列，提前结束的读法就消失了。</p>
+<p>于是 P(AB | x) = 0.22 + 0.036 = 0.256。可以独立验算：<code>_AB、A_B、AB_、AAB、ABB</code> 恰是折叠成 AB 的五条路径，各占 0.100、0.024、0.036、0.060、0.036。表格末行所有格子的和无需等于 1，因为这张表只追踪特定文本的前缀，像 BA 一类路径早已被排除。调试实现时，应拿最后两格与这五项的和对照。</p>
+<h2 id="gradient">没有帧标签，梯度从哪里来？</h2>
+<p>回到两帧、目标 A 的例子。假如拿到了逐帧人工标注，普通交叉熵会逐帧指定唯一正确类别。只有整句标签时，CTC 可以问一个较弱的问题：在“最后读成 A”的条件下，各条合法路径占了多大份额？把每条路径的概率除以 0.64，即得到对齐的条件分布。</p>
+<p><code>A _</code> 和 <code>_ A</code> 各占 0.24/0.64 = 37.5%，<code>A A</code> 占 25%。在第一帧，含 A 的两条路径合计 62.5%；第二帧同样是 62.5%。这两个数可以同时大于一半：一条路径可以在两帧都发 A，折叠后仍只读出一个字。逐帧后验在<strong>同一帧的类别之间</strong>求和为 1，不能把它直接当作“这个字的起点在第几帧”的分布。</p>
+<div class="formula" role="math">∂[−log P(y | x)] / ∂zₜ(k) = pₜ(k | x) − P(πₜ = k | x, y)</div>
+<p>zₜ(k) 是 softmax 之前的分数，πₜ 是路径在第 t 帧的符号。从路径概率乘积取对数，再按各路径对整句概率的贡献加权，就得到右侧的差。在本例，每帧 A 的梯度为 0.40 − 0.625 = −0.225，梯度下降会提高 A 的分数。训练信号已经有了，即使这一轮没有挑出哪一帧“属于”这个字。真实录音很长时，前向量汇总左边所有读法，后向量汇总右边能完成目标的读法，二者配合就能算出这个后验。[1]</p>
+<p>这也解释了一个容易忽略的监督差异。若强行把第一帧标成 A、第二帧标成 blank，两帧会收到方向相反的单一标签梯度。CTC 则允许模型在后续训练中，随着特征变得清楚，逐渐把更多质量放到有声学证据的位置。若要用对齐做字幕切分，仍应单独用带时间边界的数据验收。</p>
 <h2 id="engineering">训练、解码与上线各要付什么代价？</h2>
 <p>给定目标的递推有 2U+1 个状态，时间 O(TU)，只算前向损失时滚动两行即可，状态空间 O(U)。训练还需给反向计算保留中间量或重算。长序列的概率乘积会下溢，实际实现一般在 log 域用 logsumexp 合并各项。PyTorch 的 CTCLoss 接收 log-probabilities，常用布局是时间 × 批大小 × 类别，调用方还要传每条样本的输入与目标长度。[2]</p>
 <p>一条录音若在四倍下采样后只剩四步，对 BOOK 就没有合法对齐，损失为正无穷。<code>zero_infinity=True</code> 可以把这种损失与关联梯度置零；排查时应单独统计这类样本，否则平均损失下降可能只是因为部分样本不再提供梯度。</p>
 <p>识别时并不知道目标串。逐帧 argmax 加折叠最省事，但前面的两帧已展示它会错过概率最高的串。Prefix beam search 按前缀汇总多条路径，并分别记录以 blank 和非 blank 收尾的质量，以便正确处理重复标签。扩大 beam 可以保留更多候选，也会增加状态和计算，有限 beam 仍可能剪掉正确前缀。</p>
 <p>原论文表 1 在 TIMIT 音素识别任务上报告了同一 CTC 系统的两种解码结果：最佳路径的标签错误率为 31.47 ± 0.21%，前缀搜索为 30.51 ± 0.19%（五次运行的均值 ± 标准误）。这里的标签错误率按编辑距离计入插入、删除与替换。这个对照展示了搜索对转写的影响，具体收益还取决于模型、数据和搜索预算。[1]</p>
+<h3>读懂原论文的 0.96 个百分点</h3>
+<p>原实验的每帧是 26 维声学特征，前向和后向 LSTM 隐层各有 100 个单元，最后输出 61 类音素与 1 个 blank。作者用双向上下文为各帧打分；解码器收到的是这整张分数表。将最高分路径的 LER 换成前缀搜索的 LER，比较的是同一声学模型两种读法。表 1 中加权误差 BLSTM/HMM 的 LER 是 31.57 ± 0.06%，论文也指出它与最佳路径 CTC 的差异未达其显著性标准。仅从这张表不能推断任何 CTC 架构都会胜过混合模型。[1]</p>
+<p>今天若想复核搜索的收益，可以先缓存完全相同的一批 logits，再跑两种解码器。先固定字表、折叠顺序和是否引入外部语言模型，再同时记录替换、插入、删除和解码耗时。尤其要保留重复字的切片：把同一前缀的 blank 与非 blank 结尾过早合并，可能在普通句子上难以察觉，直到文本里出现“人人”才暴露。</p>
+<h2 id="ocr">让模型只看两位数转写，它会把字读在哪一列？</h2>
+<p>为了看见 CTC 训练后的帧分数，我们用 Digits 的 8×8 手写图拼成两位数字。先按类别分层把原始图片划入互斥的训练池和测试池，再分别采样组成 4,000 条训练串与 800 条测试串。同一池内可以重复取原图；每个集合恰有一半串是重复数字，另一半为不同数字。首字左边留 0～3 列空白，两字之间随机留 0～4 列，总宽固定 24。训练标签只给两个数字，拼接位置没有传给模型。</p>
+<p>把图像高度当成 8 个输入通道，沿宽度做两层核宽 5、通道数 48 的一维卷积，再用 1×1 分类头输出 11 个分数。两层步幅都为 1，中间特征对一帧的感受野宽 9 列。每张图产生 24 次发射机会。PyTorch 的 blank 编号设为 0，手写数字 0～9 映射到类别编号 1～10，避免把数字零误当空白。用 Adam（学习率 0.003）、最多 64 条一批训练 20 轮，种子与组合方法均在脚本中固定。</p>
+<figure><a href="../assets/knowledge-2026-12-30/ctc-frame-scores.png"><img src="../assets/knowledge-2026-12-30/ctc-frame-scores.png" alt="真实手写图拼接为 88 和 01，下面逐列显示 blank 和十个数字的模型输出概率"></a><figcaption>本地训练后，第一个正确的重复样本与第一个错误样本。上下图共用从左到右的 24 列顺序，下图颜色越深代表帧概率越高。首行是 blank，接下来按实际数字 0～9 排列。点击可看原尺寸。</figcaption></figure>
+<p>固定测试集上，贪心折叠完整认对 <strong>724/800</strong> 条，重复组与不同数字组各为 362/400。这是两位全对才记一次成功的整串准确率。此处的 90.5% 用于描述一次教学实验；样本来自规整的原图，且词长、重复比例都由我们指定，不能拿来估计真实票据识别率或声学错误率。</p>
+<p>左图标签为 88。第 9、10 帧的最佳类别都是数字 8，随后有一段 blank，第 21、22 帧又发出 8（帧从 0 开始）。连续相同符号各折叠一次，正好得到两个 8。右图标签为 01，输出却读成 08：长度和顺序都对，第二个数字选错。再把右图所有读成 01 的路径求和，总质量约 0.255；读成 08 的路径总质量约 0.602。即使把这两个候选都完整保留，模型也更偏向错误的 08。扩大搜索宽度未必能纠正这种错。把失败拆到这一步，就能区别“两个重复字粘在一起”和“字的位置大致找到了但类别识别错了”。</p>
+<h2 id="beam">把完全相同的帧分数交给另一种解码器</h2>
+<p>现在可以把“搜索能帮多少”从论文搬回刚才那 800 条数字串。保留训练好的所有 24×11 帧分数。逐帧 argmax 是基线；另一条路径用前缀搜索，逐帧扩展仍有希望的输出串。每步先把落到同一文本前缀的路径加起来，再按总质量降序保留前 B 个前缀。本地解码器没有语言模型、长度奖励或两位数词典；它不知道测试标签一定是两位。</p>
+<p>为什么每个前缀要存两份质量？假设已有可读前缀“8”，下一帧又发出 8。若上一帧是 8，这一步只延长原来的音，文本仍为“8”；若上一帧是 blank，这次发射就产生第二个数字，文本变成“88”。只有知道原前缀的质量里有多少以 blank 结束，才能把新增质量分给正确的文本。如果下一帧发 1，则两份质量都可以转到“81”。</p>
+<div class="table-scroll" tabindex="0"><table><thead><tr><th>解码器</th><th>整串正确</th><th>救回贪心错例</th><th>丢掉贪心对例</th></tr></thead><tbody><tr><td>逐帧贪心</td><td>724 / 800</td><td>—</td><td>—</td></tr><tr><td>前缀宽度 1</td><td>724 / 800</td><td>0</td><td>0</td></tr><tr><td>前缀宽度 4</td><td>731 / 800</td><td>9</td><td>2</td></tr><tr><td>前缀宽度 12</td><td>732 / 800</td><td>10</td><td>2</td></tr></tbody></table></div>
+<p>宽度 4 净增 7 条正确，但具体是 9 条从错到对、2 条从对到错。搜索更充分意味着有机会找到模型赋予更大概率的文本；模型有时偏爱错误文本，因此更大的概率与更低的人工标注错误率可以分开。B 从 4 增至 12 只再净增 1 条，也提醒我们预算是边际取舍。这个纯 Python 教学实现没有测量生产环境的延迟，表中只比较识别结果。</p>
+<p>实现上，每步最多处理 B 个旧前缀，每个前缀查看 K 个符号，产生至多约 B×K 个候选，再合并和筛选。本文用字典合并、全排序截断，字表只有 11 个符号。更大字表的运行时还取决于候选生成、剪枝和数据结构，因此不能只凭 B 的倍数推断延迟。与其先定一个很宽的 beam，更有信息量的做法是记录每次调大宽度时救回了哪些错例、又损失了哪些对例。</p>
+<p>下载 <a href="../assets/knowledge-2026-12-30/prefix_decode.py" download>前缀解码对照脚本</a>，和训练脚本放在同一目录后运行 <code>python prefix_decode.py</code>。它先用三帧小例子把无剪枝结果与路径穷举对照，再用相同种子训练一次模型，把同一批分数传给三个宽度。这样比较时，解码器之间没有掺入重新训练带来的变化。</p>
+<h2 id="stride">把时间轴再压短，会先丢掉什么？</h2>
+<p>以上例为起点做一个独立的可行性检查。若编码器只输出两帧，目标 01 仍有合法路径 <code>0 1</code>，88 却至少需要 <code>8 _ 8</code> 三帧。对这 800 条标签，即使前端能完美辨认所有笔画，仍有 400 条无法在两帧上表示。这是从标签推算的结构上限；刚才训练与测量的卷积模型实际输出 24 帧。</p>
+<p>在变长批次里，最便宜的排查是给每条样本算“剩余帧数” T−U−R。负值表示损失无有限解，零表示只剩最紧的排列，正值才容许把概率分给额外时长。这个数应该用每条样本经过卷积步幅、填充与边界处理后的实际输出长度计算。把一个批次全部填成最长样本的 T，短样本就会从人工 padding 里获得本不属于它的对齐机会。</p>
+<p>接 PyTorch 时可以先用一组短样本将 <code>reduction='none'</code> 打开，逐条观察不可对齐的项。默认 mean 会先按目标长度归一化各样本损失再取平均，和先把全批损失求和、再除以全批标签数的加权方式不同。复现论文或比较不同句长的两个数据集时，这一行配置也会改变短句与长句在训练中的相对权重。[2]</p>
 <h2 id="limits">什么任务适合这种对齐？</h2>
 <p>语音转写、按阅读顺序展开的单行 OCR，都常有“顺序已知，边界未知”的样本。CTC 允许发音时长不同，但要求对齐保持单调。有大幅词序重排的翻译任务，或必须学习强输出标签依赖的任务，单用这一目标就有局限。编码器能利用上下文缓解歧义，解码时接语言模型也能改变候选排序，两者的成本与效果应分别测量。</p>
 <p>流式部署还要检查编码器的前瞻窗口。CTC 解码能逐帧推进，双向编码器却可能要等整句。若需要时间戳，可以在已知文本条件下求最优对齐，或检查各位置后验；仅看贪心路径的概率尖峰，不能直接认定为准确的发音边界。</p>
 <h2 id="replay">复现与小结</h2>
 <p>下载后运行 <code>python3 ctc.py</code>，无需安装依赖。先把两帧的 blank 概率从 0.60 改到 0.80，同时把 A 调到 0.20，再预测空串和 A 谁会赢。两帧参数相同时，空串概率等于 blank 概率的平方，因此胜负恰在 blank 概率超过 1/√2 时翻转。<a href="../assets/knowledge-2026-12-30/ctc.py" download>下载穷举与前向递推脚本</a></p>
+<p>若要复现手写识别，把 <a href="../assets/knowledge-2026-12-30/ctc_digits.py" download>CTC 训练与热图脚本</a> 与 <code>ctc.py</code> 放在同一目录。参考环境使用 Python 3.12、PyTorch 2.13.0、scikit-learn 1.9.1、NumPy 2.4.6、Matplotlib 3.11.1。CPU 单线程运行 <code>python ctc_digits.py</code>，会打印分组正确数、两个样本的逐帧预测，并把概率图写入当前目录。想研究重复字，可先保持训练数据和权重固定，只检查解码时错误地“先删 blank 再去重”会怎样改变左图。</p>
 <p>实际选型时可以先回答两个问题：数据是否保留输出顺序？下采样后是否还有足够的对齐位置？两者都满足，才值得进一步比较不同解码预算下的错误率与延迟。</p>
 <h2 id="sources">来源</h2>
-<ol><li>Graves、Fernández、Gomez、Schmidhuber，ICML 2006。路径折叠、序列概率、前向递推和解码定义见原论文。<a href="https://doi.org/10.1145/1143844.1143891">Connectionist Temporal Classification</a></li><li>PyTorch 文档。输入布局、长度约束与 zero_infinity 的定义。<a href="https://docs.pytorch.org/docs/stable/generated/torch.nn.CTCLoss.html">torch.nn.CTCLoss</a></li></ol>
+<ol><li>Graves、Fernández、Gomez、Schmidhuber，ICML 2006。路径折叠、序列概率、前向递推和解码定义见原论文。<a href="https://doi.org/10.1145/1143844.1143891">Connectionist Temporal Classification</a></li><li>PyTorch 文档。输入布局、长度约束与 zero_infinity 的定义。<a href="https://docs.pytorch.org/docs/stable/generated/torch.nn.CTCLoss.html">torch.nn.CTCLoss</a></li><li>scikit-learn，Digits 手写图像数据与像素编码。<a href="https://scikit-learn.org/stable/modules/generated/sklearn.datasets.load_digits.html">load_digits</a></li></ol>
 </article></main>
 <footer class="site-footer"><span>© 2026 Howie Yin</span><div class="footer-links"><a href="./">Back to archive ←</a><a href="../">Home ←</a></div></footer>
 </div></body></html>

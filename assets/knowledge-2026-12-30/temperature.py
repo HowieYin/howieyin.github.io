@@ -21,11 +21,21 @@ def scores(logits, labels, temperature):
             ece, int(accept.sum()), int((accept & ~correct).sum()))
 
 
-def split_logits(seed):
+def digit_split(seed):
     x, y = load_digits(return_X_y=True)
     train, rest = train_test_split(np.arange(len(y)), test_size=.4, stratify=y, random_state=seed)
     cal, test = train_test_split(rest, test_size=.5, stratify=y[rest], random_state=seed)
+    return x, y, train, cal, test
+
+
+def fit_classifier(x, y, train):
     model = LogisticRegression(C=1, solver="lbfgs", max_iter=1000).fit(x[train] / 16, y[train])
+    return model
+
+
+def split_logits(seed):
+    x, y, train, cal, test = digit_split(seed)
+    model = fit_classifier(x, y, train)
     zcal, ztest = (model.decision_function(x[i] / 16) for i in (cal, test))
     return zcal, y[cal], ztest, y[test]
 
