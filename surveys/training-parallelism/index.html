@@ -448,7 +448,7 @@ torchrun --nnodes=8 --nproc-per-node=8 \
 <p>还有两项值得实验的改进。其一是按阶段实际耗时重新分层，或细分虚拟流水段；若空闲减少而点对点通信暴露增多，两者要在同一次端到端 trace 里比较。其二是优化 MoE 的派发、合并及与本地计算的重叠。DeepEP 已提供面向训练与推理的通信内核；通信也会占用 GPU 的执行资源，最快的孤立通信内核未必给出最短的训练步。用同一路由回放和同一专家矩阵工作量比较，才有机会区分网络、排列与计算的影响。<a href="https://github.com/deepseek-ai/DeepEP/blob/f6aa38fe06cd4a0489e7730365d4e0114970a2f3/README.md">DeepEP 官方实现</a></p>
 <p>动手配置时可以按三个问题收尾：<strong>哪份状态放不下？实际是哪组 rank 在等？固定同样的有效 token 后，每次更新快了多少？</strong> 第一问缩小可选切法，第二问决定放置和通信，最后一问检验改动在整次训练中是否值得。</p>
 <h2 id="inference-deployment">推理部署实战：Qwen4-35B-A3B-FP8 在 A100 和 H20 上怎么分卡</h2>
-<p>假设有一台 8 卡服务器，只做文本生成。运维问的是“高峰每秒能完成多少请求”，产品问的是“一个人聊天时，第一个字和后续每个字要等多久”。这两个问题可以得到不同的最优配置。下面先读真实模型和硬件，再用一组 <strong>Qwen4 FP8 在 H20 上的 TP1、TP2、TP4 公开对照</strong>做选择。这里的 DP 指服务副本数；除特别注明，EP 关闭、PP=1。</p>
+<p>假设有一台 8 卡服务器，只做文本生成。运维问的是“高峰每秒能完成多少请求”，产品问的是“一个人聊天时，第一个字和后续每个字要等多久”。这两个问题可以得到不同的最优配置。下面先读真实模型和硬件，再用一组 <strong>Qwen4 FP8 在 H20 上的 TP1、TP2、TP4 公开对照</strong>做选择。先用固定八卡比较独立副本、专家放置与流水分段，再读有同条件数据的 TP 对照。</p>
 <h3>选型前，把四类输入填全</h3>
 <div class="table-wrap" tabindex="0"><table>
 <thead>
@@ -542,6 +542,57 @@ torchrun --nnodes=8 --nproc-per-node=8 \
 <p>带宽和算力是上限量级。举例说，若某算子确定要从 HBM 读 1 GB，忽略缓存命中、计算与其他操作，单按上表带宽，理想读取时间约为 A100 PCIe <strong>0.52 ms</strong>、H20 <strong>0.25 ms</strong>。需要再用实际 dtype 的计算量除以相应有效算力，并看未被重叠的通信，才能估计关键路径。这个读数不能按比例换算成 TTFT 或整机吞吐。<a href="https://github.com/ai-dynamo/aiconfigurator/blob/6cd6f9686ab7de6e8fb28171d6e350ee0aa4ed39/aic-core/src/aiconfigurator_core/systems/a100_pcie.yaml">A100 PCIe 建模规格</a> · <a href="https://github.com/ai-dynamo/aiconfigurator/blob/6cd6f9686ab7de6e8fb28171d6e350ee0aa4ed39/aic-core/src/aiconfigurator_core/systems/a100_sxm.yaml">A100 SXM</a> · <a href="https://github.com/Tencent/hpc-ops/issues/80">H20 带宽记录</a> · <a href="https://github.com/sgl-project/sglang/pull/58665">H20 算力记录</a></p>
 <p>把这个办法用到专家层：一次普通 decode 若只有一个 token，40 层各访问 8 个路由专家，每个专家的 gate/up/down 三个矩阵各有 2,048 × 512 个 FP8 权重。合计约 <strong>1.01 GB</strong> 的路由专家权重参与运算；仅计原始权重，未加 scale、共享专家、注意力或 LM head。相同专家被批内多个 token 选中时，权重有机会复用而矩阵计算随 token 增加。小批先看访存和调度，大批再看矩阵利用率与专家负载分布。对一个候选布局，可分别用“该 rank 的字节数 ÷ 有效带宽”和“该 rank 的运算量 ÷ 实测同形状算力”取较大者作为单算子的乐观耗时，然后沿关键路径加上暴露的集合通信、派发与排队。只有 FLOPS 铭牌时，这个模型适合排除不合理的候选。</p>
 <p><strong>A100 有一个可核验的起点。</strong> SGLang 的一份贡献者报告在 <strong>1 张 A100 PCIe 80 GB、TP1</strong> 上用 Marlin W8A16 运行这个 FP8 checkpoint，PLE 留在 GPU、QSA 走 Triton、NEXTN 开 2 步／3 个 draft token。短提示、单流、温度 0 时报告约 <strong>192 个解码 token/s</strong>；另一次 200 题 GSM8K 得 195/200。截至 2026-12-30，该报告使用的 SM80 改动仍在未合并的 PR 中；报告也没有同一台机器的 TP1/2/4 完整对照。部署到 A100 时，先用能再现这些路径的构建做单卡参照，再用同一负载比较 TP2；不宜把这个单流值拿来和 H20 的无 MTP 结果排名。<a href="https://github.com/sgl-project/sglang/pull/57721">A100 构建、正确性与实测速率</a></p>
+<h3 id="eight-gpu-layouts">固定八张卡，DP、EP、PP 分别值得在什么时候开？</h3>
+<p>假设部署 Qwen4-35B-A3B-FP8，预算固定为 8 张 H20。线上高峰同时有 64 个请求，既有短对话也有长文档。先画出每个请求会经过哪些卡，再比较同一份流量下的达标请求数。表中“副本”指能独立完成整个请求的服务；“EP4”指一个专家组用四张卡放置路由专家。卡号从 0 数到 7。</p>
+<div class="table-wrap" tabindex="0"><table>
+<thead>
+<tr>
+<th>八卡候选</th>
+<th>一个请求走哪几张卡</th>
+<th>选择它的理由</th>
+<th>最容易输在哪里</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>8 个单卡副本（服务级 DP8）</td>
+<td>负载均衡器挑一张卡，请求和 KV 留在该副本，64 个请求均分时每卡 8 个</td>
+<td>单卡能放下目标上下文；独立请求多，可以同时推进八个 batch</td>
+<td>长短请求不均、共享前缀落到不同卡、单个副本排队时其他卡空闲</td>
+</tr>
+<tr>
+<td>4 个 TP2 副本，PP1、无 EP</td>
+<td>卡组成 01、23、45、67，每组服务约 16 个请求</td>
+<td>给单请求更多带宽，同时保留四条独立队列；可与 DP8 直接比达标吞吐</td>
+<td>每层加入通信，KV 和算力收益取决于分片方式</td>
+</tr>
+<tr>
+<td>2 个四卡副本，比较 TP4 无 EP 与 TP4＋EP4</td>
+<td>每个请求进 0–3 或 4–7。注意力配置固定；专家层可在同组内从切矩阵改为按专家放置</td>
+<td>在同等每副本并发约 32、相同卡数下，单独回答“开 EP 是否值得”</td>
+<td>路由倾斜、跨卡派发与回收、后端悄悄回退；须从运行日志核对</td>
+</tr>
+<tr>
+<td>一个八卡混合组，attention-DP8＋EP8</td>
+<td>各注意力 rank 处理各自请求，进入 MoE 时八卡协同处理全组的专家任务</td>
+<td>可把多个注意力 batch 的路由任务汇入同一组专家，避免八份完整路由专家权重</td>
+<td>慢 rank 会拖住全组；跨节点 all-to-all、同步或热点专家可能吃掉收益</td>
+</tr>
+<tr>
+<td>2 个副本，每副本 PP2×TP2，无 EP</td>
+<td>一个副本先过 01 再过 45，另一个先过 23 再过 67。假设 0–3 与 4–7 各在一个高速互联域</td>
+<td>让频繁的 TP 通信留在域内，段间传激活；也可为单段权重与缓存腾显存</td>
+<td>单个请求的两个阶段串行；并发低或两段耗时不均时，一段常在等另一段</td>
+</tr>
+</tbody>
+</table></div>
+<figure><a aria-label="Open full-size image · 固定八张卡时的四种推理布局。A–H 表示独立服务副本，E 表示专家分组，段号表示流水顺序。" class="map-link" href="assets/eight-gpu-inference-layouts.png"><img alt="固定八张卡时的四种推理布局。A–H 表示独立服务副本，E 表示专家分组，段号表示流水顺序。" src="assets/eight-gpu-inference-layouts.png"/></a><figcaption>固定八张卡时的四种推理布局。A–H 表示独立服务副本，E 表示专家分组，段号表示流水顺序。</figcaption></figure>
+<p><strong>DP 怎么验。</strong> 如果目标是交互服务，先用相同的请求到达时间、前缀和长度回放 DP8 与四个 TP2。负载均衡器同时观察等待中的 token 数和前缀位置：两个副本各有八个请求，其中一个可能全是 32K 长文，另一个全是短问答。分别记录各副本排队时间、缓存命中率和集群 P95 首字时间。若 DP8 达到最高的达标请求/s 且单流速度合格，就用 DP8；若 DP8 在单流或长上下文上失守，再看 TP2 能否以四个副本达标。比较时两组都接整机 64 个在途请求，不能给八个副本各喂 64 个再与另一组比。</p>
+<p><strong>EP 怎么算。</strong> 只看每层 256 个路由专家，忽略 scale、对齐、冗余专家和共享专家。四卡 TP4 无 EP 时，每卡保留 256 个专家各四分之一的矩阵，专家中间宽由 512 切为 128；同组改为纯专家切分 EP4 后，每卡放 64 个完整专家，中间宽恢复 512。两种方案平均每卡的<strong>路由专家权重字节相同</strong>。差别在矩阵形状、每个专家分到的 token 数，以及通信变为按路由派发和回收。若一次 decode 有 32 个活跃 token，top-8 产生 256 个专家指派；均匀路由时每专家平均仅 1 个指派。prefill 若有 4,096 个活跃 token，则平均为 128 个。两种负载至少各测一档，逐层记录各 rank 收到的指派数、专家 GEMM 耗时及派发／回收的关键路径时间。热点严重时看最忙 rank，平均值会遮住排队。模型与 top-k 取自<a href="https://huggingface.co/Qwen/Qwen4-35B-A3B-FP8/blob/96ea0a8503cae69ab63ba4710bce595e50d2998e/config.json">官方 config</a>。</p>
+<p>同模型已有两类旁证。Qwen4 FP8 在 <strong>2×L20、TP2/EP2</strong> 的测试中确实走过专家并行；实验改变了路由元数据内核，C1/C2 输出吞吐分别提高 6.80%/4.95%，两组都开着 EP。另有 <strong>8×H20、BF16、attention-DP8＋EP8</strong> 的报告，在无 MTP、输入 1,024、输出 128、并发 32 时得到 1,418.57 输出 token/s 和 8.88 ms 的 P50 TPOT。后者展示了八卡混合组可以怎样工作。要回答本例 H20 FP8 的 EP 净收益，仍需要表中第三行那组只改变专家放置的对照。<a href="https://github.com/vllm-project/vllm/pull/67581">L20 FP8 的实验条件</a> · <a href="https://github.com/sgl-project/sglang/pull/63090">H20 混合组实测</a></p>
+<p><strong>PP 怎么算。</strong> 对 40 层先试 20＋20，每段初始分到 15 个 DeltaNet 层和 5 个 QSA 层；再按实际权重、KV、首段查表和末段输出头的耗时调整切点。在一个简化的两段例子中，若每批两段分别耗 2 ms、3 ms，暂忽略边界传输与调度，首批穿过两段要 5 ms；有足够独立微批持续进入时，稳态最多每 3 ms 完成一批。只有一个请求逐 token 解码时，下一个 token 还得等上一个 token 在末段采样结束。若一次边界传递包含四路 BF16 隐状态，单 token 的这部分有效载荷为 4 × 2,048 × 2 = 16 KiB，4,096 个 token 为 64 MiB。真实传输还取决于引擎的中间张量、TP 分片和链路。分别测两段的执行时间、等待时间和边界流量，才能判断省下的域间 TP 通信值不值得。</p>
+<p>PP 还要过正确性检查。vLLM 在同系列带 n-gram 查表的 Qwen3.8 模型上修过 PP 后段收不到原始 token ID、以及末段 MTP 的问题，报告给出了四段流水的实际验证。迁移到本文 Qwen4 时，先关 MTP，核对长短输入的输出与 PP1 基线，再测吞吐。这里没有同一 Qwen4 FP8、同一 H20 环境下 PP1/PP2 的公开成绩，表中最后一行是待测方案。<a href="https://github.com/vllm-project/vllm/pull/60234">上游 PP 修复、分层配置与验证</a></p>
+<p><strong>我会怎样下第一轮配置。</strong> 单机八张 H20、单卡在目标上下文下能装下模型时，先跑 DP8 与四个 TP2 来定请求延迟和整机容量；再固定两个四卡组各自的流量，对照 EP 开关。若显存或跨域通信已成为限制，就把 PP2 提前，固定四卡副本、EP 关，对照跨域 TP4 与域内 TP2＋域间 PP2。两种布局使用同一组物理卡，并固定输入输出长度、缓存精度和测试引擎。A100 上沿用同一决策顺序，但先核验所选 SM80 构建在每个候选布局下的专家内核、路由通信和 PP 支持；单卡 Marlin 的实测只能给单卡路径作参照。最后按同一首字／逐 token 延迟门槛下的成功请求/s 选生产配置。</p>
 <h3 id="h20-measurements">H20 实测：同一个模型，三个“最佳”答案</h3>
 <p>SGLang 的公开实验在一台 <strong>8×H20 96 GB</strong> 上比较了单个副本占用 1、2 或 4 张卡的表现。下表取同一份优化后内核表（原报告 B 组），FP8、CUDA Graph 开、MTP 关、EP 关、PP1。ShareGPT 回放种子为 1，并发 1、16、64 分别跑 64、256、1,024 个提示；交换 GPU 集合后重复，两次取平均。环境含 PyTorch 2.14.1+cu130、Triton 3.8.0。以下为<strong>社区端到端实测</strong>；最后一列由实测吞吐除以 TP 卡数得到。<a href="https://github.com/sgl-project/sglang/pull/56573">SGLang #56573，End to end</a></p>
 <div class="table-wrap" tabindex="0"><table>
@@ -631,7 +682,7 @@ torchrun --nnodes=8 --nproc-per-node=8 \
 </tr>
 </tbody>
 </table></div>
-<p>独立副本 DP 与引擎内部的 attention-DP 要分别记录。后者可以让注意力分摊不同请求，同时让 MoE 在同一组卡上做 EP。例如，同模型的另一份 <strong>BF16</strong> H20 报告在 8 卡上同时写 TP8、attention-DP8、EP8，这三项共用这 8 张卡。该报告在 C32 打开 MTP 后，总输出由 1,419 增到 1,882 token/s，P50 TPOT 却由 8.88 增到 12.49 ms；输入为 1,024、输出为 128 的合成请求，单轮测试。这个反例说明目标为何要写清，也不能混入上面的 FP8 排名。<a href="https://github.com/sgl-project/sglang/pull/63090">8 卡分组与测量条件</a></p>
+<p>固定并行布局后，再把投机解码作为独立变量。在上面的 BF16 八卡混合组中，并发 32 打开 MTP 后，总吞吐由 1,419 增到 1,882 输出 token/s，P50 TPOT 却由 8.88 增到 12.49 ms。这个对照说明同一个布局可以同时改善吞吐、拉长典型请求的逐 token 等待。比较并行布局时应先固定 MTP 开关和引擎版本。<a href="https://github.com/sgl-project/sglang/pull/63090">八卡 BF16 消融与测量条件</a></p>
 <p><strong>验收时保持整机负载一致。</strong> 用同一份带到达时间的请求轨迹、同样的输入／输出长度和采样参数。分别测冷缓存和稳定命中后的表现，预热编译与图捕获，逐档增加到达率，重复运行。每档记录整机输出 token/s、达标请求/s、P50/P95 TTFT、逐请求 TPOT、流式 ITL、每卡峰值显存、抢占／换页及失败率，并用固定样例核对输出质量。最终应能写出这样的结论：“在这台 8 卡机、这份流量与指定 P95 目标下，哪一档能承接最高到达率”；换卡型、上下文或引擎版本时，保留同一套验收方法，重新挑赢家。</p>
 <h2 id="sources">参考来源</h2>
 <ol>
