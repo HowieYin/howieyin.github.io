@@ -253,8 +253,8 @@ code { font-family:var(--mono); font-size:.88em; }
 </table></div>
 <p>沿 B 走一次：rank 0 先把 B 的两条分配都排进发给 rank 1 的缓冲区。rank 1 收到后，要用专家编号区分 B 在本地的两次计算。返回时，即使同一目的 rank 的数据在内存中相邻，发送端也得保留各分配的原 token 位置和权重，否则就可能把 A 的结果加给 B。</p>
 <p>脚本实际交换了每个目的地的计数，再用两次可变长 <code>all_to_all_single</code> 完成派发和回传。两个进程的发送计数分别是 <code>[1, 3]</code> 和 <code>[3, 1]</code>，下标为目的 rank；8 条专家分配中有 6 条跨进程。合并后的四个值逐项等于在原地直接调用专家的参考值。这里统计的是<strong>逻辑分配数</strong>。生产 dispatcher 可以合并同一 token 发往同一设备的重复载荷，再在接收端展开，所以不能把这 6 条直接当成网络上的 6 次发送。这项 CPU 实验检验索引和权重，不测 GPU 交换速度。<a href="reproduction/parallel_checks.py">脚本与单进程对照</a> · <a href="reproduction/parallel_checks.json">实际输出</a></p>
-<p>要在本机复查两组结果，下载上面的脚本，在安装了 PyTorch 且支持 Gloo 的环境执行下列命令。输出中的 <code>sent_by_destination</code> 以目的 rank 排列，<code>output</code> 以本进程最初的 token 顺序排列。</p>
-<pre><code class="language-bash">python -m torch.distributed.run --standalone --nproc-per-node=2 parallel_checks.py
+<p>要在本机复查两组结果，下载上面的脚本，在安装了 PyTorch 且支持 Gloo 的环境执行下列命令（38879 须为空闲本机端口）。输出中的 <code>sent_by_destination</code> 以目的 rank 排列，<code>output</code> 以本进程最初的 token 顺序排列。</p>
+<pre><code class="language-bash">python -m torch.distributed.run --master-addr 127.0.0.1 --master-port 38879 --nproc-per-node=2 parallel_checks.py
 </code></pre>
 <h2 id="configuration">64 卡算例：同一批卡，两张进程组表</h2>
 <p>在 8 台各有 8 张卡的节点上，用 24 层 decoder、16 个专家、普通多头注意力；每节点分配连续 8 个全局 rank。令总卡数为 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><mrow><mi>W</mi></mrow></math>，稠密层的张量、流水、数据并行度分别为 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><mrow><mi>T</mi><mo>,</mo><mi>P</mi><mo>,</mo><mi>D</mi></mrow></math>。专家层的张量并行度为 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><mrow><msub><mi>T</mi><mi>e</mi></msub></mrow></math>，专家并行度为 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><mrow><mi>E</mi></mrow></math>，同一专家分片的副本数为 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><mrow><msub><mi>D</mi><mi>e</mi></msub></mrow></math>。在此例的 CP=1、全机群参与且无独立编码器的条件下，有两种观察同一机群的方式。</p>

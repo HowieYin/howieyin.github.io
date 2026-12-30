@@ -124,10 +124,10 @@ GPipe 先完成所有前向再开始反向，早期阶段需保留多个微批�
 
 脚本实际交换了每个目的地的计数，再用两次可变长 `all_to_all_single` 完成派发和回传。两个进程的发送计数分别是 `[1, 3]` 和 `[3, 1]`，下标为目的 rank；8 条专家分配中有 6 条跨进程。合并后的四个值逐项等于在原地直接调用专家的参考值。这里统计的是**逻辑分配数**。生产 dispatcher 可以合并同一 token 发往同一设备的重复载荷，再在接收端展开，所以不能把这 6 条直接当成网络上的 6 次发送。这项 CPU 实验检验索引和权重，不测 GPU 交换速度。[脚本与单进程对照](reproduction/parallel_checks.py) · [实际输出](reproduction/parallel_checks.json)
 
-要在本机复查两组结果，下载上面的脚本，在安装了 PyTorch 且支持 Gloo 的环境执行下列命令。输出中的 `sent_by_destination` 以目的 rank 排列，`output` 以本进程最初的 token 顺序排列。
+要在本机复查两组结果，下载上面的脚本，在安装了 PyTorch 且支持 Gloo 的环境执行下列命令（38879 须为空闲本机端口）。输出中的 `sent_by_destination` 以目的 rank 排列，`output` 以本进程最初的 token 顺序排列。
 
 ```bash
-python -m torch.distributed.run --standalone --nproc-per-node=2 parallel_checks.py
+python -m torch.distributed.run --master-addr 127.0.0.1 --master-port 38879 --nproc-per-node=2 parallel_checks.py
 ```
 
 ## 64 卡算例：同一批卡，两张进程组表

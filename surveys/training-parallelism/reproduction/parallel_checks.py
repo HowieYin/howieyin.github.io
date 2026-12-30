@@ -1,4 +1,4 @@
-"""Run with python -m torch.distributed.run --standalone --nproc-per-node=2 parallel_checks.py"""
+"""Run with python -m torch.distributed.run --master-addr 127.0.0.1 --master-port 38879 --nproc-per-node=2 parallel_checks.py"""
 import json
 
 import torch
