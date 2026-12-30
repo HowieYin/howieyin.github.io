@@ -271,6 +271,13 @@
       "readLabel": "Read the survey",
       "articles": [
         {
+          "title": "LLM 云推理服务调优：从 token 预算到 PCIe 通信",
+          "path": "surveys/llm-serving-performance/index.html",
+          "date": "2026-12-30",
+          "description": "从长提示与流式输出争用一轮计算讲起，结合原论文、vLLM 与 Ascend 源码，拆解 token 预算、KV 池、图融合、共享专家重叠和 PCIe collective，附在线压测方案。",
+          "topic": "Inference systems"
+        },
+        {
           "title": "大模型训练的四种并行：DP、EP、PP、TP 怎么选、怎么算、怎么配",
           "path": "surveys/training-parallelism/index.html",
           "date": "2026-12-30",
